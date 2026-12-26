@@ -57,6 +57,20 @@ export interface MatcherData<InputT = unknown> {
 	 */
 	params?: unknown[];
 	/**
+	 * Matcher Arguments Valid
+	 *
+	 * (optional) Set to `false` when the matcher was called with arguments it can't use. The
+	 * matcher always fails, even when inverted by `not`.
+	 */
+	argsValid?: boolean;
+	/**
+	 * Value Supported
+	 *
+	 * (optional) Determines if the matcher can check a value. When it returns `false` the
+	 * matcher fails, even when inverted by `not`.
+	 */
+	supports?: (value: unknown) => boolean;
+	/**
 	 * Matcher Call Flags
 	 *
 	 * (optional) flags passed to a matcher during binding to change  behavior.

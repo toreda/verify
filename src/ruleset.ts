@@ -30,16 +30,7 @@ import {Statement} from './statement';
 import {type VerifierResult} from './verifier/result';
 import {verify} from './verify';
 import {type Verifier} from './verifier';
-import {type BlockInit} from './block/init';
-import {BlockContains} from './block/contains';
-import {BlockMust} from './block/must';
-import {BlockHave} from './block/have';
-import {BlockMatch} from './block/match';
-import {BlockIs} from './block/is';
-import {blockWithNot} from './block/with/not';
 import {type VerifierFlags} from './verifier/flags';
-import {Tracer} from './tracer';
-import {type BlockWrapper} from './block/wrapper';
 
 /**
  * @category Rulesets
@@ -94,56 +85,7 @@ export class Ruleset<InputT = unknown> implements Verifier {
 	 * Get value object used to create new rules.
 	 */
 	public value(): Rule<InputT> {
-		return new Proxy(new Rule<InputT>(), {
-			get: (target: Rule<InputT>, prop: keyof Rule<InputT>): BlockWrapper<InputT> => {
-				const stmt = new Statement<InputT>();
-				const init: BlockInit<InputT> = {
-					stmt: stmt,
-					tracer: new Tracer(),
-					name: 'value'
-				};
-
-				/**
-				 * IMPORTANT: Properties not listed here will are not accessible using the
-				 * rule object property accessor (e.g. rule.contaians).
-				 * When adding
-				 */
-				switch (prop) {
-					case 'contains':
-						target.add(stmt);
-						return blockWithNot<InputT, BlockContains<InputT>>(BlockContains<InputT>, {
-							...init,
-							name: 'contains'
-						});
-					case 'must':
-						target.add(stmt);
-						return blockWithNot<InputT, BlockMust<InputT>>(BlockMust<InputT>, {
-							...init,
-							name: 'must'
-						});
-					case 'has':
-						target.add(stmt);
-						return blockWithNot<InputT, BlockHave<InputT>>(BlockHave<InputT>, {
-							...init,
-							name: 'has'
-						});
-					case 'matches':
-						target.add(stmt);
-						return blockWithNot<InputT, BlockMatch<InputT>>(BlockMatch<InputT>, {
-							...init,
-							name: 'matches'
-						});
-					case 'is':
-						target.add(stmt);
-						return blockWithNot<InputT, BlockIs<InputT>>(BlockIs<InputT>, {
-							...init,
-							name: 'is'
-						});
-					default:
-						return target[prop];
-				}
-			}
-		});
+		return new Rule<InputT>();
 	}
 
 	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {

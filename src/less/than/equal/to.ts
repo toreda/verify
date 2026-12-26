@@ -23,19 +23,19 @@
  *
  */
 
+import {isNumberComparable} from '../../../is/number/comparable';
 import {isNumberFinite} from '../../../is/number/finite';
 
 /**
- * Determines if left and right are both finite numbers to check
- * whether left <= right. Returns false when left or right is not
- * a finite number.
+ * Determines whether left <= right. Returns false when left is not a finite
+ * number or right is not a number. Right can be infinite.
  * @param			left
  * @param			right
  *
  * @category Matcher Predicate Functions
  */
 export function lessThanEqualTo(left: unknown, right: unknown): boolean {
-	if (!isNumberFinite(left) || !isNumberFinite(right)) {
+	if (!isNumberFinite(left) || !isNumberComparable(right)) {
 		return false;
 	}
 

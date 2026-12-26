@@ -1,20 +1,17 @@
 ---
 name: verify
-description: Build @toreda/verify and drive it as a consumer through the package boundary (dist/index.js).
+description: Build @toreda/verify and drive it as a consumer through the package boundary (dist/index.cjs).
 ---
 
 # Verifying @toreda/verify
 
-Library package — the surface is the public export (`package.json` main → `dist/index.js`).
+Library package — the surface is the public export (`package.json` main → `dist/index.cjs`, ESM → `dist/index.mjs`).
 
 ## Build
 
-- `pnpm build:dev` / `pnpm build` (gulp via @toreda/build-tools) is currently **broken**:
-  `Error: Invalid glob argument: undefined` in `buildSrc` (@toreda/build-tools dist/run.js:80).
-- Working fallback: `npx tsc -p tsconfig.json` — emits `dist/` even if strict errors are reported
-  (tsc has no `noEmitOnError` set). Treat reported TS errors as findings, not build blockers.
-- Installed TypeScript is 7.x: it reports `TS5108` for `moduleResolution: node` in tsconfig but
-  still emits. Ignore that one error.
+- `pnpm build:dev` (tsdown, no clean, no declarations) is the fast build. `pnpm build:prod` also
+  cleans `dist/` and emits `.d.cts` / `.d.mts`. Both take ~20 s.
+- Type check separately with `npx tsc --noEmit -p tsconfig.json`.
 
 ## Drive
 
@@ -41,7 +38,9 @@ const result = await rs.verify('cheese'); // Fate<VerifierResult>
 
 ## Gotchas
 
-- `ruleset.value()` matcher accessors (`is`, `must`, `has`, `contains`, `matches`) are wired by a
-  Proxy in `src/ruleset.ts`; matcher properties declared on a Block but not assigned in its
-  constructor are `undefined` at runtime → `TypeError: ... is not a function`.
+- `ruleset.value()` returns a plain `Rule`. Its `is`, `must`, `has`, `contains`, `does`, and
+  `matches` getters each add a new statement to that rule, so `ruleset.add(...)` copies the
+  statement of the block it is given into a new rule.
+- Statements, rules, and matchers have an internal `check()` that skips `Fate`; `verify()` wraps it.
+  Overriding `verify` (subclass or `jest.spyOn`) makes `canCheck()` false so the override is used.
 - jest tests exist but are CI's job — verify via the package surface instead.

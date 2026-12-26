@@ -58,10 +58,16 @@ export function blockWithMod<InputT, BlockT extends Block<Statement<InputT>>, Mo
 		flags: modFlags
 	};
 
-	return Object.assign(
-		{
-			[modKey]: new CTOR(initMod)
-		},
-		o
-	) as BlockWithMod<BlockT, ModKeyT>;
+	// Created on first use because most statements never use the modifier.
+	let modified: BlockT | undefined;
+	Object.defineProperty(o, modKey, {
+		configurable: true,
+		enumerable: true,
+		get: (): BlockT => {
+			modified ??= new CTOR(initMod);
+			return modified;
+		}
+	});
+
+	return o as BlockWithMod<BlockT, ModKeyT>;
 }

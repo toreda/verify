@@ -86,4 +86,30 @@ describe('equalTo', () => {
 			expect(equalTo('undefined', undefined)).toBe(false);
 		});
 	});
+
+	describe('bigint', () => {
+		it(`should return true for equal bigints`, () => {
+			expect(equalTo(BigInt(5), BigInt(5))).toBe(true);
+			expect(equalTo([BigInt(1)], [BigInt(1)])).toBe(true);
+		});
+
+		it(`should return false for different bigints`, () => {
+			expect(equalTo(BigInt(5), BigInt(6))).toBe(false);
+		});
+
+		it(`should return false for a bigint and a number`, () => {
+			expect(equalTo(BigInt(5), 5)).toBe(false);
+		});
+	});
+
+	describe('NaN in arrays', () => {
+		it(`should return true when both arrays have NaN in the same place`, () => {
+			expect(equalTo([1, NaN], [1, NaN])).toBe(true);
+		});
+
+		it(`should return false when only one array has NaN`, () => {
+			expect(equalTo([NaN], [1])).toBe(false);
+			expect(equalTo([1], [NaN])).toBe(false);
+		});
+	});
 });

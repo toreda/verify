@@ -23,14 +23,16 @@
  *
  */
 
-import {BlockLink} from '../../../block/link';
-import {lessThan} from '../../../less/than';
-import {equalTo} from '../../../equal/to';
-import {type Predicate} from '../../../predicate';
-import {type MatcherFactory} from '../../factory';
 import {type BlockInit} from '../../../block/init';
+import {BlockLink} from '../../../block/link';
+import {type Predicate} from '../../../predicate';
+import {type Collection, collectionSize, isCollection} from '../../../collection';
+import {isNumberComparable} from '../../../is/number/comparable';
+import {type MatcherFactory} from '../../factory';
+
 /**
- * Create matcher for validation chain which determines if chain value is less than target.
+ * Create matcher which determines if the chain value, an array, `Set`, or `Map`, contains
+ * at most `right` elements.
  * @param init		Parameters needed to create a `BlockLink` instance.
  *
  * @category Matcher Factory Functions
@@ -39,20 +41,22 @@ export function matcherMkAtMost<InputT = unknown>(
 	init: BlockInit<InputT>
 ): MatcherFactory<InputT, number, BlockLink<InputT>> {
 	return (right: number): BlockLink<InputT> => {
-		// Link object MUST BE created during matcher func invocation. Moving it up into
-		// the surrounding closure will cause infinite recursion due to stack overflow.
+		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
+		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			return lessThan(value, right) || equalTo(value, right);
+			return collectionSize(value as Collection) <= right;
 		};
 
 		init.stmt.addMatcher({
 			fn: func,
-			name: '<',
+			name: 'atMost',
 			flags: init.flags,
 			tracer: init.tracer,
-			params: [right]
+			params: [right],
+			argsValid: isNumberComparable(right),
+			supports: isCollection
 		});
 
 		return link;

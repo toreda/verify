@@ -99,3 +99,18 @@ export interface VerifierCounts {
 	maxErrors: number;
 	maxFails: number;
 }
+
+/**
+ * Set count percentages from the current counts.
+ * @param counts
+ *
+ * @category Verifiers
+ */
+export function verifierCountsPct(counts: VerifierCounts): void {
+	// Clamped at 100 because sub-verifiers may report more errors than the
+	// number of collection items counted in `total`.
+	counts.errorPct = counts.error > 0 ? Math.min((counts.error / counts.total) * 100, 100) : 0;
+	counts.failPct = counts.fail > 0 ? (counts.fail / counts.total) * 100 : 0;
+	counts.passPct = counts.pass > 0 ? (counts.pass / counts.total) * 100 : 0;
+	counts.skipPct = counts.skip > 0 ? (counts.skip / counts.total) * 100 : 0;
+}

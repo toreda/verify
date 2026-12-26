@@ -54,6 +54,8 @@ export default class Defaults {
 		PathSeparator: '.' as const,
 		TargetObjName: '' as const,
 		TargetPropName: '' as const,
-		TargetPropValue: '' as const
+		TargetPropValue: '' as const,
+		/** Longest value or param included in messages. Longer ones are shortened. */
+		MaxContentLength: 256 as const
 	} as const;
 }

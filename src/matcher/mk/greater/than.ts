@@ -23,12 +23,13 @@
  *
  */
 
-import {BlockLink} from '../../../block/link';
-import {greaterThan} from '../../../greater/than';
-import {type MatcherFactory} from '../../factory';
-import {type Predicate} from '../../../predicate';
 import {type BlockInit} from '../../../block/init';
+import {BlockLink} from '../../../block/link';
+import {type Predicate} from '../../../predicate';
+import {greaterThan} from '../../../greater/than';
+import {isNumberComparable} from '../../../is/number/comparable';
 import {matcherTarget} from '../../target';
+import {type MatcherFactory} from '../../factory';
 
 /**
  * @param init
@@ -38,15 +39,13 @@ import {matcherTarget} from '../../target';
 export function matcherMkGreaterThan<InputT = unknown>(
 	init: BlockInit<InputT>
 ): MatcherFactory<InputT, number, BlockLink<InputT>> {
-	return (right: number) => {
+	return (right: number): BlockLink<InputT> => {
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
-		const link = new BlockLink(init);
+		const link = new BlockLink<InputT>(init);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			const input = matcherTarget(init.tracer, value);
-
-			return greaterThan(input, right);
+			return greaterThan(matcherTarget(init.tracer, value), right);
 		};
 
 		init.stmt.addMatcher({
@@ -54,7 +53,8 @@ export function matcherMkGreaterThan<InputT = unknown>(
 			name: init.name,
 			flags: init.flags,
 			tracer: init.tracer,
-			params: [right]
+			params: [right],
+			argsValid: isNumberComparable(right)
 		});
 
 		return link;

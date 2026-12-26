@@ -40,16 +40,10 @@ import {type BlockWithNot, blockWithNot} from './with/not';
  * @category Rule Blocks
  */
 export class BlockLink<InputT = unknown> extends Block<Statement<InputT>> {
-	/**
-	 * Injects `and` into a statement. Requires both the matcher before and immediately
-	 * after the `and` to pass for the statement to `pass`.
-	 */
-	public readonly and: BlockWithNot<BlockAnd<InputT>>;
-	/**
-	 * Injects `or` into a statement. Statement passes when the matcher before or
-	 * immediately after the `or` `pass`.
-	 */
-	public readonly or: BlockWithNot<BlockOr<InputT>>;
+	// `and` & `or` are created on first use. Most links end a statement and never use them.
+	private readonly init: BlockInit<InputT>;
+	private andBlock?: BlockWithNot<BlockAnd<InputT>>;
+	private orBlock?: BlockWithNot<BlockOr<InputT>>;
 
 	constructor(init: BlockInit<InputT>) {
 		super(
@@ -61,13 +55,39 @@ export class BlockLink<InputT = unknown> extends Block<Statement<InputT>> {
 			init.stmt
 		);
 
+		this.init = init;
+	}
+
+	/**
+	 * Injects `and` into a statement. Requires both the matcher before and immediately
+	 * after the `and` to pass for the statement to `pass`.
+	 */
+	public get and(): BlockWithNot<BlockAnd<InputT>> {
+		if (!this.andBlock) {
+			this.andBlock = blockWithNot<InputT, BlockAnd<InputT>>(BlockAnd<InputT>, this.mkNext('and'));
+		}
+
+		return this.andBlock;
+	}
+
+	/**
+	 * Injects `or` into a statement. Statement passes when the matchers before or the
+	 * matchers after the `or` `pass`. Matchers joined by `and` are evaluated first.
+	 */
+	public get or(): BlockWithNot<BlockOr<InputT>> {
+		if (!this.orBlock) {
+			this.orBlock = blockWithNot<InputT, BlockOr<InputT>>(BlockOr<InputT>, this.mkNext('or'));
+		}
+
+		return this.orBlock;
+	}
+
+	private mkNext(op: 'and' | 'or'): BlockInit<InputT> {
 		// `not` and target properties like `length` only apply to the matcher before the link.
-		const next: BlockInit<InputT> = {
-			...init,
-			flags: {...init.flags, invertResult: false},
-			tracer: init.tracer.withTargetProp('')
+		return {
+			...this.init,
+			flags: {...this.init.flags, invertResult: false, op: op},
+			tracer: this.init.tracer.withTargetProp('')
 		};
-		this.and = blockWithNot<InputT, BlockAnd<InputT>>(BlockAnd<InputT>, next);
-		this.or = blockWithNot<InputT, BlockOr<InputT>>(BlockOr<InputT>, next);
 	}
 }

@@ -53,7 +53,7 @@ export function equalTo(left: unknown, right: unknown): boolean {
 		}
 
 		for (let i = 0; i < left.length; i++) {
-			if (left[i] !== right[i]) {
+			if (left[i] !== right[i] && !(Number.isNaN(left[i]) && Number.isNaN(right[i]))) {
 				return false;
 			}
 		}
@@ -69,6 +69,8 @@ export function equalTo(left: unknown, right: unknown): boolean {
 		case 'number':
 			return left === right;
 		case 'boolean':
+			return left === right;
+		case 'bigint':
 			return left === right;
 		default:
 			return false;

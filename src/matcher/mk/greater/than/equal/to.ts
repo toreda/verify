@@ -25,9 +25,9 @@
 
 import {type BlockInit} from '../../../../../block/init';
 import {BlockLink} from '../../../../../block/link';
-import {equalTo} from '../../../../../equal/to';
-import {greaterThanEqualTo} from '../../../../../greater/than/equal/to';
 import {type Predicate} from '../../../../../predicate';
+import {greaterThanEqualTo} from '../../../../../greater/than/equal/to';
+import {isNumberComparable} from '../../../../../is/number/comparable';
 import {type MatcherFactory} from '../../../../factory';
 
 /**
@@ -46,10 +46,6 @@ export function matcherMkGreaterThanOrEqualTo<InputT = unknown>(
 		const link = new BlockLink<InputT>(init);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			if (equalTo(value, right)) {
-				return true;
-			}
-
 			return greaterThanEqualTo(value, right);
 		};
 
@@ -58,7 +54,8 @@ export function matcherMkGreaterThanOrEqualTo<InputT = unknown>(
 			name: '>=',
 			flags: init.flags,
 			tracer: init.tracer,
-			params: [right]
+			params: [right],
+			argsValid: isNumberComparable(right)
 		});
 
 		return link;

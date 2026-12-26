@@ -89,4 +89,22 @@ describe('isIterable', () => {
 		const value = new ArrayBuffer(0);
 		expect(isIterable(value)).toBe(false);
 	});
+
+	it(`should return false for primitives without throwing or logging`, () => {
+		const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+		for (const value of ['abc', 5, true, Symbol('s'), BigInt(1)]) {
+			expect(() => isIterable(value)).not.toThrow();
+			expect(isIterable(value)).toBe(false);
+		}
+
+		expect(spy).not.toHaveBeenCalled();
+		spy.mockRestore();
+	});
+
+	it(`should return true for maps, sets, and async iterables`, () => {
+		expect(isIterable(new Map())).toBe(true);
+		expect(isIterable(new Set())).toBe(true);
+		expect(isIterable({[Symbol.asyncIterator]: async function* () {}})).toBe(true);
+	});
 });

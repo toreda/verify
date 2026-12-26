@@ -25,13 +25,15 @@
 
 import {type BlockInit} from '../../block/init';
 import {BlockLink} from '../../block/link';
-import {equalTo} from '../../equal/to';
 import {type Predicate} from '../../predicate';
+import {type Collection, collectionSize, isCollection} from '../../collection';
+import {isNumberComparable} from '../../is/number/comparable';
 import {type MatcherFactory} from '../factory';
 
 /**
- * Create matcher for validation chain which determines if chain value is less than target.
- * @param root		Root node in validation chain matcher will be added to.
+ * Create matcher which determines if the chain value, an array, `Set`, or `Map`, contains
+ * exactly `right` elements.
+ * @param init		Parameters needed to create a `BlockLink` instance.
  *
  * @category Matcher Factory Functions
  */
@@ -41,18 +43,20 @@ export function matcherMkExactly<InputT = unknown>(
 	return (right: number): BlockLink<InputT> => {
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
-		const link = new BlockLink(init);
+		const link = new BlockLink<InputT>(init);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			return equalTo(value, right);
+			return collectionSize(value as Collection) === right;
 		};
 
 		init.stmt.addMatcher({
 			fn: func,
-			name: '=',
+			name: 'exactly',
 			flags: init.flags,
 			tracer: init.tracer,
-			params: [right]
+			params: [right],
+			argsValid: isNumberComparable(right),
+			supports: isCollection
 		});
 
 		return link;

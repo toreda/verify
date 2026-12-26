@@ -52,7 +52,7 @@ const TEST_CASES: TestCase[] = [
 		result: true
 	},
 	{
-		value: 'basefront',
+		value: 'basefont',
 		result: true
 	},
 	{
@@ -529,4 +529,30 @@ describe('isHtml5Tag', () => {
 			expect(result).toBe(testCase.result);
 		});
 	}
+
+	it.each([
+		'a',
+		'abbr',
+		'address',
+		'datalist',
+		'dd',
+		'math',
+		'search',
+		'slot',
+		'acronym',
+		'applet',
+		'big',
+		'center',
+		'isindex'
+	])(`should return true for tag %p`, (value) => {
+		expect(isHtml5Tag(value)).toBe(true);
+	});
+
+	it(`should ignore letter case`, () => {
+		expect(isHtml5Tag('DIV')).toBe(true);
+	});
+
+	it.each([' div', 'div ', ' DIV ', 'basefront'])(`should return false for %p`, (value) => {
+		expect(isHtml5Tag(value)).toBe(false);
+	});
 });

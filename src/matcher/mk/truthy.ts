@@ -25,21 +25,20 @@
 
 import {type BlockInit} from '../../block/init';
 import {BlockLink} from '../../block/link';
-
 import {type Predicate} from '../../predicate';
-import {type MatcherFactory} from '../factory';
 import {isTruthy} from '../../is/truthy';
+import {type MatcherFactory} from '../factory';
 
 /**
- * Expects a validation chain root node and returns an equalTo matcher node.
- * @returns
+ * Create matcher which determines if the chain value is truthy.
+ * @param init		Parameters needed to create a `BlockLink` instance.
  *
  * @category Matcher Factory Functions
  */
 export function matcherMkTruthy<InputT = unknown>(
 	init: BlockInit<InputT>
 ): MatcherFactory<InputT, string, BlockLink<InputT>> {
-	return () => {
+	return (): BlockLink<InputT> => {
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
@@ -50,7 +49,7 @@ export function matcherMkTruthy<InputT = unknown>(
 
 		init.stmt.addMatcher({
 			fn: func,
-			name: 'havePropWithType',
+			name: 'truthy',
 			flags: init.flags,
 			tracer: init.tracer
 		});

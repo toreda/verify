@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Built-in schema types `BigInt`, `double`, `iterable`, and `time` now verify values. They were listed as supported but always failed.
 * Schema output transformers receive the schema path as an optional third argument `tracer`. The default transformer uses it to start the path in its error codes.
 * `schemaVerifiedMk` creates a map tagged as verified schema output and `isSchemaVerified` checks for the tag. Maps returned by `schema.verify` are tagged.
+* `contains` rules check `Set` and `Map` values. `Map` elements are its values.
+* `type` and `atLeastOneType` support the schema type names `float`, `double`, `dbl`, `BigInt`, `iterable`, `time`, and the `?` operator, plus `array`, `object`, `function`, and `symbol`.
+* `is.type`, `atLeastOneType`, `haveProperty`, `havePropertyWithType`, `between`, `oneOf`, `noneOf`, and `allOf` failure messages include their arguments.
+* Matcher data option `argsValid` makes a matcher always fail, even with `not`, and option `supports` makes it fail for values it can't check.
+* Exported helpers `valueIsType`, `valueTypeSupported`, `hasProperty`, `isPropertyKey`, `isCollection`, `collectionItems`, `collectionSize`, `isIpv4Addr`, `isIpv4Quads`, `isIpv6Addr`, `isNumberComparable`, `verifyCheck`, `verifierCheckFate`, and `verifierCountsPct`.
+* HTML5 tags `a`, `abbr`, `address`, `datalist`, `dd`, `math`, `search`, and `slot`, and the HTML 4 tags `acronym`, `applet`, `big`, `center`, and `isindex`. The list already had other HTML 4 tags like `font`.
 
 ### Changed
 * **Breaking:** Schema array types are enforced. Fields with type `type[]` only accept arrays and fields with type `type` no longer accept arrays. Array items match array types only, so `null` items need `null[]`.
@@ -33,6 +39,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `transformVerifiedField` fails when a nested field fails. Nested failures were replaced with `null`.
 * **Breaking:** `transformVerified` fails with `nonmap_argument` when input is not a `Map` and with `nonstring_field_name` when a key is not a string. Strings, arrays, and sets were transformed as if they were maps.
 * `transformVerified` error code `exception` no longer includes the exception message. The message is logged.
+* **Breaking:** `contains` rules check the elements of an array, `Set`, or `Map`. They compared the whole value, so `contains.oneOf(['a', 'b'])` passed for `'a'` and `contains.atLeast(2)` passed for `5`. Other values now fail, even with `not`. To check whether a value is one of several values, use `is.equalTo('a').or.is.equalTo('b')`.
+* **Breaking:** `or` passes when the matchers before it or the matchers after it pass. It acted like `and`. `and` is evaluated first, so `a.or.b.and.c` is `a || (b && c)`.
+* **Breaking:** `type('type[]')` checks every array item. It failed for every non-empty array. `atLeastOneType(['type[]'])` also checks the items, instead of accepting any array.
+* **Breaking:** `type` and `atLeastOneType` follow schema type rules: `number` doesn't match `NaN` or infinite numbers and `object` doesn't match `null` or arrays. `type` fails for unsupported type names, even with `not`. `atLeastOneType` ignores unsupported names, except with `not`, where they make it fail.
+* **Breaking:** `haveProperty` passes for properties whose value is `undefined`, and fails for members every object has, like `toString`, unless the object defines its own. `havePropertyWithType` accepts all type names supported by `type`. It only worked for `string`.
+* **Breaking:** `ipv4addr` rejects numbers above 255, numbers with leading zeros, and non-numeric parts like `a.b.c.d` and `1x.2.3.4`. `ipv6addr` rejects values like `hello` and `1.2.3.4`, and accepts addresses ending with an IPv4 address like `::ffff:192.168.1.1`.
+* **Breaking:** `isHtml5Tag` returns `false` when the name has surrounding whitespace, like `' div '`.
+* **Breaking:** `Html5Tag` type value `basefront` is renamed `basefont`.
+* **Breaking:** Matchers called with arguments they can't use fail, even with `not`. For example `is.not.divisibleBy(0)`, `is.not.greaterThan(NaN)`, `is.not.between(NaN, 10)`, and `has.length.equalTo('3')`. Their failure messages end with `(invalid arguments)`.
+* **Breaking:** `greaterThanOrEqualTo` and `lessThanOrEqualTo` only pass for numbers. Equal non-numbers like `'a'` passed. The value must be finite, so `Infinity >= Infinity` fails, the same as `greaterThan`.
+* `lessThan`, `greaterThan`, `lessThanEqualTo`, and `greaterThanEqualTo` accept `Infinity` and `-Infinity` as the limit. `lessThan(5, Infinity)` was `false`.
+* Failed matcher messages for `uint`, `truthy`, and `atMost` use the matcher's own name. They used `isArray`, `havePropWithType`, and `<`. `integer`, `odd`, `even`, `positiveInteger`, and `negativeInteger` messages no longer end with `not_printable`.
+* Values and arguments longer than 256 characters are shortened in failed matcher messages. A 5 MB string produced a 5 MB message.
+* `ruleset.value()` returns a `Rule`. Each use of `is`, `must`, `has`, `contains`, `does`, or `matches` adds a new statement to it.
 
 ### Fixed
 * Optional type operator `?` now makes a field optional. `type[]?` is parsed as an optional array.
@@ -62,6 +82,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `not` only inverts the matcher it's used with. It also inverted every matcher after it in the chain, e.g. `is.not.empty().and.has.length.lessThan(10)`.
 * `has.length` no longer applies to matchers after it in the chain, e.g. `has.length.greaterThan(2).and.is.greaterThan(5)`.
 * Creating rules is several times faster.
+* `a.uint()` fails for `Infinity`.
+* `atLeastOneType` with `not` inverts the result. `not` was ignored.
+* `atLeastOneType` matches `int`, `url`, and `null`. They never matched.
+* Statements created from a standalone `new Rule()` are verified. The rule passed for every value. Messages name the block used, like `is`, instead of `isNot`.
+* `does` creates a new statement each time it is used. Rules created from one `ruleset.value()` with `does` shared one statement.
+* `or.has` and `or.have` no longer throw. `or.contain` is available along with `or.contains`.
+* `empty` returns `false` for `Map` and `Set` values with items, dates, other built-in objects, and bigints. It returns `true` for empty maps, sets, and binary data.
+* `equalTo` compares bigints, and arrays with `NaN` in the same place are equal.
+* `isIterable` returns `false` for primitives without throwing and logging an error internally.
+* `oneOf`, `noneOf`, and `allOf` check each element once instead of scanning the list, so long lists are much faster.
+* Verifying rules is 2 to 10 times faster. Results are only wrapped in a `Fate` when returned to the caller, and `and` / `or` / `not` blocks are created when first used.
 ## [0.14.0] - 2026-09-14
 
 ## Dependencies

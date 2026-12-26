@@ -64,4 +64,34 @@ describe('empty', () => {
 		expect(empty<number>(10000)).toBe(false);
 		expect(empty<number>(-1)).toBe(false);
 	});
+
+	it(`should check the size of maps and sets`, () => {
+		expect(empty(new Map())).toBe(true);
+		expect(empty(new Map([['a', 1]]))).toBe(false);
+		expect(empty(new Set())).toBe(true);
+		expect(empty(new Set([1]))).toBe(false);
+	});
+
+	it(`should check the length of binary data`, () => {
+		expect(empty(new ArrayBuffer(0))).toBe(true);
+		expect(empty(new ArrayBuffer(2))).toBe(false);
+		expect(empty(new Uint8Array(0))).toBe(true);
+		expect(empty(new Uint8Array(2))).toBe(false);
+	});
+
+	it(`should return false for built-in objects without keys`, () => {
+		expect(empty(new Date())).toBe(false);
+		expect(empty(Promise.resolve())).toBe(false);
+		expect(empty(/a/)).toBe(false);
+	});
+
+	it(`should return false for bigints`, () => {
+		expect(empty(BigInt(0))).toBe(false);
+		expect(empty(BigInt(5))).toBe(false);
+	});
+
+	it(`should return true for class instances without fields`, () => {
+		class NoFields {}
+		expect(empty(new NoFields())).toBe(true);
+	});
 });

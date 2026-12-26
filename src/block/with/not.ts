@@ -46,10 +46,6 @@ export function blockWithNot<InputT, BlockT extends Block<Statement<InputT>>>(
 	block: Constructor<BlockT>,
 	init: BlockInit<InputT>
 ): BlockWithNot<BlockT> {
-	if (!init.flags) {
-		init.flags = {};
-	}
-
 	// Only modifies the `invertResult` flag.
 	// Leaves other flags unmodified.
 	const flags: BlockFlags = {

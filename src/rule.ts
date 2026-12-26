@@ -32,7 +32,8 @@ import {type BlockInit} from './block/init';
 import {BlockMatch} from './block/match';
 import {BlockContains} from './block/contains';
 import {type VerifierResult} from './verifier/result';
-import {verify} from './verify';
+import {verifyCheck} from './verify';
+import {type VerifierCheck, type VerifierCheckable, verifierCheckFate} from './verifier/check';
 import {type Resettable} from '@toreda/types';
 import {type BlockWithNot, blockWithNot} from './block/with/not';
 import {BlockDoes} from './block/does';
@@ -45,70 +46,79 @@ import {Tracer} from './tracer';
  *
  * @category Rule Blocks
  */
-export class Rule<InputT> implements Resettable, Verifier {
-	/**
-	 * IMPORTANT: New properties intended using rule syntax MUST be added to
-	 * the switch statement in `value.ts`.
-	 * @internal
-	 */
+export class Rule<InputT> implements Resettable, Verifier, VerifierCheckable<InputT> {
 	public readonly statements: Statement<InputT>[];
-	public readonly does: BlockWithNot<BlockDoes<InputT>>;
-	public readonly contains: BlockWithNot<BlockContains<InputT>>;
-	public readonly must: BlockWithNot<BlockMust<InputT>>;
-	public readonly is: BlockWithNot<BlockIs<InputT>>;
-	public readonly has: BlockWithNot<BlockHave<InputT>>;
-	public readonly matches: BlockWithNot<BlockMatch<InputT>>;
+	/** Set when `verify` is this class's own implementation. */
+	private ownVerify?: Rule<InputT>['verify'];
 
 	constructor() {
-		const stmt = new Statement<InputT>();
-		const init: BlockInit<InputT> = {
-			stmt: stmt,
-			tracer: new Tracer(),
-			name: 'value'
-		};
-
-		this.does = blockWithNot<InputT, BlockDoes<InputT>>(BlockDoes<InputT>, {
-			...init,
-			name: 'doesNot'
-		});
-		this.must = blockWithNot<InputT, BlockMust<InputT>>(BlockMust<InputT>, {
-			...init,
-			name: 'mustNot'
-		});
-		this.is = blockWithNot<InputT, BlockIs<InputT>>(BlockIs<InputT>, {
-			...init,
-			name: 'isNot'
-		});
-		this.matches = blockWithNot<InputT, BlockMatch<InputT>>(BlockMatch<InputT>, {
-			...init,
-			name: 'doesNotMatch'
-		});
-		this.has = blockWithNot<InputT, BlockHave<InputT>>(BlockHave<InputT>, {
-			...init,
-			name: 'hasNo'
-		});
-		this.contains = blockWithNot<InputT, BlockContains<InputT>>(BlockContains<InputT>, {
-			...init,
-			name: 'doesNotContain'
-		});
 		this.statements = [];
 
 		this.bindListeners();
 	}
 
+	// Each block getter starts a new statement in this rule. Blocks from separate accesses never
+	// share matchers, so one rule object can be used to create any number of statements.
+
+	public get does(): BlockWithNot<BlockDoes<InputT>> {
+		return blockWithNot<InputT, BlockDoes<InputT>>(BlockDoes<InputT>, this.mkStatement('does'));
+	}
+
+	public get contains(): BlockWithNot<BlockContains<InputT>> {
+		return blockWithNot<InputT, BlockContains<InputT>>(
+			BlockContains<InputT>,
+			this.mkStatement('contains')
+		);
+	}
+
+	public get must(): BlockWithNot<BlockMust<InputT>> {
+		return blockWithNot<InputT, BlockMust<InputT>>(BlockMust<InputT>, this.mkStatement('must'));
+	}
+
+	public get is(): BlockWithNot<BlockIs<InputT>> {
+		return blockWithNot<InputT, BlockIs<InputT>>(BlockIs<InputT>, this.mkStatement('is'));
+	}
+
+	public get has(): BlockWithNot<BlockHave<InputT>> {
+		return blockWithNot<InputT, BlockHave<InputT>>(BlockHave<InputT>, this.mkStatement('has'));
+	}
+
+	public get matches(): BlockWithNot<BlockMatch<InputT>> {
+		return blockWithNot<InputT, BlockMatch<InputT>>(BlockMatch<InputT>, this.mkStatement('matches'));
+	}
+
+	/**
+	 * Add a new statement to the rule and get the data needed to create its first block.
+	 */
+	private mkStatement(blockName: string): BlockInit<InputT> {
+		const stmt = new Statement<InputT>();
+		this.statements.push(stmt);
+
+		return {
+			stmt: stmt,
+			tracer: new Tracer(),
+			name: blockName
+		};
+	}
+
 	private bindListeners(): void {
 		this.add = this.add.bind(this);
+
+		const isOwn = this.verify === Rule.prototype.verify;
 		this.verify = this.verify.bind(this);
+		if (isOwn) {
+			this.ownVerify = this.verify;
+		}
 	}
 
 	/**
 	 * Add statement to rule which are tested when `rule.verify(...)` is invoked. All rule
-	 * statements must pass for the rule to pass.
+	 * statements must pass for the rule to pass. Statements already in the rule are not added again.
 	 * @param stmt
 	 * @returns
 	 */
 	public add(stmt: Statement<InputT>): Rule<InputT> {
-		if (!stmt) {
+		if (!stmt || this.statements.includes(stmt)) {
 			return this;
 		}
 
@@ -118,10 +128,25 @@ export class Rule<InputT> implements Resettable, Verifier {
 	}
 
 	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {
-		return verify<InputT, Statement<InputT>>({
+		return verifierCheckFate(await this.check(value, flags));
+	}
+
+	/**
+	 * @internal
+	 */
+	public canCheck(): boolean {
+		return this.ownVerify !== undefined && this.verify === this.ownVerify;
+	}
+
+	/**
+	 * Same as `verify`, but returns the result without a `Fate`.
+	 * @internal
+	 */
+	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
+		return verifyCheck<InputT, Statement<InputT>>({
 			collection: this.statements,
 			name: 'rule',
-			value: value,
+			value: value as InputT | null,
 			flags: flags
 		});
 	}

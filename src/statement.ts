@@ -28,20 +28,23 @@ import {Block} from './block';
 import {MatcherCallable} from './matcher/callable';
 import {type MatcherParamId} from './matcher/param/id';
 import {type Verifier} from './verifier';
-import {type VerifierResult} from './verifier/result';
-import {verify} from './verify';
+import {type VerifierResult, verifierResult} from './verifier/result';
+import {verifyCheck} from './verify';
+import {type VerifierCheck, type VerifierCheckable, verifierCheckFate} from './verifier/check';
 import {type MatcherData} from './matcher/data';
 import {type Int, intMake} from '@toreda/strong-types';
 import {errorMkCode} from './error/mk/code';
+import {verifierCountsPct} from './verifier/counts';
 import {type VerifierFlags} from './verifier/flags';
 
 /**
  * Holds matcher predicates that perform custom validation code.
- * All matchers must pass for statement execution to pass.
+ * Matchers joined by `and` must all pass. When matchers are joined by `or`, at least one
+ * side must pass. `and` is evaluated before `or`, so `a.or.b.and.c` is `a || (b && c)`.
  *
  * @category Rule Blocks
  */
-export class Statement<InputT = unknown> implements Verifier {
+export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<InputT> {
 	private readonly nextMatcherId: Int;
 	public readonly blocks: Block<Statement<InputT>>[];
 	public readonly matchers: MatcherCallable<InputT>[];
@@ -109,12 +112,109 @@ export class Statement<InputT = unknown> implements Verifier {
 	 * @param value		Value to be tested by statement.
 	 */
 	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {
-		return await verify<InputT, MatcherCallable<InputT>>({
-			name: 'matchers',
-			collection: this.matchers,
-			value: value,
-			flags: flags
-		});
+		return verifierCheckFate(await this.check(value, flags));
+	}
+
+	/**
+	 * @internal
+	 */
+	public canCheck(): boolean {
+		return this.verify === Statement.prototype.verify;
+	}
+
+	/**
+	 * Same as `verify`, but returns the result without a `Fate`.
+	 * @internal
+	 */
+	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
+		const groups = this.matcherGroups();
+		const checks: VerifierCheck[] = [];
+		let forgiven: VerifierCheck | null = null;
+
+		for (const group of groups) {
+			const check = await verifyCheck<InputT, MatcherCallable<InputT>>({
+				name: 'matchers',
+				collection: group,
+				value: value as InputT | null,
+				flags: flags
+			});
+
+			if (groups.length === 1) {
+				return check;
+			}
+
+			checks.push(check);
+
+			if (check.errorCode || check.result.outcome === 'error') {
+				break;
+			}
+
+			if (check.result.outcome === 'pass') {
+				const forgivenFails = check.result.summary.counts.forgivenFails;
+				if (forgivenFails === 0) {
+					return check;
+				}
+
+				// Only passed because of `maxFails`. Another group may pass with fewer fails.
+				if (!forgiven || forgivenFails < forgiven.result.summary.counts.forgivenFails) {
+					forgiven = check;
+				}
+			}
+		}
+
+		const last = checks[checks.length - 1];
+		if (forgiven && !last.errorCode && last.result.outcome !== 'error') {
+			return forgiven;
+		}
+
+		return this.mergeChecks(checks);
+	}
+
+	/**
+	 * Split matchers into groups at each `or`. Statement passes when any group passes.
+	 */
+	private matcherGroups(): MatcherCallable<InputT>[][] {
+		if (!this.matchers.some((matcher) => matcher.flags.op === 'or')) {
+			return [this.matchers];
+		}
+
+		const groups: MatcherCallable<InputT>[][] = [[]];
+		for (const matcher of this.matchers) {
+			if (matcher.flags.op === 'or' && groups[groups.length - 1].length > 0) {
+				groups.push([]);
+			}
+			groups[groups.length - 1].push(matcher);
+		}
+
+		return groups;
+	}
+
+	/**
+	 * Combine results from matcher groups when none of them passed. Outcome is the last
+	 * group's because groups after an error are not checked.
+	 */
+	private mergeChecks(checks: VerifierCheck[]): VerifierCheck {
+		const last = checks[checks.length - 1];
+		const merged = verifierResult<InputT>({name: 'matchers'});
+		const counts = merged.summary.counts;
+
+		for (const {result} of checks) {
+			merged.results.push(...result.results);
+			merged.failedMatchers.push(...result.failedMatchers);
+			counts.error += result.summary.counts.error;
+			counts.fail += result.summary.counts.fail;
+			counts.pass += result.summary.counts.pass;
+			counts.skip += result.summary.counts.skip;
+			counts.forgivenFails += result.summary.counts.forgivenFails;
+			counts.total += result.summary.counts.total;
+		}
+
+		counts.maxErrors = last.result.summary.counts.maxErrors;
+		counts.maxFails = last.result.summary.counts.maxFails;
+		verifierCountsPct(counts);
+		merged.outcome = last.result.outcome;
+
+		return {result: merged, errorCode: last.errorCode};
 	}
 
 	/**

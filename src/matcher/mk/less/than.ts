@@ -25,10 +25,12 @@
 
 import {type BlockInit} from '../../../block/init';
 import {BlockLink} from '../../../block/link';
-import {lessThan} from '../../../less/than';
 import {type Predicate} from '../../../predicate';
-import {type MatcherFactory} from '../../factory';
+import {lessThan} from '../../../less/than';
+import {isNumberComparable} from '../../../is/number/comparable';
 import {matcherTarget} from '../../target';
+import {type MatcherFactory} from '../../factory';
+
 /**
  * Create matcher for validation chain which determines if chain value is less than target.
  * @param 			init
@@ -52,7 +54,8 @@ export function matcherMkLessThan<InputT = unknown>(
 			name: '<',
 			flags: init.flags,
 			tracer: init.tracer,
-			params: [right]
+			params: [right],
+			argsValid: isNumberComparable(right)
 		});
 
 		return link;

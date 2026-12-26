@@ -25,8 +25,8 @@
 
 import {type BlockInit} from '../../../block/init';
 import {BlockLink} from '../../../block/link';
-import {negativeInteger} from '../../../negative/integer';
 import {type Predicate} from '../../../predicate';
+import {negativeInteger} from '../../../negative/integer';
 import {type MatcherFactory} from '../../factory';
 
 /**
@@ -37,7 +37,7 @@ import {type MatcherFactory} from '../../factory';
 export function matcherMkNegativeInteger<InputT = unknown>(
 	init: BlockInit<InputT>
 ): MatcherFactory<InputT, unknown, BlockLink<InputT>> {
-	return (right: unknown) => {
+	return (): BlockLink<InputT> => {
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
@@ -50,8 +50,7 @@ export function matcherMkNegativeInteger<InputT = unknown>(
 			fn: func,
 			name: 'negInt()',
 			flags: init.flags,
-			tracer: init.tracer,
-			params: [right]
+			tracer: init.tracer
 		});
 
 		return link;

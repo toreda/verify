@@ -171,13 +171,22 @@ export class Tracer {
 		return propValue ? `${objName}.${propName} (curr: ${propValue})` : `${objName}.${propName}`;
 	}
 
+	/**
+	 * Limit text length so messages stay readable when values are very large.
+	 */
+	private shorten(text: string): string {
+		const max = Defaults.Tracer.MaxContentLength;
+
+		return text.length > max ? `${text.slice(0, max)}... ${text.length} chars` : text;
+	}
+
 	public valueContent(input: unknown): string {
 		if (Object(input) !== input) {
 			if (input === '') {
 				return ` ('')`;
 			} else {
 				// Template literals throw on symbols. String() does not.
-				return ` (${String(input)})`;
+				return ` (${this.shorten(String(input))})`;
 			}
 		} else {
 			return '';
@@ -290,13 +299,23 @@ export class Tracer {
 
 		for (const param of params) {
 			try {
-				if (tracerPrintable(param)) {
-					this.params.push(param.toString());
+				if (Array.isArray(param)) {
+					this.params.push(this.arrayContent(param));
+				} else if (tracerPrintable(param)) {
+					this.params.push(this.shorten(param.toString()));
 				} else {
 					this.params.push('not_printable');
 				}
 			} catch (e) {}
 		}
+	}
+
+	private arrayContent(items: unknown[]): string {
+		const max = Defaults.Tracer.MaxContentLength;
+		// Each item adds at least 1 separator, so items after the first `max` never fit.
+		const text = items.slice(0, max + 1).toString();
+
+		return text.length > max ? `${text.slice(0, max)}... ${items.length} items` : text;
 	}
 
 	public clearTarget(): void {

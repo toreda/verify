@@ -26,13 +26,14 @@
 import {type BaseObject} from '@toreda/types';
 
 /**
- * Determine if provided value arg is an array.
+ * Determine if value is an object which supports sync or async iteration.
  * @param value
  *
  * @category Matcher Predicate Functions
  */
 export function isIterable(value: unknown): boolean {
-	if (!value) {
+	// Strings can be iterated, but are not treated as iterable. Other primitives can't be.
+	if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
 		return false;
 	}
 

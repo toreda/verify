@@ -76,6 +76,16 @@ ruleset.add(value.is.greaterThan(0).and.is.lessThan(100));
 const result = await ruleset.verify(55);
 ```
 
+`and` is evaluated before `or`, so `a.or.b.and.c` passes when `a` passes, or when both `b` and `c` pass.
+
+```typescript
+// Passes for 0, and for numbers from 10 to 20.
+ruleset.add(value.is.equalTo(0).or.is.greaterThanOrEqualTo(10).and.is.lessThanOrEqualTo(20));
+```
+
+### Invalid arguments
+Matchers called with arguments they can't use always fail, even with `not`. For example `is.not.divisibleBy(0)` and `is.not.greaterThan(NaN)` fail for every value. Their failed matcher messages end with `(invalid arguments)`.
+
 ## Built-in Rules
 
 ### Type Checks
@@ -86,6 +96,14 @@ const result = await ruleset.verify(55);
 `match.type(typeName)` and `match.atLeastOneType(typeNames)` — match one type, or any type from a list.
 * `value.must.match.type('number')`
 * `value.must.match.atLeastOneType(['string', 'number'])`
+
+Supported type names: `array`, `bigint`, `BigInt`, `boolean`, `dbl`, `double`, `float`, `function`, `int`, `iterable`, `null`, `number`, `object`, `string`, `symbol`, `time`, `uint`, `undefined`, `url`.
+* `type[]` matches arrays where every item matches `type`, e.g. `string[]`. Empty arrays match.
+* `type?` also matches `undefined`, e.g. `string?`.
+* `number`, `float`, `double`, and `dbl` don't match `NaN` or infinite numbers.
+* `object` doesn't match `null` or arrays. `iterable` doesn't match strings.
+
+`type` fails for unsupported type names, even with `not`. `atLeastOneType` ignores unsupported names, except with `not`, where they make it fail.
 
 ### String Rules
 * `value.is.type('type_name')`
@@ -128,8 +146,8 @@ const result = await ruleset.verify(20);
 
 ### Collection Rules
 * `value.is.an.array()` — value is an array.
-* `value.is.empty()` — value is empty.
-* `value.is.iterable()` — value supports iteration.
+* `value.is.empty()` — value is an empty string (or only whitespace), array, `Map`, `Set`, binary data, or object without keys. Numbers, dates, and other built-in objects are never empty.
+* `value.is.iterable()` — value is an object which supports iteration, like an array, `Map`, or `Set`. Strings are not iterable.
 * `value.has.length.equalTo(1)` — value length matches exactly.
 * `value.has.length.greaterThan(1)` — value length is above the argument.
 * `value.has.length.lessThan(10)` — value length is below the argument.
@@ -144,14 +162,20 @@ const result = await ruleset.verify('cheese');
 ```
 
 ### Contains Rules
-Check array or collection contents. Available through `value.contains` or `value.must.contain`.
+Check the elements of an array, `Set`, or `Map`. `Map` elements are its values. Available through `value.contains` or `value.must.contain`.
 
 * `value.contains.oneOf(['a', 'b'])` — contains at least one listed element.
-* `value.contains.allOf(['a', 'b'])` — contains every listed element.
+* `value.contains.allOf(['a', 'b'])` — contains every listed element. Passes for an empty list.
 * `value.contains.noneOf(['a', 'b'])` — contains none of the listed elements.
 * `value.contains.atLeast(2)` — contains at least n elements.
 * `value.contains.atMost(5)` — contains at most n elements.
 * `value.contains.exactly(3)` — contains exactly n elements.
+
+Elements are compared like `Set` items: `NaN` matches `NaN`, and objects only match themselves. Contains rules fail for other values like strings and numbers, even with `not`. To check whether a value is one of several values, use `or`:
+
+```typescript
+ruleset.add(value.is.equalTo('red').or.is.equalTo('blue'));
+```
 
 ```typescript
 // Validate that input array contains 'red' or 'blue', but never 'green'.
@@ -163,8 +187,8 @@ const result = await ruleset.verify(['blue', 'yellow']);
 ```
 
 ### Object Rules
-* `value.must.haveProperty('id')` — object has the named property.
-* `value.must.havePropertyWithType('id', 'string')` — object has the named property with the given type.
+* `value.must.haveProperty('id')` — object has the named property, even when its value is `undefined`. Properties every object has, like `toString`, only count when the object defines its own.
+* `value.must.havePropertyWithType('id', 'string')` — object has the named property with the given type. Takes the same type names as `type`.
 
 ```typescript
 // Validate that input object has an 'id' property of type string.
@@ -176,8 +200,8 @@ const result = await ruleset.verify({id: 'user-a97'});
 ```
 
 ### Network Rules
-* `value.is.an.ipv4addr()` — value is a valid IPv4 address.
-* `value.is.an.ipv6addr()` — value is a valid IPv6 address.
+* `value.is.an.ipv4addr()` — value is a valid IPv4 address: 4 numbers from 0 to 255 without leading zeros. Addresses starting with `0.` don't match.
+* `value.is.an.ipv6addr()` — value is a valid IPv6 address. Supports `::` and a trailing IPv4 address like `::ffff:192.168.1.1`. Zone IDs like `%eth0` don't match.
 
 ```typescript
 // Validate that string input is a valid IPv4 address.
@@ -447,7 +471,7 @@ const result = odd(3);
 ```
 
 ### `greaterThan` / `greaterThanEqualTo`
-Determine if `left` is greater than (or equal to) `right`.
+Determine if `left` is greater than (or equal to) `right`. Returns `false` when `left` is not a finite number or `right` is not a number. `right` can be `Infinity` or `-Infinity`.
 ```typescript
 // Result is TRUE.
 const result = greaterThan(10, 5);
@@ -458,7 +482,7 @@ const result = greaterThanEqualTo(10, 10);
 ```
 
 ### `lessThan` / `lessThanEqualTo`
-Determine if `left` is less than (or equal to) `right`.
+Determine if `left` is less than (or equal to) `right`. Returns `false` when `left` is not a finite number or `right` is not a number. `right` can be `Infinity` or `-Infinity`.
 ```typescript
 // Result is TRUE.
 const result = lessThan(5, 10);
@@ -469,7 +493,7 @@ const result = lessThanEqualTo(10, 10);
 ```
 
 ### `equalTo`
-Determine if `left` is strictly equal to `right`. No type coercion.
+Determine if `left` is strictly equal to `right`. No type coercion. Arrays are equal when every item is strictly equal, and `NaN` items equal `NaN`. Supports `bigint` values.
 ```typescript
 // Result is FALSE - strict comparison, no coercion.
 const result = equalTo(1, '1');
@@ -608,7 +632,7 @@ const result2 = isArrayNotEmpty([]);
 ```
 
 ### `isIterable`
-Determine if `value` supports iteration (arrays, strings, Maps, Sets, generators, etc.).
+Determine if `value` is an object which supports sync or async iteration (arrays, Maps, Sets, generators, etc.). Strings return `false`.
 ```typescript
 // Result is TRUE.
 const result = isIterable(['a', 'b']);
@@ -618,7 +642,7 @@ const result2 = isIterable(11);
 ```
 
 ### `empty`
-Determine if `value` is empty. Works with strings, arrays, and objects.
+Determine if `value` is empty. Works with strings, arrays, `Map`, `Set`, binary data, and plain objects. Strings containing only whitespace are empty. Other values like numbers and dates are never empty.
 ```typescript
 // Result is TRUE.
 const result = empty('');
@@ -654,7 +678,7 @@ const result2 = isStringNotEmpty('');
 ```
 
 ### `isHtml5Tag`
-Determine if `value` is a valid HTML5 tag name. Type guard for `Html5Tag`.
+Determine if `value` is a valid HTML5 tag name. Letter case is ignored, but surrounding whitespace is not, so `' div '` returns `false`. Type guard for `Html5Tag`.
 ```typescript
 // Result is TRUE.
 const result = isHtml5Tag('div');

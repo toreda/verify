@@ -23,16 +23,17 @@
  *
  */
 
-import {BlockLink} from '../../../block/link';
-import {type Primitive} from '@toreda/types';
-import {type Predicate} from '../../../predicate';
-import {type MatcherFactory} from '../../factory';
 import {type BlockInit} from '../../../block/init';
-import {matcherTarget} from '../../target';
+import {BlockLink} from '../../../block/link';
+import {type Predicate} from '../../../predicate';
+import {type Collection, collectionItems, isCollection} from '../../../collection';
+import {type Primitive} from '@toreda/types';
+import {type MatcherFactory} from '../../factory';
 
 /**
- * @description 	Create matcher for validator.
- * @param root		Root node in validation chain.
+ * Create matcher which determines if the chain value, an array, `Set`, or `Map`, contains
+ * at least one listed element. `Map` elements are its values.
+ * @param init		Parameters needed to create a `BlockLink` instance.
  *
  * @category Matcher Factory Functions
  */
@@ -40,26 +41,16 @@ export function matcherMkOneOf<InputT = unknown>(
 	init: BlockInit<InputT>
 ): MatcherFactory<InputT, Primitive[], BlockLink<InputT>> {
 	return (right: Primitive[]): BlockLink<InputT> => {
-		// Link object MUST BE created during matcher func invocation. Moving it to
-		///surrounding closure will cause infinite recursion & stack overflow.
-		const link = new BlockLink(init);
+		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
+		// will cause infinite recursion & stack overflow.
+		const link = new BlockLink<InputT>(init);
+		const argsValid = Array.isArray(right);
+		// Created once so checks don't scan the list for each element.
+		const listed = new Set<unknown>(argsValid ? right : []);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			if (!Array.isArray(right)) {
-				return false;
-			}
-
-			const target = matcherTarget(init.tracer, value);
-			if (target === undefined) {
-				return false;
-			}
-
-			for (const item of right) {
-				if (target === null && item === null) {
-					return true;
-				}
-
-				if (target === item) {
+			for (const item of collectionItems(value as Collection)) {
+				if (listed.has(item)) {
 					return true;
 				}
 			}
@@ -69,9 +60,12 @@ export function matcherMkOneOf<InputT = unknown>(
 
 		init.stmt.addMatcher({
 			fn: func,
-			name: 'value_in_array',
+			name: 'oneOf',
 			flags: init.flags,
-			tracer: init.tracer
+			tracer: init.tracer,
+			params: [right],
+			argsValid: argsValid,
+			supports: isCollection
 		});
 
 		return link;

@@ -23,18 +23,17 @@
  *
  */
 
-import {BlockLink} from '../../block/link';
-import {type MatcherFactory} from '../factory';
-import {type Predicate} from '../../predicate';
 import {type BlockInit} from '../../block/init';
-import {isInt} from '../../is/int';
-import {isUInt} from '../../is/uint';
+import {BlockLink} from '../../block/link';
+import {type Predicate} from '../../predicate';
 import {type SchemaFieldType} from '../../schema/field/type';
-import {isBoolean} from '../../is/boolean';
-import {isUrl} from '@toreda/strong-types';
-import {isString} from '../../is/string';
+import {valueIsType, valueTypeSupported} from '../../value/is/type';
+import {type MatcherFactory} from '../factory';
 
 /**
+ * Create matcher which determines if the chain value matches the named type. Unsupported
+ * type names always fail, even with `not`.
+ * @param init		Parameters needed to create a `BlockLink` instance.
  *
  * @category Matcher Factory Functions
  */
@@ -42,67 +41,21 @@ export function matcherMkType<InputT = unknown>(
 	init: BlockInit<InputT>
 ): MatcherFactory<InputT, SchemaFieldType<InputT>, BlockLink<InputT>> {
 	return (typeName: SchemaFieldType<InputT>): BlockLink<InputT> => {
+		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
+		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
 
-		const fn: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			// Only type name strings are supported here. Everything else is auto fail.
-			if (typeof typeName !== 'string') {
-				return false;
-			}
-
-			const isArray = typeName.endsWith('[]');
-			if (isArray === true && !Array.isArray(value)) {
-				return false;
-			} else if (isArray === false && Array.isArray(value)) {
-				return false;
-			}
-
-			// Super jank. Will return true for empty array which could
-			// be filled with non-matching types in the future. But, there's
-			// nothing more to do if we dont have elements to type check.
-			if (Array.isArray(value) && value.length === 0) {
-				return true;
-			}
-
-			const baseType = isArray ? typeName.substring(0, -2) : typeName;
-			const typeValue = Array.isArray(value) ? value[0] : value;
-
-			if (typeValue === null && baseType === 'null') {
-				return true;
-			}
-
-			if (baseType === 'int') {
-				return isInt(typeValue);
-			}
-
-			if (baseType === 'uint') {
-				return isUInt(typeValue);
-			}
-
-			if (baseType === 'boolean') {
-				return isBoolean(typeValue);
-			}
-
-			if (baseType === 'url') {
-				return isUrl(typeValue);
-			}
-
-			if (baseType === 'string') {
-				return isString(typeValue);
-			}
-
-			if (typeValue === undefined && baseType === 'undefined') {
-				return true;
-			}
-
-			return typeof typeValue === baseType;
+		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
+			return valueIsType(value, typeName as string);
 		};
 
 		init.stmt.addMatcher({
-			fn: fn,
+			fn: func,
 			name: 'type',
 			flags: init.flags,
-			tracer: init.tracer
+			tracer: init.tracer,
+			params: [typeName],
+			argsValid: valueTypeSupported(typeName)
 		});
 
 		return link;

@@ -37,6 +37,11 @@ export interface BlockFlags {
 	 * Invert the node's matcher predicate result before it's returned.
 	 */
 	invertResult?: boolean;
+	/**
+	 * Operator
+	 *
+	 * How the matcher is joined to the one before it, either `and` or `or`.
+	 */
 	op?: string;
 	[k: string]: Primitive;
 }

@@ -34,21 +34,26 @@ import {verifierResult} from '../verifier/result';
 import {matcherMkId} from './mk/id';
 import {type MatcherData} from './data';
 import {Tracer} from '../tracer';
+import {type VerifierCheck, type VerifierCheckable, verifierCheckFate} from '../verifier/check';
 import {type VerifierFlags} from '../verifier/flags';
 import Defaults from '../defaults';
 
 /**
  * @category Matchers
  */
-export class MatcherCallable<InputT = unknown> implements Verifier {
+export class MatcherCallable<InputT = unknown> implements Verifier, VerifierCheckable<InputT> {
 	public readonly id: Id;
 	public readonly predicate: Predicate<InputT>;
 	public readonly flags: BlockFlags;
 	public readonly stored: Map<string, Primitive>;
 	public readonly tracer: Tracer;
+	private readonly argsValid: boolean;
+	private readonly supports?: (value: unknown) => boolean;
 
 	constructor(matcherId: number, data: MatcherData<InputT>) {
 		this.predicate = data.fn;
+		this.argsValid = data.argsValid !== false;
+		this.supports = data.supports;
 		this.stored = new Map<string, Primitive>();
 		this.flags = this.mkFlags(data?.flags);
 		this.id = matcherMkId<InputT>(matcherId, data);
@@ -69,9 +74,15 @@ export class MatcherCallable<InputT = unknown> implements Verifier {
 	 * @param input
 	 */
 	public mkFlags(input?: Partial<BlockFlags>): BlockFlags {
-		return {
+		const flags: BlockFlags = {
 			invertResult: booleanValue(input?.invertResult, false)
 		};
+
+		if (input?.op !== undefined) {
+			flags.op = input.op;
+		}
+
+		return flags;
 	}
 
 	/**
@@ -88,36 +99,51 @@ export class MatcherCallable<InputT = unknown> implements Verifier {
 	}
 
 	public async verify(value?: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {
+		return verifierCheckFate(await this.check(value, flags));
+	}
+
+	/**
+	 * @internal
+	 */
+	public canCheck(): boolean {
+		return this.verify === MatcherCallable.prototype.verify;
+	}
+
+	/**
+	 * Same as `verify`, but returns the result without a `Fate`.
+	 * @internal
+	 */
+	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
 		const ctx = verifierResult<InputT>({
 			name: 'predicate'
 		});
-
-		const fate = new Fate<VerifierResult>({
-			data: ctx
-		});
-
-		const valueLabel = stringValue(flags?.valueLabel, Defaults.Verifier.ValueLabel);
+		let errorCode = '';
 
 		try {
-			const fnResult = await this.predicate(value);
-
-			const result = this.applyMods(fnResult);
-
-			ctx.outcome = result === true ? 'pass' : 'fail';
-			fate.setSuccess(true);
+			ctx.outcome = (await this.test(value)) ? 'pass' : 'fail';
 		} catch (e: unknown) {
 			const msg = e instanceof Error ? e.message : 'nonerr_type';
 
-			fate.error(new Error(msg));
-			fate.setErrorCode(`exception: ${msg}`);
+			errorCode = `exception: ${msg}`;
 			ctx.outcome = 'error';
 		}
 
-		if (ctx.outcome === 'fail' || ctx.outcome === 'error') {
+		if (ctx.outcome !== 'pass') {
+			const valueLabel = stringValue(flags?.valueLabel, Defaults.Verifier.ValueLabel);
 			// Value is passed in, not stored in the tracer, because concurrent calls share the tracer.
-			ctx.failedMatchers.push(this.tracer.explain({objName: valueLabel, value: value}));
+			const failed = this.tracer.explain({objName: valueLabel, value: value});
+			ctx.failedMatchers.push(this.argsValid ? failed : `${failed} (invalid arguments)`);
 		}
 
-		return fate;
+		return {result: ctx, errorCode: errorCode};
+	}
+
+	private async test(value?: InputT | null): Promise<boolean> {
+		// Checked before `applyMods` so `not` can't turn these into a pass.
+		if (!this.argsValid || (this.supports && !this.supports(value))) {
+			return false;
+		}
+
+		return this.applyMods(await this.predicate(value)) === true;
 	}
 }

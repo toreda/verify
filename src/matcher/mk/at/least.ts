@@ -23,15 +23,16 @@
  *
  */
 
-import {BlockLink} from '../../../block/link';
-import {greaterThan} from '../../../greater/than';
-import {equalTo} from '../../../equal/to';
-import {type MatcherFactory} from '../../factory';
-import {type Predicate} from '../../../predicate';
 import {type BlockInit} from '../../../block/init';
+import {BlockLink} from '../../../block/link';
+import {type Predicate} from '../../../predicate';
+import {type Collection, collectionSize, isCollection} from '../../../collection';
+import {isNumberComparable} from '../../../is/number/comparable';
+import {type MatcherFactory} from '../../factory';
 
 /**
- * Create matcher for validation chain which determines if chain value is less than target.
+ * Create matcher which determines if the chain value, an array, `Set`, or `Map`, contains
+ * at least `right` elements.
  * @param init		Parameters needed to create a `BlockLink` instance.
  *
  * @category Matcher Factory Functions
@@ -45,7 +46,7 @@ export function matcherMkAtLeast<InputT = unknown>(
 		const link = new BlockLink<InputT>(init);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			return greaterThan(value, right) || equalTo(value, right);
+			return collectionSize(value as Collection) >= right;
 		};
 
 		init.stmt.addMatcher({
@@ -53,7 +54,9 @@ export function matcherMkAtLeast<InputT = unknown>(
 			name: 'atLeast',
 			flags: init.flags,
 			tracer: init.tracer,
-			params: [right]
+			params: [right],
+			argsValid: isNumberComparable(right),
+			supports: isCollection
 		});
 
 		return link;

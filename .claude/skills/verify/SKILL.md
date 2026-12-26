@@ -33,8 +33,9 @@ const result = await rs.verify('cheese'); // Fate<VerifierResult>
 - `verify()` is also exported directly; custom collection items only need an async
   `verify(value, flags)` returning `Fate<VerifierResult>` (build ctx with `verifierResult({name})`).
 - Flags worth probing: `{maxFails, maxErrors}` (defaults 0 in `src/defaults.ts`). Flags cascade
-  into sub-verifiers; forgiven fails bubble up via `counts.forgivenFails` + `failedMatchers`, and
-  bubbled forgiven fails count against each ancestor's `maxFails` threshold.
+  into sub-verifiers. `maxFails` limits failed matchers across the whole tree: each result's
+  `counts.failTotal` sums failed matchers below it (a failed statement adds all of its failed
+  matchers, an `or` statement only one side's), and `forgivenFails` equals `failTotal` on pass.
 
 ## Gotchas
 

@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -26,14 +26,19 @@
 import {type BaseObject} from '@toreda/types';
 
 /**
- * Determine if value is an object which supports sync or async iteration.
+ * Determine if value supports sync or async iteration, like strings, arrays, maps, sets,
+ * and generators.
  * @param value
  *
  * @category Matcher Predicate Functions
  */
 export function isIterable(value: unknown): boolean {
-	// Strings can be iterated, but are not treated as iterable. Other primitives can't be.
-	if (!value || (typeof value !== 'object' && typeof value !== 'function')) {
+	if (typeof value === 'string') {
+		return true;
+	}
+
+	// Other primitives can't be iterated. `in` throws for them.
+	if (value === null || (typeof value !== 'object' && typeof value !== 'function')) {
 		return false;
 	}
 

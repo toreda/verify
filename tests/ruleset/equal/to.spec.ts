@@ -184,7 +184,7 @@ const MATCHER_GROUPS: MatcherGroup[] = [
 				block: value.is.equalTo(undefined as any),
 				matcherValue: 'undefined',
 				input: undefined,
-				outcome: 'fail'
+				outcome: 'pass'
 			},
 			{
 				block: value.is.equalTo(0),

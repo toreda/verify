@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -90,6 +90,15 @@ export interface VerifierCounts {
 	 * parent levels, but always surfaced here so they're never silently dropped.
 	 */
 	forgivenFails: number;
+	/**
+	 * Total Failures
+	 *
+	 * Failed matchers in this verifier and all sub-verifiers, whether forgiven or not.
+	 * Compared to `maxFails`. Each failed matcher counts once, so a statement with 3 failed
+	 * matchers adds 3, not 1. When matchers are joined by `or`, only the side used for the
+	 * outcome is counted.
+	 */
+	failTotal: number;
 	/**
 	 * Total Count
 	 *

@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -27,7 +27,7 @@ import {type BlockInit} from '../../block/init';
 import {BlockLink} from '../../block/link';
 import {type Predicate} from '../../predicate';
 import {between} from '../../between';
-import {isNumberFinite} from '../../is/number/finite';
+import {isNumberComparable} from '../../is/number/comparable';
 import {type MatcherFactory} from '../factory';
 
 /**
@@ -53,7 +53,7 @@ export function matcherMkBetween<InputT = unknown>(
 			flags: init.flags,
 			tracer: init.tracer,
 			params: [left, right],
-			argsValid: isNumberFinite(left) && isNumberFinite(right)
+			argsValid: isNumberComparable(left) && isNumberComparable(right)
 		});
 
 		return link;

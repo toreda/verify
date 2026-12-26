@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -191,7 +191,8 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 
 	/**
 	 * Combine results from matcher groups when none of them passed. Outcome is the last
-	 * group's because groups after an error are not checked.
+	 * group's because groups after an error are not checked. `failTotal` is the fewest fails
+	 * of any group, because only one group needs to pass.
 	 */
 	private mergeChecks(checks: VerifierCheck[]): VerifierCheck {
 		const last = checks[checks.length - 1];
@@ -208,6 +209,8 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 			counts.forgivenFails += result.summary.counts.forgivenFails;
 			counts.total += result.summary.counts.total;
 		}
+
+		counts.failTotal = Math.min(...checks.map(({result}) => result.summary.counts.failTotal));
 
 		counts.maxErrors = last.result.summary.counts.maxErrors;
 		counts.maxFails = last.result.summary.counts.maxFails;

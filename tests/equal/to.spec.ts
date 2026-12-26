@@ -65,10 +65,29 @@ describe('equalTo', () => {
 	});
 
 	describe('Unsupported types', () => {
-		it(`should return false when either value is an object`, () => {
+		it(`should return false for different objects`, () => {
 			expect(equalTo({}, '{}')).toBe(false);
 			expect(equalTo({}, {})).toBe(false);
 			expect(equalTo('{}', {})).toBe(false);
+			expect(equalTo(new Map(), new Map())).toBe(false);
+		});
+
+		it(`should return true when both values are the same object`, () => {
+			const o = {a: 1};
+			const map = new Map();
+			const fn = (): number => 1;
+
+			expect(equalTo(o, o)).toBe(true);
+			expect(equalTo(map, map)).toBe(true);
+			expect(equalTo(fn, fn)).toBe(true);
+			expect(equalTo([o], [o])).toBe(true);
+		});
+
+		it(`should return true when both values are the same symbol`, () => {
+			const s = Symbol('s');
+
+			expect(equalTo(s, s)).toBe(true);
+			expect(equalTo(Symbol('s'), Symbol('s'))).toBe(false);
 		});
 
 		it(`should return false when only one value is null`, () => {
@@ -80,10 +99,14 @@ describe('equalTo', () => {
 			expect(equalTo(null, null)).toBe(true);
 		});
 
-		it(`should return false when either value is undefined`, () => {
+		it(`should return false when only one value is undefined`, () => {
 			expect(equalTo(undefined, 'undefined')).toBe(false);
-			expect(equalTo(undefined, undefined)).toBe(false);
 			expect(equalTo('undefined', undefined)).toBe(false);
+			expect(equalTo(undefined, null)).toBe(false);
+		});
+
+		it(`should return true when both values are undefined`, () => {
+			expect(equalTo(undefined, undefined)).toBe(true);
 		});
 	});
 
@@ -99,6 +122,36 @@ describe('equalTo', () => {
 
 		it(`should return false for a bigint and a number`, () => {
 			expect(equalTo(BigInt(5), 5)).toBe(false);
+		});
+	});
+
+	describe('NaN', () => {
+		it(`should return true when both values are NaN`, () => {
+			expect(equalTo(NaN, NaN)).toBe(true);
+		});
+
+		it(`should return true for 0 and -0`, () => {
+			expect(equalTo(0, -0)).toBe(true);
+		});
+	});
+
+	describe('nested arrays', () => {
+		it(`should compare the items of nested arrays`, () => {
+			expect(equalTo([[1, 2], [3]], [[1, 2], [3]])).toBe(true);
+			expect(equalTo([[1, 2], [3]], [[1, 2], [4]])).toBe(false);
+			expect(equalTo([[1]], [1])).toBe(false);
+		});
+
+		it(`should compare arrays which contain themselves`, () => {
+			const a: unknown[] = [1];
+			a.push(a);
+			const b: unknown[] = [1];
+			b.push(b);
+			const c: unknown[] = [2];
+			c.push(c);
+
+			expect(equalTo(a, b)).toBe(true);
+			expect(equalTo(a, c)).toBe(false);
 		});
 	});
 

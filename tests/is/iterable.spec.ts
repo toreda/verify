@@ -18,8 +18,9 @@ describe('isIterable', () => {
 		expect(isIterable(44.33)).toBe(false);
 	});
 
-	it(`should return false when value arg is a string`, () => {
-		expect(isIterable('aaa' as any)).toBe(false);
+	it(`should return true when value arg is a string`, () => {
+		expect(isIterable('aaa' as any)).toBe(true);
+		expect(isIterable('')).toBe(true);
 	});
 
 	it(`should return false when value arg is undefined`, () => {
@@ -90,10 +91,10 @@ describe('isIterable', () => {
 		expect(isIterable(value)).toBe(false);
 	});
 
-	it(`should return false for primitives without throwing or logging`, () => {
+	it(`should return false for non-string primitives without throwing or logging`, () => {
 		const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
-		for (const value of ['abc', 5, true, Symbol('s'), BigInt(1)]) {
+		for (const value of [5, true, Symbol('s'), BigInt(1)]) {
 			expect(() => isIterable(value)).not.toThrow();
 			expect(isIterable(value)).toBe(false);
 		}

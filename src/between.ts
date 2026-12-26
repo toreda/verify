@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -23,10 +23,12 @@
  *
  */
 
+import {isNumberComparable} from './is/number/comparable';
 import {isNumberFinite} from './is/number/finite';
 
 /**
- * Determine if `value` is strictly greater than `left` AND less than `right`.
+ * Determine if `value` is strictly greater than `left` AND less than `right`. `value` must be a
+ * finite number. `left` and `right` can be infinite, but not `NaN`.
  * @param			left
  * @param			value
  * @param			right
@@ -59,7 +61,7 @@ import {isNumberFinite} from './is/number/finite';
  * ```
  */
 export async function between<ValueT>(left: number, value: ValueT, right: number): Promise<boolean> {
-	if (!isNumberFinite(left) || !isNumberFinite(value) || !isNumberFinite(right)) {
+	if (!isNumberComparable(left) || !isNumberFinite(value) || !isNumberComparable(right)) {
 		return false;
 	}
 

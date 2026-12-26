@@ -34,10 +34,10 @@ describe('between', () => {
 			expect(result).toBe(false);
 		});
 
-		it(`should return false when left arg is Negative Infinity`, async () => {
+		it(`should return true when left arg is Negative Infinity`, async () => {
 			const result = await between<number>(Number.NEGATIVE_INFINITY, 10, 100);
 
-			expect(result).toBe(false);
+			expect(result).toBe(true);
 		});
 
 		it(`should return false when value arg is Positive Infinity`, async () => {
@@ -52,16 +52,24 @@ describe('between', () => {
 			expect(result).toBe(false);
 		});
 
-		it(`should return false when right arg is Positive Infinity`, async () => {
+		it(`should return true when right arg is Positive Infinity`, async () => {
 			const result = await between<number>(1, 10, Number.POSITIVE_INFINITY);
 
-			expect(result).toBe(false);
+			expect(result).toBe(true);
 		});
 
 		it(`should return false when right arg is Negative Infinity`, async () => {
 			const result = await between<number>(1, 10, Number.NEGATIVE_INFINITY);
 
 			expect(result).toBe(false);
+		});
+	});
+
+	describe('NaN', () => {
+		it(`should return false when any arg is NaN`, async () => {
+			expect(await between<number>(NaN, 10, 100)).toBe(false);
+			expect(await between<number>(1, NaN, 100)).toBe(false);
+			expect(await between<number>(1, 10, NaN)).toBe(false);
 		});
 	});
 

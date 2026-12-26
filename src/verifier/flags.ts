@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -32,8 +32,9 @@ import {type VerifierLabel} from './label';
  */
 export interface VerifierFlags {
 	/**
-	 * Max number of internal fails before verifier aborts and returns fail status.
-	 * The default is typically 0, but each verifier implements its own limits.
+	 * Max number of failed matchers that are forgiven. Verification fails when more matchers
+	 * fail. Counts every failed matcher in the verifier and all of its sub-verifiers, so the
+	 * limit applies to the whole tree, not to each level.
 	 * @default 0
 	 */
 	maxFails?: number;

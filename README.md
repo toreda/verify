@@ -83,6 +83,16 @@ const result = await ruleset.verify(55);
 ruleset.add(value.is.equalTo(0).or.is.greaterThanOrEqualTo(10).and.is.lessThanOrEqualTo(20));
 ```
 
+### Failure threshold
+Verify flag `maxFails` sets how many failed matchers are forgiven. It counts every failed matcher in the ruleset, across all of its rules and statements. When matchers are joined by `or`, only the fails of one side are counted. The default is `0`.
+
+```typescript
+// Passes when at most 1 of the 3 matchers fails.
+const result = await ruleset.verify(input, {maxFails: 1});
+// result.data.summary.counts.failTotal -> failed matchers, forgiven or not.
+// result.data.summary.counts.forgivenFails -> failed matchers that were forgiven.
+```
+
 ### Invalid arguments
 Matchers called with arguments they can't use always fail, even with `not`. For example `is.not.divisibleBy(0)` and `is.not.greaterThan(NaN)` fail for every value. Their failed matcher messages end with `(invalid arguments)`.
 
@@ -101,7 +111,7 @@ Supported type names: `array`, `bigint`, `BigInt`, `boolean`, `dbl`, `double`, `
 * `type[]` matches arrays where every item matches `type`, e.g. `string[]`. Empty arrays match.
 * `type?` also matches `undefined`, e.g. `string?`.
 * `number`, `float`, `double`, and `dbl` don't match `NaN` or infinite numbers.
-* `object` doesn't match `null` or arrays. `iterable` doesn't match strings.
+* `object` doesn't match `null` or arrays. `iterable` matches strings, arrays, maps, sets, and other iterable values.
 
 `type` fails for unsupported type names, even with `not`. `atLeastOneType` ignores unsupported names, except with `not`, where they make it fail.
 
@@ -147,7 +157,7 @@ const result = await ruleset.verify(20);
 ### Collection Rules
 * `value.is.an.array()` — value is an array.
 * `value.is.empty()` — value is an empty string (or only whitespace), array, `Map`, `Set`, binary data, or object without keys. Numbers, dates, and other built-in objects are never empty.
-* `value.is.iterable()` — value is an object which supports iteration, like an array, `Map`, or `Set`. Strings are not iterable.
+* `value.is.iterable()` — value supports iteration, like a string, array, `Map`, or `Set`.
 * `value.has.length.equalTo(1)` — value length matches exactly.
 * `value.has.length.greaterThan(1)` — value length is above the argument.
 * `value.has.length.lessThan(10)` — value length is below the argument.
@@ -446,7 +456,7 @@ const result = powOf(100, 10);
 ```
 
 ### `between`
-Determine if `value` is strictly greater than `left` AND less than `right`. Async — returns a `Promise<boolean>`.
+Determine if `value` is strictly greater than `left` AND less than `right`. `value` must be a finite number. `left` and `right` can be `Infinity` or `-Infinity`, but not `NaN`. Async — returns a `Promise<boolean>`.
 ```typescript
 // Result is TRUE - 15 is between 10 and 20.
 const result = await between(10, 15, 20);
@@ -493,7 +503,7 @@ const result = lessThanEqualTo(10, 10);
 ```
 
 ### `equalTo`
-Determine if `left` is strictly equal to `right`. No type coercion. Arrays are equal when every item is strictly equal, and `NaN` items equal `NaN`. Supports `bigint` values.
+Determine if `left` is strictly equal to `right`, like `===`. No type coercion. `NaN` equals `NaN`. Arrays are equal when their items are equal by the same rules, including nested arrays. Other objects, like `{}` and `Map`, are only equal to themselves.
 ```typescript
 // Result is FALSE - strict comparison, no coercion.
 const result = equalTo(1, '1');
@@ -632,7 +642,7 @@ const result2 = isArrayNotEmpty([]);
 ```
 
 ### `isIterable`
-Determine if `value` is an object which supports sync or async iteration (arrays, Maps, Sets, generators, etc.). Strings return `false`.
+Determine if `value` supports sync or async iteration (strings, arrays, Maps, Sets, generators, etc.).
 ```typescript
 // Result is TRUE.
 const result = isIterable(['a', 'b']);

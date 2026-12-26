@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -63,6 +63,7 @@ export function verifierResult<InputT = unknown>(params?: Partial<VerifierParams
 				skip: 0,
 				skipPct: 0,
 				forgivenFails: 0,
+				failTotal: 0,
 				total: 0,
 				maxErrors: 0,
 				maxFails: 0

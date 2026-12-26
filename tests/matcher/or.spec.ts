@@ -1,4 +1,3 @@
-import {Ruleset} from '../../src/ruleset';
 import {Statement} from '../../src/statement';
 import {Tracer} from '../../src/tracer';
 import {type RuleBuild, ruleCheck, ruleOutcome} from '../_util/rule/check';
@@ -93,13 +92,13 @@ describe('Or', () => {
 		});
 
 		it(`should fail when every side has more fails than maxFails`, async () => {
-			// Checked on the statement because rules forgive the failed statement again.
-			const value = new Ruleset<number>().value();
-			const link = value.is.equalTo(1).and.is.equalTo(2).or.is.equalTo(3).and.is.equalTo(4);
-			const result = await link.stmt.verify(5, {maxFails: 1});
+			const result = await ruleCheck(
+				(v) => v.is.equalTo(1).and.is.equalTo(2).or.is.equalTo(3).and.is.equalTo(4),
+				5,
+				{maxFails: 1}
+			);
 
-			expect(result.data?.outcome).toBe('fail');
-			expect(result.data?.summary.counts.fail).toBe(4);
+			expect(result?.outcome).toBe('fail');
 		});
 	});
 

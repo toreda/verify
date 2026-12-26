@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `contains` rules check `Set` and `Map` values. `Map` elements are its values.
 * `type` and `atLeastOneType` support the schema type names `float`, `double`, `dbl`, `BigInt`, `iterable`, `time`, and the `?` operator, plus `array`, `object`, `function`, and `symbol`.
 * `is.type`, `atLeastOneType`, `haveProperty`, `havePropertyWithType`, `between`, `oneOf`, `noneOf`, and `allOf` failure messages include their arguments.
+* Verifier result count `failTotal` has the number of failed matchers, whether forgiven by `maxFails` or not.
 * Matcher data option `argsValid` makes a matcher always fail, even with `not`, and option `supports` makes it fail for values it can't check.
 * Exported helpers `valueIsType`, `valueTypeSupported`, `hasProperty`, `isPropertyKey`, `isCollection`, `collectionItems`, `collectionSize`, `isIpv4Addr`, `isIpv4Quads`, `isIpv6Addr`, `isNumberComparable`, `verifyCheck`, `verifierCheckFate`, and `verifierCountsPct`.
 * HTML5 tags `a`, `abbr`, `address`, `datalist`, `dd`, `math`, `search`, and `slot`, and the HTML 4 tags `acronym`, `applet`, `big`, `center`, and `isindex`. The list already had other HTML 4 tags like `font`.
@@ -47,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **Breaking:** `ipv4addr` rejects numbers above 255, numbers with leading zeros, and non-numeric parts like `a.b.c.d` and `1x.2.3.4`. `ipv6addr` rejects values like `hello` and `1.2.3.4`, and accepts addresses ending with an IPv4 address like `::ffff:192.168.1.1`.
 * **Breaking:** `isHtml5Tag` returns `false` when the name has surrounding whitespace, like `' div '`.
 * **Breaking:** `Html5Tag` type value `basefront` is renamed `basefont`.
+* **Breaking:** `maxFails` limits the failed matchers across the whole ruleset. Each level forgave up to `maxFails` failed items, and a statement or rule that failed counted as 1 fail for its parent. So with `maxFails: 1`, a statement with 3 failed matchers passed.
+* **Breaking:** `equalTo` returns `true` for `undefined` and `undefined`, and for the same object, function, or symbol on both sides. Nested arrays are compared by their items, so `[[1]]` equals `[[1]]`. Different objects like `{}` and `{}` are still not equal.
+* **Breaking:** `isIterable` returns `true` for strings, including `''`. The `iterable` type in schemas and in `type` and `atLeastOneType` rules accepts strings.
+* **Breaking:** `between` accepts `Infinity` and `-Infinity` as limits, so `between(-Infinity, 5, Infinity)` is `true`. `NaN` limits are invalid.
 * **Breaking:** Matchers called with arguments they can't use fail, even with `not`. For example `is.not.divisibleBy(0)`, `is.not.greaterThan(NaN)`, `is.not.between(NaN, 10)`, and `has.length.equalTo('3')`. Their failure messages end with `(invalid arguments)`.
 * **Breaking:** `greaterThanOrEqualTo` and `lessThanOrEqualTo` only pass for numbers. Equal non-numbers like `'a'` passed. The value must be finite, so `Infinity >= Infinity` fails, the same as `greaterThan`.
 * `lessThan`, `greaterThan`, `lessThanEqualTo`, and `greaterThanEqualTo` accept `Infinity` and `-Infinity` as the limit. `lessThan(5, Infinity)` was `false`.
@@ -90,7 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `or.has` and `or.have` no longer throw. `or.contain` is available along with `or.contains`.
 * `empty` returns `false` for `Map` and `Set` values with items, dates, other built-in objects, and bigints. It returns `true` for empty maps, sets, and binary data.
 * `equalTo` compares bigints, and arrays with `NaN` in the same place are equal.
-* `isIterable` returns `false` for primitives without throwing and logging an error internally.
+* `isIterable` returns `false` for numbers, booleans, symbols, and bigints without throwing and logging an error internally.
 * `oneOf`, `noneOf`, and `allOf` check each element once instead of scanning the list, so long lists are much faster.
 * Verifying rules is 2 to 10 times faster. Results are only wrapped in a `Fate` when returned to the caller, and `and` / `or` / `not` blocks are created when first used.
 ## [0.14.0] - 2026-09-14

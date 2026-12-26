@@ -1,7 +1,7 @@
 /**
  *	MIT License
  *
- *	Copyright (c) 2019 - 2026 Toreda, Inc.
+ *	Copyright (c) 2019 - 2027 Toreda, Inc.
  *
  *	Permission is hereby granted, free of charge, to any person obtaining a copy
  *	of this software and associated documentation files (the "Software"), to deal
@@ -64,6 +64,23 @@ async function itemCheck<InputT>(
 }
 
 /**
+ * Failed matchers counted in an item's result, whether forgiven or not.
+ */
+function itemFailTotal(result?: VerifierResult | null): number {
+	const counts = result?.summary?.counts;
+
+	return Math.max(numberValue(counts?.failTotal, 0), numberValue(counts?.forgivenFails, 0));
+}
+
+/**
+ * Failed matchers counted for an item which failed. Matchers, and custom verifiers which
+ * don't set `failTotal`, add 1.
+ */
+function itemFailTotalWhenFailed(result?: VerifierResult | null): number {
+	return Math.max(itemFailTotal(result), 1);
+}
+
+/**
  * Same as `verify`, but returns the result without a `Fate`.
  *
  * @param params
@@ -95,6 +112,7 @@ export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
 				// the exception is lost and the outcome could be `pass`.
 				ctx.summary.counts.error += Math.max(numberValue(subCtx?.summary.counts.error, 1), 1);
 				ctx.summary.counts.forgivenFails += numberValue(subCtx?.summary.counts.forgivenFails, 0);
+				ctx.summary.counts.failTotal += itemFailTotal(subCtx);
 
 				if (Array.isArray(subCtx?.failedMatchers)) {
 					ctx.failedMatchers.push(...subCtx.failedMatchers);
@@ -118,25 +136,27 @@ export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
 			}
 
 			switch (subResult.result?.outcome) {
-				case 'fail':
-					ctx.summary.counts.fail++;
-					break;
 				case 'pass':
 					ctx.summary.counts.pass++;
+					ctx.summary.counts.failTotal += itemFailTotal(subResult.result);
 					break;
 				// Serious error but returned without uncaught exception.
 				case 'error':
 					ctx.summary.counts.error++;
+					ctx.summary.counts.failTotal += itemFailTotal(subResult.result);
 					break;
 				// Execution skipped due to some reason other than errors.
 				case 'skip':
 					ctx.summary.counts.skip++;
+					ctx.summary.counts.failTotal += itemFailTotal(subResult.result);
 					break;
 				// Default fail if nothing else matches outcome returned. The returned
 				// outcome should match one of the supported cases. If not, something
 				// went wrong.
+				case 'fail':
 				default:
 					ctx.summary.counts.fail++;
+					ctx.summary.counts.failTotal += itemFailTotalWhenFailed(subResult.result);
 					break;
 			}
 		}
@@ -153,15 +173,16 @@ export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
 
 		if (ctx.summary.counts.error > maxErrors) {
 			ctx.outcome = 'error';
-		} else if (ctx.summary.counts.fail + ctx.summary.counts.forgivenFails > maxFails) {
-			// Fails forgiven by sub-verifiers count against this level's threshold,
-			// otherwise each nesting level would independently forgive up to maxFails
-			// and the total forgiven could exceed the configured limit.
+		} else if (ctx.summary.counts.failTotal > maxFails) {
+			// Every failed matcher below this level counts against the threshold, including
+			// those inside items that failed. Counting each failed item as 1 fail would let
+			// each level forgive up to maxFails again, e.g. a statement with 3 failed matchers
+			// was 1 fail for its rule.
 			ctx.outcome = 'fail';
 		} else {
 			// Fails within the maxFails threshold are forgiven: they don't change
 			// the outcome, but are always surfaced in stats.
-			ctx.summary.counts.forgivenFails += ctx.summary.counts.fail;
+			ctx.summary.counts.forgivenFails = ctx.summary.counts.failTotal;
 			ctx.outcome = 'pass';
 		}
 	} catch (e: unknown) {

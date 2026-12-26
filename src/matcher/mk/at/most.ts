@@ -42,7 +42,6 @@ export function matcherMkAtMost<InputT = unknown>(
 		// Link object MUST BE created during matcher func invocation. Moving it up into
 		// the surrounding closure will cause infinite recursion due to stack overflow.
 		const link = new BlockLink<InputT>(init);
-		init.tracer.addParam(right);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
 			return lessThan(value, right) || equalTo(value, right);
@@ -52,7 +51,8 @@ export function matcherMkAtMost<InputT = unknown>(
 			fn: func,
 			name: '<',
 			flags: init.flags,
-			tracer: init.tracer
+			tracer: init.tracer,
+			params: [right]
 		});
 
 		return link;

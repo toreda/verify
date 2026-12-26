@@ -28,6 +28,7 @@ import {BlockLink} from '../../../block/link';
 import {lessThan} from '../../../less/than';
 import {type Predicate} from '../../../predicate';
 import {type MatcherFactory} from '../../factory';
+import {matcherTarget} from '../../target';
 /**
  * Create matcher for validation chain which determines if chain value is less than target.
  * @param 			init
@@ -41,17 +42,17 @@ export function matcherMkLessThan<InputT = unknown>(
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
-		init.tracer.addParam(right);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			return lessThan(value, right);
+			return lessThan(matcherTarget(init.tracer, value), right);
 		};
 
 		init.stmt.addMatcher({
 			fn: func,
 			name: '<',
 			flags: init.flags,
-			tracer: init.tracer
+			tracer: init.tracer,
+			params: [right]
 		});
 
 		return link;

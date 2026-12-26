@@ -56,6 +56,10 @@ export class MatcherCallable<InputT = unknown> implements Verifier {
 		// Traces the path & names of each block accessed to reach this matcher. Used
 		// for error reporting, debugging, and diagnostics.
 		this.tracer = data.tracer.child(data.name);
+
+		if (Array.isArray(data.params)) {
+			this.tracer.addParam(...data.params);
+		}
 	}
 
 	/**
@@ -93,8 +97,6 @@ export class MatcherCallable<InputT = unknown> implements Verifier {
 		});
 
 		const valueLabel = stringValue(flags?.valueLabel, Defaults.Verifier.ValueLabel);
-		this.tracer.targetObjName(valueLabel);
-		this.tracer.value(value);
 
 		try {
 			const fnResult = await this.predicate(value);
@@ -112,7 +114,8 @@ export class MatcherCallable<InputT = unknown> implements Verifier {
 		}
 
 		if (ctx.outcome === 'fail' || ctx.outcome === 'error') {
-			ctx.failedMatchers.push(this.tracer.explain());
+			// Value is passed in, not stored in the tracer, because concurrent calls share the tracer.
+			ctx.failedMatchers.push(this.tracer.explain({objName: valueLabel, value: value}));
 		}
 
 		return fate;

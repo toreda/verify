@@ -28,6 +28,7 @@ import {BlockLink} from '../../block/link';
 import {equalTo} from '../../equal/to';
 import {type Predicate} from '../../predicate';
 import {type MatcherFactory} from '../factory';
+import {matcherTarget} from '../target';
 
 /**
  * Expects a validation chain root node and returns an equalTo matcher node.
@@ -41,18 +42,17 @@ export function matcherMkEqual<InputT = unknown>(
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
-		// TODO: Hacky and will break. Fix this.
-		init.tracer.addParam(right);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
-			return equalTo(value, right);
+			return equalTo(matcherTarget(init.tracer, value), right);
 		};
 
 		init.stmt.addMatcher({
 			fn: func,
 			name: '===',
 			flags: init.flags,
-			tracer: init.tracer
+			tracer: init.tracer,
+			params: [right]
 		});
 
 		return link;

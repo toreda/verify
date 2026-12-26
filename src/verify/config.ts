@@ -33,6 +33,7 @@ import {type Resettable} from '@toreda/types';
  */
 export class SchemaVerifyConfig implements Resettable {
 	public readonly failOnEmptyInputObject: Bool;
+	public readonly failOnEmptySchema: Bool;
 	public readonly minFieldCount: UInt;
 	public readonly maxFieldCount: UInt;
 	public readonly skipFirstTracerChild: Bool;
@@ -42,6 +43,8 @@ export class SchemaVerifyConfig implements Resettable {
 			Defaults.Schema.FailOnEmptyInputObject,
 			flags?.failOnEmptyInputObject
 		);
+
+		this.failOnEmptySchema = boolMake(Defaults.Schema.FailOnEmptySchema, flags?.failOnEmptySchema);
 
 		this.skipFirstTracerChild = boolMake(
 			Defaults.Schema.SkipFirstTracerChild,
@@ -56,5 +59,6 @@ export class SchemaVerifyConfig implements Resettable {
 		this.minFieldCount.reset();
 		this.skipFirstTracerChild.reset();
 		this.failOnEmptyInputObject.reset();
+		this.failOnEmptySchema.reset();
 	}
 }

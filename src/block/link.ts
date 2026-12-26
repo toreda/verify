@@ -60,7 +60,14 @@ export class BlockLink<InputT = unknown> extends Block<Statement<InputT>> {
 			},
 			init.stmt
 		);
-		this.and = blockWithNot<InputT, BlockAnd<InputT>>(BlockAnd<InputT>, init);
-		this.or = blockWithNot<InputT, BlockOr<InputT>>(BlockOr<InputT>, init);
+
+		// `not` and target properties like `length` only apply to the matcher before the link.
+		const next: BlockInit<InputT> = {
+			...init,
+			flags: {...init.flags, invertResult: false},
+			tracer: init.tracer.withTargetProp('')
+		};
+		this.and = blockWithNot<InputT, BlockAnd<InputT>>(BlockAnd<InputT>, next);
+		this.or = blockWithNot<InputT, BlockOr<InputT>>(BlockOr<InputT>, next);
 	}
 }

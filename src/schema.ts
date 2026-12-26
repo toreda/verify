@@ -9,7 +9,7 @@
  *	to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
  *	copies of the Software, and to permit persons to whom the Software is
  *	furnished to do so, subject to the following conditions:
-
+ *
  * 	The above copyright notice and this permission notice shall be included in all
  * 	copies or substantial portions of the Software.
  *
@@ -28,14 +28,13 @@ import {SchemaField} from './schema/field';
 import {schemaError} from './schema/error';
 import {type SchemaFieldType} from './schema/field/type';
 import {SchemaConfig} from './schema/config';
-import type { LogLike } from '@toreda/shared-types';
-import type {SchemaInit} from './schema/init';
+import {type LogLike} from '@toreda/shared-types';
+import {type SchemaInit} from './schema/init';
 import {type SchemaOutputTransformer} from './schema/output/transformer';
 import {type SchemaData} from './schema/data';
 import {transformVerified} from './transform/verified';
-import {isDbl, isFloat, isUrl, numberValue, stringValue} from '@toreda/strong-types';
-import {isUInt} from './is/uint';
-import {isInt} from './is/int';
+import {schemaVerifiedMk} from './schema/verified/mk';
+import {stringValue} from '@toreda/strong-types';
 import {type SchemaFieldData} from './schema/field/data';
 import {CustomTypes} from './custom/types';
 import {builtinTypes} from './builtin/types';
@@ -43,11 +42,13 @@ import {valueTypeLabel} from './value/type/label';
 import {Tracer} from './tracer';
 import {type SchemaVerifyInit} from './schema/verify/init';
 import {type SchemaVerifyField} from './schema/verify/field';
+import {type SchemaVerifyFlags} from './schema/verify/flags';
 import {type SchemaFieldVerified} from './schema/field/verified';
 import {type SchemaVerified} from './schema/verified';
 import {isSchemaDataObject} from './is/schema/data/object';
 import {schemaFieldValueType, type SchemaFieldValueType} from './schema/field/value/type';
 import {SchemaVerifyConfig} from './verify/config';
+import {verifySchemaFieldContent} from './verify/schema/field/content';
 
 /**
  * Base Schema class extended by user schemas.
@@ -62,6 +63,9 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 	public readonly customTypes: CustomTypes<DataT, InputT>;
 	public readonly base: LogLike;
 
+	/**
+	 * @throws Error when a field name is empty or used by more than one field.
+	 */
 	constructor(init: SchemaInit<DataT, InputT, TransformedT>) {
 		this.schemaName = init.name;
 		this.fields = this._makeFields(init.fields);
@@ -70,6 +74,7 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 		this.base = init.base;
 		this.customTypes = new CustomTypes<DataT, InputT>({
 			schemas: init.custom?.schemas,
+			verifiers: init.custom?.verifiers,
 			base: this.base
 		});
 
@@ -82,6 +87,8 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 		this.verifyAndTransform = this.verifyAndTransform.bind(this);
 		this.verifyField = this.verifyField.bind(this);
 		this.verifyFieldValue = this.verifyFieldValue.bind(this);
+		this.verifyFieldValues = this.verifyFieldValues.bind(this);
+		this.verifyValue = this.verifyValue.bind(this);
 	}
 
 	/**
@@ -95,18 +102,67 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 			return result;
 		}
 
+		// Field names are compared as strings because input data keys are always strings.
+		const names = new Set<string>();
+
 		for (const data of fields) {
-			result.set(data.name, new SchemaField<InputT>(data));
+			const field = new SchemaField<InputT>(data);
+
+			if (field.name === '') {
+				throw new Error(`Schema '${this.schemaName}' has a field with an empty name.`);
+			}
+
+			if (names.has(field.name)) {
+				throw new Error(`Schema '${this.schemaName}' has more than one field named '${field.name}'.`);
+			}
+
+			names.add(field.name);
+			result.set(data.name, field);
 		}
 
 		return result;
 	}
 
+	/**
+	 * Parse each type declared by `field`. Types that can't be parsed are `null`.
+	 */
+	private parseFieldTypes(field: SchemaField<InputT>): (SchemaFieldValueType<DataT> | null)[] {
+		return field.types.map((type) => schemaFieldValueType<DataT>(type));
+	}
+
+	/**
+	 * Flags a parent schema passes down to child schemas. Field counts and tracer
+	 * flags describe one object and stay with the schema they were given to.
+	 */
+	private childFlags(flags?: SchemaVerifyFlags): SchemaVerifyFlags {
+		return {
+			failOnEmptyInputObject: flags?.failOnEmptyInputObject,
+			failOnEmptySchema: flags?.failOnEmptySchema
+		};
+	}
+
+	/**
+	 * Verify one field's value against the field's types and rules.
+	 *
+	 * @remarks
+	 * Array values are checked one item at a time against the field's array types
+	 * (e.g. `string[]`). All other values, and arrays the array types don't match,
+	 * are checked as a whole against the field's non-array types. An absent value
+	 * passes when a field type is `undefined` or ends with `?`, and is replaced by
+	 * the field's `defaultValue` when one is set.
+	 *
+	 * @param field			Schema field to verify `value` against.
+	 * @param value			Field value from input data.
+	 * @param tracer		Path to the schema containing `field`.
+	 * @param base
+	 * @param flags			Verify flags passed down to child schemas.
+	 */
 	public async verifyField(
 		field: SchemaField<InputT>,
-		value: DataT | DataT[] | SchemaData<DataT> | SchemaData<DataT>[] | null,
+		value: DataT | DataT[] | SchemaData<DataT> | SchemaData<DataT>[] | null | undefined,
 		tracer: Tracer,
-		base: LogLike
+		base: LogLike,
+		flags?: SchemaVerifyFlags
 	): Promise<Fate<SchemaFieldVerified<DataT>>> {
 		const fate = new Fate<SchemaFieldVerified<DataT>>();
 
@@ -115,26 +171,52 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 		}
 
 		if (field.name === '') {
-			throw new Error(`empty field.name`);
+			return fate.setErrorCode(schemaError(`empty_field_name`, tracer.current()));
 		}
 
 		const currPath = tracer.child(field.name);
+		const types = this.parseFieldTypes(field);
+		let input = value;
 
-		if (value === undefined) {
-			if (field.types.includes('undefined')) {
-				return fate.setSuccess(true);
-			} else {
+		if (input === undefined) {
+			const optional = types.some((type) => {
+				return (
+					type !== null &&
+					(type.allowUndefined || (type.typeId === 'undefined' && !type.mustBeArray))
+				);
+			});
+
+			if (!optional) {
 				return fate.setErrorCode(schemaError('missing_field_value', currPath.current()));
 			}
+
+			if (field.defaultValue === undefined) {
+				return fate.setSuccess(true);
+			}
+
+			// Default values are verified the same way as input values.
+			input = field.defaultValue as DataT;
 		}
 
+		const hasItemType = types.some((type) => type !== null && type.mustBeArray);
+		const hasWholeType = types.some((type) => type !== null && !type.mustBeArray);
+		let perItem = Array.isArray(input) && hasItemType;
 		let verified: Fate<SchemaFieldVerified<DataT>>;
 
-		if (Array.isArray(value)) {
-			verified = await this.verifyFieldValues(field, value, currPath, base);
+		if (Array.isArray(input) && hasItemType) {
+			verified = await this.verifyFieldValues(field, input, currPath, base, flags);
+
+			// Non-array types like 'iterable' can still accept the array as a whole.
+			if (!verified.ok() && hasWholeType) {
+				const whole = await this.verifyFieldValue(field, input, currPath, base, false, flags);
+
+				if (whole.ok()) {
+					verified = whole;
+					perItem = false;
+				}
+			}
 		} else {
-			// If the field is not an array, let the single field value verifier handle it.
-			verified = await this.verifyFieldValue(field, value, currPath, base);
+			verified = await this.verifyFieldValue(field, input, currPath, base, false, flags);
 		}
 
 		if (!verified.ok()) {
@@ -142,12 +224,19 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 		}
 
 		if (field.ruleset.size() > 0) {
-			// Rules describe the field's element type, so array values are checked one
-			// element at a time to match type verification above.
-			const items = Array.isArray(value) ? value : [value];
+			// Rules describe the field's element type, so arrays verified per item have
+			// their rules checked per item too.
+			const items: unknown[] = perItem && Array.isArray(input) ? input : [input];
 			let i = 0;
 			for (const item of items) {
-				const itemPath = Array.isArray(value) ? currPath.child(`[${i}]`) : currPath;
+				const itemPath = perItem ? currPath.child(`[${i}]`) : currPath;
+				i++;
+
+				// Types already accepted these as intentionally empty. Rules describe content.
+				if (item === null || item === undefined) {
+					continue;
+				}
+
 				// HACK: Fix as any here. Use of both generics InputT and DataT conflict here between
 				// the field value and field itself. However, value is verified according to rules and
 				// matches stated type if rule check succeeds.
@@ -164,12 +253,8 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 				if (ctx?.outcome !== 'pass') {
 					const matchers =
 						ctx && Array.isArray(ctx.failedMatchers) ? ctx.failedMatchers.join(',') : 'unknown';
-					return fate.setErrorCode(
-						schemaError(`ruleset_fail:[${matchers}]`, itemPath.current())
-					);
+					return fate.setErrorCode(schemaError(`ruleset_fail:[${matchers}]`, itemPath.current()));
 				}
-
-				i++;
 			}
 		}
 
@@ -178,48 +263,85 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 		return fate.setSuccess(true);
 	}
 
+	/**
+	 * Verify each item in `values` against the field's array types (e.g. `string[]`).
+	 * Each item must match at least one of them.
+	 *
+	 * @param field			Schema field to verify `values` against.
+	 * @param values		Array value from input data.
+	 * @param tracer		Path to `field`.
+	 * @param base
+	 * @param flags			Verify flags passed down to child schemas.
+	 */
 	public async verifyFieldValues(
 		field: SchemaField<InputT>,
 		values: DataT[] | SchemaData<DataT>[],
 		tracer: Tracer,
-		base: LogLike
+		base: LogLike,
+		flags?: SchemaVerifyFlags
 	): Promise<Fate<SchemaFieldVerified<DataT>>> {
-		const fate = new Fate<SchemaFieldVerified<DataT>>({
-			data: []
-		});
+		const fate = new Fate<SchemaFieldVerified<DataT>>();
+
+		const hasItemType = this.parseFieldTypes(field).some((type) => type !== null && type.mustBeArray);
+		if (!hasItemType) {
+			return fate.setErrorCode(
+				schemaError(`field_does_not_support_type:${valueTypeLabel(values)}`, tracer.current())
+			);
+		}
 
 		const data: DataT[] & SchemaFieldVerified<DataT>[] = [];
 		let i = 0;
 		for (const value of values) {
-			const result = await this.verifyFieldValue(field, value, tracer.child(`[${i}]`), base);
+			const result = await this.verifyFieldValue(
+				field,
+				value,
+				tracer.child(`[${i}]`),
+				base,
+				true,
+				flags
+			);
 
 			if (!result.ok()) {
-				fate.setErrorCode(result.errorCode());
-				break;
+				return fate.setErrorCode(result.errorCode());
 			}
 
 			i++;
 			data.push(result.data);
 		}
 
-		if (i === values.length) {
-			fate.setSuccess(true);
-			fate.data = data;
-		}
+		fate.data = data;
 
-		return fate;
+		return fate.setSuccess(true);
 	}
 
+	/**
+	 * Verify a single value against the field's types. The first matching type wins.
+	 *
+	 * @param field			Schema field to verify `value` against.
+	 * @param value			Whole field value, or one item from an array field value.
+	 * @param tracer		Path to `value`.
+	 * @param base
+	 * @param arrayItem		`true` when `value` is one item from an array field value.
+	 *						Items match array types (e.g. `string[]`), everything
+	 *						else matches non-array types.
+	 * @param flags			Verify flags passed down to child schemas.
+	 */
 	public async verifyFieldValue(
 		field: SchemaField<InputT>,
-		value: DataT | SchemaData<DataT> | null,
+		value: DataT | DataT[] | SchemaData<DataT> | SchemaData<DataT>[] | null,
 		tracer: Tracer,
-		base: LogLike
+		base: LogLike,
+		arrayItem: boolean = false,
+		flags?: SchemaVerifyFlags
 	): Promise<Fate<SchemaFieldVerified<DataT>>> {
 		const fate = new Fate<SchemaFieldVerified<DataT>>();
 
 		if (value === null) {
-			if (field.types.includes('null')) {
+			const nullable = this.parseFieldTypes(field).some((type) => {
+				return type !== null && type.typeId === 'null' && type.mustBeArray === arrayItem;
+			});
+
+			if (nullable) {
 				// Accepted null values pass through to verified output as null.
 				fate.data = null;
 				return fate.setSuccess(true);
@@ -228,7 +350,8 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 			}
 		}
 
-		const schemaFails: Fate<SchemaFieldVerified<DataT>>[] = [];
+		let firstFail: Fate<SchemaFieldVerified<DataT>> | null = null;
+		let schemaFail: Fate<SchemaFieldVerified<DataT>> | null = null;
 
 		for (const type of field.types) {
 			const fieldType = schemaFieldValueType<DataT>(type);
@@ -238,10 +361,14 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 			}
 
 			if (!this.schemaSupportsType(fieldType)) {
-				this.base.error(`Schema does not support type: ${fieldType.typeId}`);
+				base.error(`Schema does not support type: ${fieldType.typeId}`);
 				return fate.setErrorCode(
 					schemaError(`schema_does_not_support_type:${fieldType.typeId}`, tracer.current())
 				);
+			}
+
+			if (fieldType.mustBeArray !== arrayItem) {
+				continue;
 			}
 
 			const result = await this.verifyValue({
@@ -249,38 +376,42 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 				valueType: fieldType,
 				data: value,
 				tracer: tracer,
-				base: base
+				base: base,
+				flags: flags
 			});
 
 			// Greedy validator - use the result from the first successful validation and
 			// stop iterating.
 			if (result.ok()) {
 				fate.data = result.data;
-				fate.setSuccess(true);
-				break;
-			} else {
-				schemaFails.push(result);
-				this.base.error(`No match: ${result.errorCode()}`);
+				return fate.setSuccess(true);
+			}
+
+			if (!firstFail) {
+				firstFail = result;
+			}
+
+			// An object that fails a child schema failed inside that schema. That error says
+			// more than a type mismatch from another type in the union.
+			if (
+				!schemaFail &&
+				isSchemaDataObject<DataT>(value) &&
+				this.customTypes.hasSchema(fieldType.typeId)
+			) {
+				schemaFail = result;
 			}
 		}
 
-		// fate.ok is false by default until set true by fate.setSuccess().
-		// It should only be true in this context when at least type matched
-		// the provided value.
-		if (fate.ok()) {
-			return fate;
-		} else {
-			// Field type is determined by verifiers with type checks for native types and duck
-			// typing for everything else.
-			if (schemaFails.length > 0) {
-				const fail = schemaFails[0];
-				return fate.setErrorCode(fail.errorCode());
-			} else {
-				return fate.setErrorCode(
-					schemaError(`field_does_not_support_type:${valueTypeLabel(value)}`, tracer.current())
-				);
-			}
+		const fail = schemaFail ?? firstFail;
+		if (fail) {
+			return fate.setErrorCode(fail.errorCode());
 		}
+
+		// No field type applies to this kind of value, e.g. an array value for a field
+		// with no array types.
+		return fate.setErrorCode(
+			schemaError(`field_does_not_support_type:${valueTypeLabel(value)}`, tracer.current())
+		);
 	}
 
 	/**
@@ -316,45 +447,14 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 	}
 
 	/**
-	 * Check if `type` is supported by the schema. Doesn't check if value actually
-	 * conforms to the specified type.
+	 * Check if `value` conforms to the built-in type `type`. Doesn't check whether
+	 * the schema supports `type`.
 	 *
-	 * @param type
-	 * @param value
+	 * @param type			Built-in type id without array or optional operators.
+	 * @param value			Value to check.
 	 */
 	public valueIsBuiltinType(type: SchemaFieldType<DataT>, value: unknown): value is DataT {
-		if (typeof type !== 'string') {
-			return false;
-		}
-
-		switch (type) {
-			case 'null':
-				return value === null;
-			case 'bigint':
-				return typeof value === 'bigint';
-			case 'boolean':
-				return typeof value === 'boolean';
-			case 'double':
-				return isDbl(value as number);
-			case 'dbl':
-				return isDbl(value as number);
-			case 'float':
-				return isFloat(value as number);
-			case 'int':
-				return isInt(value);
-			case 'number':
-				return typeof value === 'number' && isFinite(value);
-			case 'string':
-				return typeof value === 'string';
-			case 'undefined':
-				return value === undefined;
-			case 'uint':
-				return isUInt(value);
-			case 'url':
-				return isUrl(value as string);
-			default:
-				return false;
-		}
+		return verifySchemaFieldContent<DataT>(type, value);
 	}
 
 	/**
@@ -403,14 +503,15 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 				tracer: init.tracer,
 				base: init.base,
 				childSchema: true,
-				typeId: init.valueType.typeId
+				typeId: init.valueType.typeId,
+				flags: this.childFlags(init.flags)
 			});
 		}
 
 		// Custom types registered with a verifier function receive the raw value,
 		// which may be a primitive.
 		if (this.customTypes.hasVerifier(init.valueType.typeId)) {
-			return this.customTypes.verifyValue(init.fieldId, init.valueType.typeId, init.data, init.base);
+			return this.customTypes.verifyValue(init.valueType.typeId, init.data, init.tracer, init.base);
 		}
 
 		return fate.setErrorCode(
@@ -419,7 +520,7 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 	}
 
 	/**
-	 * Get verified schema output if verification is successful.. If valid, transforms output is
+	 * Get verified schema output if verification is successful. Verified output is
 	 * transformed using the schema's `transformOutput` function. The transform produces
 	 * `TransformedT` or `null`.
 	 *
@@ -434,17 +535,14 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 
 		const parentPath = init.tracer ? init.tracer : new Tracer();
 		const childPath = parentPath.child(stringValue(init.schemaId, this.schemaName));
-		const currPath = init?.flags?.skipFirstTracerChild === true ? parentPath : childPath;
+		const currPath =
+			init.childSchema === true || init.flags?.skipFirstTracerChild === true ? parentPath : childPath;
 
 		// `base` log instance is required.
-		if (!init?.base) {
+		if (!init.base) {
 			return fate.setErrorCode(
 				schemaError('missing_argument:init.base', currPath.child('verify').current())
 			);
-		}
-
-		if (!this.transformOutput) {
-			return fate.setErrorCode(schemaError('missing_argument', currPath.current(), 'transformOutput'));
 		}
 
 		if (typeof this.transformOutput !== 'function') {
@@ -471,21 +569,23 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 		}
 
 		try {
-			const result = await this.transformOutput(verified.data, init.base);
+			const result = await this.transformOutput(verified.data, init.base, currPath);
 			if (result.ok()) {
 				if (result.data !== null) {
 					fate.data = result.data;
 					fate.setSuccess(true);
 				} else {
-					fate.setErrorCode(schemaError(`null_transform_output`, `${this.schemaName}:verify`));
+					fate.setErrorCode(
+						schemaError(`null_transform_output`, currPath.child('verify').current())
+					);
 				}
 			} else {
-				fate.setErrorCode(`${result.errorCode()}`);
+				fate.setErrorCode(result.errorCode());
 			}
 		} catch (e: unknown) {
 			const msg = e instanceof Error ? e.message : 'unknown_err_type';
 			fate.data = null;
-			fate.setErrorCode(schemaError('exception', 'schema.verify', `error: ${msg}.`));
+			fate.setErrorCode(schemaError('exception', currPath.child('verify').current(), `error: ${msg}.`));
 			init.base.error(`Exception parsing schema: ${msg}.`);
 		}
 
@@ -495,10 +595,15 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 	/**
 	 * Verify provided data object's structure, content, and types against this schema.
 	 *
-	 * @param init		Parameters needed to verify this field & value.
+	 * @param init		Parameters needed to verify the data object.
 	 */
 	public async verify(init: SchemaVerifyInit<DataT>): Promise<Fate<SchemaVerified<DataT>>> {
 		const fate = new Fate<SchemaVerified<DataT>>();
+
+		if (!init) {
+			return fate.setErrorCode(schemaError('missing_argument:init', this.schemaName));
+		}
+
 		const cfg = new SchemaVerifyConfig(init.flags);
 		// Root schemas (no parent) use their schema name as the first path item. Child schemas DO NOT
 		// set their own path because they have no way to know their property name in parent schema.
@@ -523,24 +628,27 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 			);
 		}
 
-		const dataKeyCount = numberValue(Object.keys(init.data)?.length, 0);
-		if (cfg.failOnEmptyInputObject() === true && dataKeyCount === 0) {
+		const data = init.data;
+		const dataKeys = Object.keys(data);
+		if (cfg.failOnEmptyInputObject() === true && dataKeys.length === 0) {
 			return fate.setErrorCode(schemaError('empty_input_object', currPath.current(), 'verify'));
 		}
 
-		const fieldCount = this.fields.size;
-		let processed = 0;
-		const mapped = new Map<string, SchemaFieldVerified<DataT>>();
-
-		if (fieldCount === 0 && cfg.failOnEmptyInputObject() === true) {
+		if (this.fields.size === 0 && cfg.failOnEmptySchema() === true) {
 			return fate.setErrorCode(schemaError('empty_schema_object', currPath.current(), 'verify'));
+		}
+
+		// Field names are compared as strings because input data keys are always strings.
+		const fieldNames = new Set<string>();
+		for (const id of this.fields.keys()) {
+			fieldNames.add(id.toString());
 		}
 
 		// Number of schema fields present in the input data. Input keys without a
 		// matching schema field don't count toward the minimum.
 		let matchedFieldCount = 0;
-		for (const id of this.fields.keys()) {
-			if (Object.prototype.hasOwnProperty.call(init.data, id)) {
+		for (const name of fieldNames) {
+			if (Object.prototype.hasOwnProperty.call(data, name)) {
 				matchedFieldCount++;
 			}
 		}
@@ -555,53 +663,50 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 			);
 		}
 
-		if (cfg.maxFieldCount() > 0 && dataKeyCount > cfg.maxFieldCount()) {
+		if (cfg.maxFieldCount() > 0 && dataKeys.length > cfg.maxFieldCount()) {
 			return fate.setErrorCode(
 				schemaError(
-					`field_count_${dataKeyCount}_exceeds_max_${cfg.maxFieldCount()}`,
+					`field_count_${dataKeys.length}_exceeds_max_${cfg.maxFieldCount()}`,
 					currPath.current(),
 					'verify'
 				)
 			);
 		}
 
+		// Strict schemas don't accept input keys without a matching schema field.
+		if (this.cfg.strict() === true) {
+			for (const key of dataKeys) {
+				if (!fieldNames.has(key)) {
+					return fate.setErrorCode(schemaError('unknown_field', currPath.child(key).current()));
+				}
+			}
+		}
+
+		const mapped = schemaVerifiedMk<SchemaFieldVerified<DataT>>();
+
 		for (const [id, field] of this.fields.entries()) {
 			const name = id.toString();
-			const value = init.data[name];
+			// Members every object inherits (toString, constructor, ...) are not field
+			// values unless the data object defines them itself.
+			const inherited = name in Object.prototype && !Object.prototype.hasOwnProperty.call(data, name);
+			const value = inherited ? undefined : data[name];
 
-			const verified = await this.verifyField(field, value, currPath, init.base);
+			const verified = await this.verifyField(field, value, currPath, init.base, init.flags);
 
 			if (!verified.ok()) {
 				return fate.setErrorCode(verified.errorCode());
 			}
 
-			processed++;
-
-			// Fields absent from input (allowed by an 'undefined' field type) are
-			// omitted from output instead of materializing as null.
-			if (value !== undefined) {
+			// Fields absent from input (allowed by an optional field type) are omitted
+			// from output instead of materializing as null, unless the field has a
+			// default value to use in their place.
+			if (value !== undefined || field.defaultValue !== undefined) {
 				mapped.set(name, verified.data);
 			}
 		}
 
-		if (processed >= fieldCount) {
-			fate.data = mapped;
-			fate.setSuccess(true);
-		} else {
-			init.base.error(
-				`schema_field_mismatch: schema.verify - expected '${fieldCount}' but got ${processed}`
-			);
-			fate.setErrorCode(
-				schemaError(
-					`schema_field_mismatch`,
-					'schema.verify',
-					`expected:${fieldCount}`,
-					`processed:${processed}`
-				)
-			);
-			fate.data = null;
-		}
+		fate.data = mapped;
 
-		return fate;
+		return fate.setSuccess(true);
 	}
 }

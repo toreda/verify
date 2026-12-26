@@ -52,10 +52,22 @@ export interface SchemaVerifyFlags {
 	 */
 	minFieldCount?: number;
 	/**
-	 * Fail Verification on Empty Schema Object
+	 * Fail Verification on Empty Input Object
 	 *
 	 * Whether calling schema.verify({}) causes verification to fail immediately.
+	 * Also applies to nested objects verified by child schemas.
 	 */
 	failOnEmptyInputObject?: boolean;
+	/**
+	 * Fail Verification on Empty Schema
+	 *
+	 * Whether verification fails immediately when the schema has no fields.
+	 * Also applies to child schemas.
+	 */
+	failOnEmptySchema?: boolean;
+	/**
+	 * Whether the schema's own name is left out of the tracer path. Used when the
+	 * provided tracer already ends with the schema name.
+	 */
 	skipFirstTracerChild?: boolean;
 }

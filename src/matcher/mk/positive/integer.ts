@@ -41,8 +41,6 @@ export function matcherMkPositiveInteger<InputT = unknown>(
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
-		// TODO: Hacky and will break. Fix this.
-		init.tracer.addParam(right);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
 			return positiveInteger(value);
@@ -52,7 +50,8 @@ export function matcherMkPositiveInteger<InputT = unknown>(
 			fn: func,
 			name: 'posInt()',
 			flags: init.flags,
-			tracer: init.tracer
+			tracer: init.tracer,
+			params: [right]
 		});
 
 		return link;

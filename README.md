@@ -271,7 +271,7 @@ const result = await ruleset.verify('valuehere');
 &nbsp;
 
 # Schemas
-`Schema` verifies whole objects field-by-field. Define the expected fields and allowed types once, then verify any input object against it. Supports optional fields via `defaultValue`, `null` types, nested child schemas, custom types, and output transformation.
+`Schema` verifies whole objects field-by-field. Define the expected fields and allowed types once, then verify any input object against it. Supports optional fields, default values, `null` types, array types, nested child schemas, custom types, and output transformation.
 
 ```typescript
 import {Log} from '@toreda/log';
@@ -313,6 +313,30 @@ if (result.ok()) {
 ```
 
 Use `schema.verifyAndTransform({...})` to verify and map the verified fields onto a typed output object in one call.
+
+## Field types
+Each field lists one or more types. A value passes when it matches any of them.
+
+```typescript
+fields: [
+	// Array of strings. A single string fails, and so does an array for a plain 'string' field.
+	{name: 'tags', types: ['string[]']},
+	// Optional: the field may be absent. Same as ['string', 'undefined'].
+	{name: 'nickname', types: ['string?']},
+	// Optional array.
+	{name: 'aliases', types: ['string[]?']},
+	// Used in output when the optional field is absent. Must match the field's types.
+	{name: 'role', types: ['string?'], defaultValue: 'member'},
+	// Each array item may be a string or null.
+	{name: 'notes', types: ['string[]', 'null[]']}
+]
+```
+
+* `defaultValue` does not make a field optional by itself. The field also needs `undefined` or a `?` type.
+* Rules on a field are not applied to `null` values the field's types accept.
+* Input keys without a matching schema field are ignored. Set `options: {strict: true}` on the schema to fail verification with `unknown_field` instead.
+* Custom types are registered with `custom: {schemas: {...}, verifiers: {...}}`. Schemas verify nested objects and verifier functions verify any value.
+* A schema with an empty or duplicate field name throws when constructed.
 
 **Note:** `base` accepts any `LogLike` logger. The example above uses [`@toreda/log`](https://www.npmjs.com/package/@toreda/log), which is installed separately.
 

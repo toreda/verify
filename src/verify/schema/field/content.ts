@@ -31,11 +31,11 @@ import {isInt} from '../../../is/int';
 import type {SchemaFieldType} from '../../../schema/field/type';
 
 /**
- * Determines if type name is a built-in schema type. Used to check if
- * declared field types are supported before performing actual validation.
+ * Determines if `value` conforms to the built-in schema type `type`. Doesn't check
+ * whether the schema supports `type`. Types without a content check never match.
  *
- * @param type
- * @param value
+ * @param type			Built-in type id without array or optional operators.
+ * @param value			Value to check.
  *
  * @category Schema Fields
  */
@@ -51,6 +51,7 @@ export function verifySchemaFieldContent<DataT = unknown>(
 		case 'null':
 			return value === null;
 		case 'bigint':
+		case 'BigInt':
 			return typeof value === 'bigint';
 		case 'boolean':
 			return typeof value === 'boolean';

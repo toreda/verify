@@ -32,5 +32,6 @@ import {type CustomTypeVerifier} from '../type/verifier';
  */
 export interface CustomTypesData<DataT, InputT extends SchemaData<DataT>> {
 	schemas?: CustomSchemaTypes<DataT, InputT>;
-	verifiers?: CustomTypeVerifier<DataT | null> | null;
+	/** Custom type verifier functions keyed by custom type id. */
+	verifiers?: Record<string, CustomTypeVerifier<DataT>> | null;
 }

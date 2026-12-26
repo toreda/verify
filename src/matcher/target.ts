@@ -28,6 +28,8 @@ import {hasProperty} from '@toreda/strong-types';
 import {Tracer} from '../tracer';
 
 /**
+ * Get the value a matcher should check. Returns the tracer's target property from `value`
+ * when one is set, or `undefined` if `value` doesn't have it. Otherwise returns `value`.
  *
  * @category Matcher Factory Functions
  */
@@ -41,8 +43,9 @@ export function matcherTarget(tracer: Tracer, value?: unknown): unknown {
 		return value;
 	}
 
+	// Never fall back to the value itself. `5` has no length and must not be treated as one.
 	if (!hasProperty(value, propName)) {
-		return value;
+		return undefined;
 	}
 
 	const base = value as BaseObject;

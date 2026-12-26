@@ -24,17 +24,26 @@
  */
 
 import {Fate} from '@toreda/fate';
-import {type Transformed} from '../../transformed';
 import {type LogLike} from '@toreda/shared-types';
 import {type TransformedField} from '../../transformed/field';
 import {type VerifiedSchemaField} from '../../verified/schema/field';
+import {schemaError} from '../../schema/error';
+import {transformVerifiedPath, transformVerifiedState, transformVerifiedValue} from './value';
 
 /**
- * Default transformer when one isn't provided to a schema. Expects a
- * string -> primitive map and produces a simple object of the same mapping.
- * @param id
- * @param data
- * @param base
+ * Transform one verified field value for schema output.
+ *
+ * @remarks
+ * Verified schema output (child schema values) becomes a plain object. Arrays are
+ * copied and their items transformed. All other values are returned as-is, including
+ * objects and `Map` field values, which are NOT copied.
+ *
+ * A `Map` is only transformed to an object when created by `schemaVerifiedMk`, as the
+ * maps returned by `schema.verify` are.
+ *
+ * @param id		Field name. Used in error codes and log messages.
+ * @param data		Verified field value.
+ * @param base		Logger for transform errors.
  *
  * @category Schema Transforms
  */
@@ -44,41 +53,27 @@ export async function transformVerifiedField<DataT = unknown, TransformedT = unk
 	base: LogLike
 ): Promise<Fate<TransformedField<TransformedT>>> {
 	const fate = new Fate<TransformedField<TransformedT>>();
-	const log = base;
+	const state = transformVerifiedState([id]);
 
-	if (Array.isArray(data)) {
-		fate.data = [];
-		for (const item of data) {
-			const result = await transformVerifiedField<DataT, TransformedT>('xxxx', item, log);
+	try {
+		const transformed = transformVerifiedValue(data, state);
 
-			if (result.ok()) {
-				fate.data.push(result.data);
-			} else {
-				log.error(`Error in schema output transform ${id}: ${result.errorCode()}`);
-				fate.setErrorCode(result.errorCode());
-				break;
-			}
-		}
-	} else if (data instanceof Map) {
-		const transformed = {} as Transformed;
-		for (const [id, field] of data.entries()) {
-			const result = await transformVerifiedField(id, field, log);
-			if (result.ok()) {
-				transformed[id] = result.data;
-			} else {
-				transformed[id] = null;
-			}
+		if (state.errorCode) {
+			base?.error(`Error in schema output transform ${id}: ${state.errorCode}`);
+			return fate.setErrorCode(state.errorCode);
 		}
 
-		fate.data = transformed as TransformedT;
-	} else {
-		// HACK: Should not rely on any. Defeats the purpose of type checking.
-		fate.data = data as any;
-	}
+		// Values are verified as DataT. The default transform outputs them unchanged,
+		// which is only correct when TransformedT is the output shape of DataT.
+		fate.data = transformed as TransformedField<TransformedT>;
 
-	if (!fate.errorCode()) {
-		fate.setSuccess(true);
-	}
+		return fate.setSuccess(true);
+	} catch (e: unknown) {
+		const msg = e instanceof Error ? e.message : 'unknown_err_type';
+		base?.error(`Exception in schema output transform ${id}: ${msg}.`);
 
-	return fate;
+		return fate.setErrorCode(
+			schemaError('exception', transformVerifiedPath(state.path), 'transformVerifiedField')
+		);
+	}
 }

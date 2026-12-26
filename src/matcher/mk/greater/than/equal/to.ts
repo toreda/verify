@@ -44,7 +44,6 @@ export function matcherMkGreaterThanOrEqualTo<InputT = unknown>(
 		// Link object MUST BE created during matcher func invocation. Moving it out into the surrounding closure
 		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
-		init.tracer.addParam(right);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
 			if (equalTo(value, right)) {
@@ -58,7 +57,8 @@ export function matcherMkGreaterThanOrEqualTo<InputT = unknown>(
 			fn: func,
 			name: '>=',
 			flags: init.flags,
-			tracer: init.tracer
+			tracer: init.tracer,
+			params: [right]
 		});
 
 		return link;

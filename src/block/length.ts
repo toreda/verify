@@ -52,14 +52,16 @@ export class BlockLength<InputT = unknown> extends Block<Statement<InputT>> {
 			init.stmt
 		);
 
-		init.tracer.targetPropName('length');
+		// Matchers check the target property instead of the value itself. Set on a copy because
+		// the provided tracer is shared with blocks that check the value.
+		const tracer = init.tracer.withTargetProp('length');
 
 		this.lessThan = matcherMkLessThan<InputT>({
 			...init,
 			name: '<',
-			tracer: init.tracer
+			tracer: tracer
 		});
-		this.greaterThan = matcherMkGreaterThan<InputT>({...init, name: '>', tracer: init.tracer});
-		this.equalTo = matcherMkEqual<InputT>({...init, name: '=', tracer: init.tracer});
+		this.greaterThan = matcherMkGreaterThan<InputT>({...init, name: '>', tracer: tracer});
+		this.equalTo = matcherMkEqual<InputT>({...init, name: '=', tracer: tracer});
 	}
 }

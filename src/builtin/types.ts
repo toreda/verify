@@ -42,6 +42,8 @@ export function builtinTypes<InputT = unknown>(): SchemaFieldType<InputT>[] {
 		'datetime[]',
 		'dbl',
 		'dbl[]',
+		'double',
+		'double[]',
 		'float',
 		'float[]',
 		'int',

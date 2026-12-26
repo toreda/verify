@@ -45,5 +45,11 @@ export function isSchemaDataObject<DataT>(
 		return false;
 	}
 
-	return typeof value === 'object';
+	if (typeof value !== 'object') {
+		return false;
+	}
+
+	// Plain objects and class instances are data objects. Built-in object types
+	// like Date, Map, Set, and RegExp have their own tags and are not.
+	return Object.prototype.toString.call(value) === '[object Object]';
 }

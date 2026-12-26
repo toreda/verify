@@ -49,7 +49,8 @@ export class SchemaField<InputT = unknown> {
 		}
 
 		if (Array.isArray(data.types)) {
-			this.types = data.types;
+			// Copy so adding `data.type` below doesn't change the caller's array.
+			this.types = [...data.types];
 		} else if (typeof data.types === 'string') {
 			this.types = [data.types];
 		} else {

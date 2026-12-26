@@ -44,6 +44,26 @@ describe('equalTo', () => {
 		});
 	});
 
+	describe('arrays', () => {
+		it(`should return true when all items match`, () => {
+			expect(equalTo([], [])).toBe(true);
+			expect(equalTo([1], [1])).toBe(true);
+			expect(equalTo([1, 'a', true], [1, 'a', true])).toBe(true);
+		});
+
+		it(`should return false when any item is different`, () => {
+			expect(equalTo([1], [2])).toBe(false);
+			expect(equalTo([9, 2, 3], [1, 2, 3])).toBe(false);
+			expect(equalTo([1, 9, 3], [1, 2, 3])).toBe(false);
+			expect(equalTo([1, 2, 9], [1, 2, 3])).toBe(false);
+		});
+
+		it(`should return false when lengths are different`, () => {
+			expect(equalTo([1, 2], [1, 2, 3])).toBe(false);
+			expect(equalTo([], [1])).toBe(false);
+		});
+	});
+
 	describe('Unsupported types', () => {
 		it(`should return false when either value is an object`, () => {
 			expect(equalTo({}, '{}')).toBe(false);

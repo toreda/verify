@@ -32,6 +32,7 @@ import {
 	type Strong,
 	strongMake
 } from '@toreda/strong-types';
+import {type TracerExplain} from './tracer/explain';
 import {type TracerInit} from './tracer/init';
 import Defaults from './defaults';
 import {type Primitive} from '@toreda/types';
@@ -60,39 +61,84 @@ export class Tracer {
 	/** Character separating path elements in the current path string. */
 	public readonly pathSeparator: string;
 	/**
-	 * Target Object Name
-	 *
-	 * Name of the the tracer's target object.
-	 */
-	public readonly targetObjName: Id;
-	/**
-	 * Target Property Name
-	 *
-	 * Name of the tracer's target property.
-	 */
-	public readonly targetPropName: Id;
-	public readonly targetPropValue: Text;
-	/**
 	 * Trace Parameters
 	 *
 	 * Parameters used in actions or to execute nodes being traced.
 	 */
 	public readonly params: Primitive[];
-	public readonly value: Strong<unknown>;
+
+	// Strong types are far more expensive to create than the rest of the tracer and most
+	// tracers never use them. Each one is created the first time its getter is used. Until
+	// then, the matching `init` property holds its value.
+	private objNameId?: Id;
+	private propNameId?: Id;
+	private propValueText?: Text;
+	private valueStrong?: Strong<unknown>;
+	private initObjName: string;
+	private initPropName: string;
+	private initPropValue: string;
+	private initValue: unknown;
 
 	constructor(init?: TracerInit) {
 		this.path = this.mkPath(init?.path);
 		this.pathSeparator = stringValue(init?.pathSeparator, Defaults.Tracer.PathSeparator);
-		this.targetObjName = idMake(Defaults.Tracer.TargetObjName, init?.targetObjName);
-		this.targetPropName = idMake(Defaults.Tracer.TargetPropName, init?.targetPropName);
-		this.params = Array.isArray(init?.params) ? init.params : [];
-		this.targetPropValue = textMake(Defaults.Tracer.TargetPropValue);
+		// Copied so tracers never share params with each other or with the caller.
+		this.params = Array.isArray(init?.params) ? [...init.params] : [];
+		this.initObjName = stringValue(init?.targetObjName, Defaults.Tracer.TargetObjName);
+		this.initPropName = stringValue(init?.targetPropName, Defaults.Tracer.TargetPropName);
+		this.initPropValue =
+			init?.targetPropValue !== undefined
+				? String(init.targetPropValue)
+				: Defaults.Tracer.TargetPropValue;
+		this.initValue = init?.value;
+	}
 
-		if (init?.targetPropValue !== undefined && init?.targetPropValue !== '') {
-			this.targetPropValue(`${init.targetPropValue}`);
+	/**
+	 * Target Object Name
+	 *
+	 * Name of the the tracer's target object.
+	 */
+	public get targetObjName(): Id {
+		if (!this.objNameId) {
+			// Set after creation because strong types reset to the initial value they're created with.
+			this.objNameId = idMake(Defaults.Tracer.TargetObjName);
+			this.objNameId(this.initObjName);
 		}
 
-		this.value = strongMake<unknown>(init?.value !== undefined ? init.value : undefined);
+		return this.objNameId;
+	}
+
+	/**
+	 * Target Property Name
+	 *
+	 * Name of the tracer's target property.
+	 */
+	public get targetPropName(): Id {
+		if (!this.propNameId) {
+			this.propNameId = idMake(Defaults.Tracer.TargetPropName);
+			this.propNameId(this.initPropName);
+		}
+
+		return this.propNameId;
+	}
+
+	public get targetPropValue(): Text {
+		if (!this.propValueText) {
+			this.propValueText = textMake(Defaults.Tracer.TargetPropValue);
+			this.propValueText(this.initPropValue);
+		}
+
+		return this.propValueText;
+	}
+
+	public get value(): Strong<unknown> {
+		if (!this.valueStrong) {
+			// Strong types can't hold null, so a null value has to be the fallback.
+			this.valueStrong = strongMake<unknown>(this.initValue === null ? null : undefined);
+			this.valueStrong(this.initValue);
+		}
+
+		return this.valueStrong;
 	}
 
 	/**
@@ -109,21 +155,20 @@ export class Tracer {
 	 *
 	 * Current tracer target as a readable string. Accounts for the target object, prop,
 	 * and values (if set).
+	 * @param objName	Used in place of the tracer's target object name when provided.
 	 */
-	public targetLabel(): string {
-		if (this.targetObjName()) {
-			if (this.targetPropName()) {
-				if (this.targetPropValue.getNull()) {
-					return `${this.targetObjName()}.${this.targetPropName()} (curr: ${this.targetPropValue()})`;
-				} else {
-					return `${this.targetObjName()}.${this.targetPropName()}`;
-				}
-			} else {
-				return this.targetObjName();
-			}
-		} else {
+	public targetLabel(objName: string = this.currObjName()): string {
+		if (!objName) {
 			return Defaults.Tracer.TargetObjName;
 		}
+
+		const propName = this.currPropName();
+		if (!propName) {
+			return objName;
+		}
+
+		const propValue = this.currPropValue();
+		return propValue ? `${objName}.${propName} (curr: ${propValue})` : `${objName}.${propName}`;
 	}
 
 	public valueContent(input: unknown): string {
@@ -131,24 +176,51 @@ export class Tracer {
 			if (input === '') {
 				return ` ('')`;
 			} else {
-				return ` (${input})`;
+				// Template literals throw on symbols. String() does not.
+				return ` (${String(input)})`;
 			}
 		} else {
 			return '';
 		}
 	}
 
-	public explain(): string {
-		const content = this.valueContent(this.value());
-		const params = this.params.join(', ');
+	/**
+	 * Describe the traced element as a readable string.
+	 * @param target	Object name and value to describe in place of the ones stored in the tracer.
+	 *					Use when the tracer is shared by async calls, which could otherwise replace
+	 *					each other's stored values.
+	 */
+	public explain(target?: TracerExplain): string {
+		const label = this.targetLabel(target?.objName);
+		const content = this.valueContent(target ? target.value : this.currValue());
+		// Joining an array which contains a symbol throws.
+		const params = this.params
+			.map((param) => (typeof param === 'symbol' ? String(param) : param))
+			.join(', ');
 		const paramsText = params !== '' ? ` ${params}` : '';
 
-		return `${this.targetLabel()}${content} [${this.path.length} items] ${this.path.join(' ')}${paramsText}`;
+		return `${label}${content} [${this.path.length} items] ${this.path.join(' ')}${paramsText}`;
+	}
+
+	private currObjName(): string {
+		return this.objNameId ? this.objNameId() : this.initObjName;
+	}
+
+	private currPropName(): string {
+		return this.propNameId ? this.propNameId() : this.initPropName;
+	}
+
+	private currPropValue(): string {
+		return this.propValueText ? this.propValueText() : this.initPropValue;
+	}
+
+	private currValue(): unknown {
+		return this.valueStrong ? this.valueStrong() : this.initValue;
 	}
 
 	private mkPath(parts?: string | string[]): string[] {
 		if (Array.isArray(parts)) {
-			return parts;
+			return [...parts];
 		}
 
 		if (typeof parts === 'string') {
@@ -167,9 +239,24 @@ export class Tracer {
 			path: [...this.path, id],
 			params: this.params,
 			pathSeparator: this.pathSeparator,
-			targetObjName: this.targetObjName(),
-			targetPropName: this.targetPropName(),
-			targetPropValue: this.targetPropValue()
+			targetObjName: this.currObjName(),
+			targetPropName: this.currPropName(),
+			targetPropValue: this.currPropValue()
+		});
+	}
+
+	/**
+	 * Copy tracer with a different target property. Path is unchanged and the original
+	 * tracer is not modified.
+	 * @param propName	Target property name. Use an empty string for no target property.
+	 */
+	public withTargetProp(propName: string): Tracer {
+		return new Tracer({
+			path: this.path,
+			params: this.params,
+			pathSeparator: this.pathSeparator,
+			targetObjName: this.currObjName(),
+			targetPropName: propName
 		});
 	}
 
@@ -183,7 +270,7 @@ export class Tracer {
 					added++;
 				}
 			} catch (e: unknown) {
-				const msg = stringValue('cant read error message', (e as Error)?.message);
+				const msg = stringValue((e as Error)?.message, 'cant read error message');
 				console.error(`tracer.addPath error: ${msg}`);
 			}
 		}
@@ -213,17 +300,19 @@ export class Tracer {
 	}
 
 	public clearTarget(): void {
-		this.targetObjName.reset();
-		this.targetPropName.reset();
+		this.initObjName = Defaults.Tracer.TargetObjName;
+		this.initPropName = Defaults.Tracer.TargetPropName;
+		this.objNameId?.reset();
+		this.propNameId?.reset();
 	}
 
 	public reset(): void {
 		this.clearTarget();
-		this.value.reset();
+		this.initPropValue = Defaults.Tracer.TargetPropValue;
+		this.initValue = undefined;
+		this.propValueText?.reset();
+		this.valueStrong?.reset();
 		this.params.length = 0;
 		this.path.length = 0;
-		this.targetObjName.reset();
-		this.targetPropName.reset();
-		this.targetPropValue.reset();
 	}
 }

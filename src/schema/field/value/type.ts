@@ -30,7 +30,8 @@ import {type SchemaFieldType} from '../type';
  *
  * @remarks
  * Field type names are parsed because short hand types are allowed to simplify schemas.
- * The optional operator `?` must be the LAST character in the type string.
+ * The optional operator `?` must be the LAST character in the type string. The array
+ * operator `[]` comes before it when both are used, e.g. `string[]?`.
  *
  * @category Schema Fields
  */
@@ -73,7 +74,9 @@ export function schemaFieldValueType<DataT>(type?: string): SchemaFieldValueType
 		result.allowUndefined = true;
 	}
 
-	if (type.endsWith('[]')) {
+	// Check the remaining value, not the original type string, so `type[]?` parses
+	// as an optional array.
+	if (value.endsWith('[]')) {
 		value = value.slice(0, -2);
 		result.mustBeArray = true;
 	}

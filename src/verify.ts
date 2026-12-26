@@ -64,7 +64,9 @@ export async function verify<InputT, CollectionT extends Verifier<InputT>>(
 			// Error
 			if (!subResult.ok()) {
 				const subCtx = subResult.data;
-				ctx.summary.counts.error += numberValue(subCtx?.summary.counts.error, 1);
+				// Sub-verifiers that throw can report 0 errors. Always count at least 1, otherwise
+				// the exception is lost and the outcome could be `pass`.
+				ctx.summary.counts.error += Math.max(numberValue(subCtx?.summary.counts.error, 1), 1);
 				ctx.summary.counts.forgivenFails += numberValue(subCtx?.summary.counts.forgivenFails, 0);
 
 				if (Array.isArray(subCtx?.failedMatchers)) {

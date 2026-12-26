@@ -37,6 +37,6 @@ export class SchemaConfig extends StrongMap {
 	constructor(options?: SchemaOptions) {
 		super();
 
-		this.strict = boolMake(true, options?.strict);
+		this.strict = boolMake(false, options?.strict);
 	}
 }

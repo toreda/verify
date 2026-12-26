@@ -50,6 +50,13 @@ export interface MatcherData<InputT = unknown> {
 	fn: Predicate<InputT>;
 	tracer: Tracer;
 	/**
+	 * Matcher Params
+	 *
+	 * (optional) arguments the matcher was called with. Included in the matcher's
+	 * description when it fails.
+	 */
+	params?: unknown[];
+	/**
 	 * Matcher Call Flags
 	 *
 	 * (optional) flags passed to a matcher during binding to change  behavior.

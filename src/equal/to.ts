@@ -52,7 +52,7 @@ export function equalTo(left: unknown, right: unknown): boolean {
 			return false;
 		}
 
-		for (let i = 0; i < left.length - 1; i++) {
+		for (let i = 0; i < left.length; i++) {
 			if (left[i] !== right[i]) {
 				return false;
 			}

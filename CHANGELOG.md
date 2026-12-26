@@ -5,6 +5,63 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+* Schema option `strict` now works. When `true`, input keys without a matching schema field fail verification with `unknown_field`.
+* Schema field `defaultValue` is used in verified output when an optional field is absent from input. The default is verified against the field's types and rules.
+* Custom type verifier functions can be registered in schema init with `custom.verifiers`.
+* Verify flag `failOnEmptySchema` fails verification when the schema has no fields.
+* Built-in schema types `BigInt`, `double`, `iterable`, and `time` now verify values. They were listed as supported but always failed.
+* Schema output transformers receive the schema path as an optional third argument `tracer`. The default transformer uses it to start the path in its error codes.
+* `schemaVerifiedMk` creates a map tagged as verified schema output and `isSchemaVerified` checks for the tag. Maps returned by `schema.verify` are tagged.
+
+### Changed
+* **Breaking:** Schema array types are enforced. Fields with type `type[]` only accept arrays and fields with type `type` no longer accept arrays. Array items match array types only, so `null` items need `null[]`.
+* **Breaking:** Schema constructor throws when a field name is empty or used by more than one field.
+* **Breaking:** Schema data objects must be plain objects or class instances. Built-in object types like `Date` and `Map` are rejected.
+* `strict` schema option defaults to `false`. It previously defaulted to `true` but had no effect.
+* Empty schemas fail with `empty_schema_object` only when flag `failOnEmptySchema` is set. Flag `failOnEmptyInputObject` no longer triggers it.
+* Verify flags `failOnEmptyInputObject` and `failOnEmptySchema` also apply to child schemas.
+* Schema rules are not applied to `null` values accepted by a field's types.
+* `verifyAndTransform` errors `null_transform_output` and `exception` use the schema path as their entity.
+* `custom.verifiers` in schema init is a record of verifier functions keyed by type ID. It was a single function and was never used.
+* **Breaking:** Custom type IDs must be unique across schemas and verifiers. IDs that are empty, match a built-in type, or end with a type operator (`?` or `[]`) are rejected. Rejected registrations are logged with the reason.
+* **Breaking:** `CustomTypes` properties `schemas` and `verifiers` are read-only maps. Register types with `registerSchema` and `registerVerifier`.
+* **Breaking:** `CustomTypes.verifyValue` arguments are now `(type, value, tracer, base)`. Its error codes use the full field path.
+* `CustomTypes.reset` restores the types registered by the constructor instead of removing all types.
+* **Breaking:** `transformVerifiedField` only transforms a nested `Map` into an object when the map is tagged as verified schema output. Untagged maps are field values and are returned as-is. Create tagged maps with `schemaVerifiedMk`.
+* `transformVerifiedField` fails when a nested field fails. Nested failures were replaced with `null`.
+* **Breaking:** `transformVerified` fails with `nonmap_argument` when input is not a `Map` and with `nonstring_field_name` when a key is not a string. Strings, arrays, and sets were transformed as if they were maps.
+* `transformVerified` error code `exception` no longer includes the exception message. The message is logged.
+
+### Fixed
+* Optional type operator `?` now makes a field optional. `type[]?` is parsed as an optional array.
+* `schema.verify` returns a failed result instead of throwing when called without arguments or when a field name is empty.
+* Schema fields named after inherited object members like `toString` no longer read the inherited member as the field value.
+* Schemas no longer log an error for each type in a field's types that doesn't match when another type does.
+* Field errors for values matching a child schema type now report the error from inside the child schema.
+* Creating a schema field no longer changes the `types` array passed in by the caller.
+* Custom type schemas that throw during verification fail with `exception` instead of rejecting.
+* `Map` values of `iterable` fields are no longer converted to objects in transformed output.
+* Verified fields named `__proto__` are set as a property of transformed output instead of replacing its prototype.
+* Transforming verified output containing an array or map which contains itself fails with `circular_reference` instead of never completing.
+* Transforming large arrays in verified output is much faster.
+* Default transformer errors from `verifyAndTransform` include the schema path.
+* Default transformer logs a failed field once instead of twice.
+* Custom type verifiers that fail without an error code fail with `custom_type_verifier_failed`. Verifiers that don't return a `Fate` fail with `custom_type_verifier_bad_result`.
+* Rules no longer pass when a matcher rejects a symbol value. Exceptions thrown while running a rule's matchers always count as errors.
+* Failed matcher messages show the correct value and label when `verify` calls on the same ruleset overlap.
+* Failed matcher messages only include the matcher's own arguments. Chained matchers included arguments from the whole chain.
+* Failed matcher messages show `null` values as `null` instead of `undefined`.
+* `Tracer` no longer shares `params` with child tracers or changes `path` and `params` arrays passed in by the caller.
+* `Tracer` functions `reset` and `clearTarget` clear values provided at construction.
+* `Tracer.addPath` logs the actual error message.
+* Rules `has.length.lessThan` and `has.length.equalTo` check the value's length. They checked the value itself.
+* `equalTo` compares every array item. The last item was ignored, so `[1, 2]` was equal to `[1, 3]`.
+* `has.length` rules fail for values without a length. Numbers were compared as if they were the length.
+* `not` only inverts the matcher it's used with. It also inverted every matcher after it in the chain, e.g. `is.not.empty().and.has.length.lessThan(10)`.
+* `has.length` no longer applies to matchers after it in the chain, e.g. `has.length.greaterThan(2).and.is.greaterThan(5)`.
+* Creating rules is several times faster.
 ## [0.14.0] - 2026-09-14
 
 ## Dependencies

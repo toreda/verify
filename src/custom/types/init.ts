@@ -25,7 +25,8 @@
 
 import {type SchemaData} from '../../schema/data';
 import {type CustomSchemaTypes} from '../schema/types';
-import { LogLike } from '@toreda/shared-types';
+import {type CustomTypeVerifier} from '../type/verifier';
+import {type LogLike} from '@toreda/shared-types';
 
 /**
  * Arguments needed when constructing a new CustomTypes object.
@@ -34,6 +35,6 @@ import { LogLike } from '@toreda/shared-types';
  */
 export interface CustomTypesInit<DataT, InputT extends SchemaData<DataT>> {
 	schemas?: CustomSchemaTypes<DataT, InputT>;
-	verifiers?: unknown;
+	verifiers?: Record<string, CustomTypeVerifier<DataT>> | null;
 	base: LogLike;
 }

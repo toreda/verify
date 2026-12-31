@@ -8,10 +8,16 @@ export default defineConfig({
 	clean: true,
 	target: 'es2022',
 	outDir: 'dist',
-	// Runtime imports resolved from the consumer's node_modules rather than
-	// bundled, so a single copy of each (e.g. the Fate class) is shared
-	// between this package and the consumer.
 	deps: {
-		neverBundle: [/^@toreda\//]
+		// Runtime imports of other Toreda packages are resolved from the
+		// consumer's node_modules rather than bundled, so one copy is shared.
+		neverBundle: [/^@toreda\//],
+		// Types from @toreda/shared-types are inlined into the declaration
+		// files, so consumers don't need the package installed. dts needs its
+		// own neverBundle: otherwise the pattern above applies to it too.
+		dts: {
+			neverBundle: [/^@toreda\/(?!shared-types(?:\/|$))/],
+			alwaysBundle: ['@toreda/shared-types']
+		}
 	}
 });

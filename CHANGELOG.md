@@ -135,15 +135,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `isIterable` returns `false` for numbers, booleans, symbols, and bigints without throwing and logging an error internally.
 * `oneOf`, `noneOf`, and `allOf` check each element once instead of scanning the list, so long lists are much faster.
 * Verifying rules is 2 to 10 times faster. `and` / `or` / `not` blocks are created when first used.
-## [0.14.0] - 2026-09-14
 
-## Dependencies
-* Removed `@toreda/fate` and `@toreda/strong-types`. `@toreda/shared-types` is the only peer dependency.
-* Removed `big.js` and `@toreda/time` from peer dependencies. Nothing imports `big.js`, and the `time` type checks `Time` objects by shape, so `@toreda/time` isn't needed.
-* Removed `@toreda/log` from peer dependencies. It was listed by mistake: the library accepts any `LogLike` logger.
-* Removed `@toreda/types`. Types it provided now come from `@toreda/shared-types`, which replaced it. Published type declarations imported `@toreda/types`, but it was only a dev dependency, so consumers got `Cannot find module '@toreda/types'` errors or `any` types.
-* Updated typescript to `v6`. Project is not yet ready for `v7` migration even though `v7` is available.
-* Updated `@toreda/eslint` from `2.2.0` -> `3.1.0` which fixes `eslint` errors on build and cases where linting is skipped during build.
+### Dependencies
+* The package has no dependencies or peer dependencies. Projects that installed any of the packages below only for `@toreda/verify` can remove them.
+* Removed peer dependencies `@toreda/fate`, `@toreda/strong-types`, `@toreda/time`, and `big.js`. Results are plain objects instead of `Fate` objects, nothing imports `@toreda/strong-types` or `big.js`, and the `time` type checks `Time` objects by shape.
+* Removed dependency `@toreda/shared-types`. The types it provided are included in the published type declarations.
+* Published type declarations no longer import `@toreda/types`. It wasn't a dependency, so consumers got `Cannot find module '@toreda/types'` errors or `any` types.
+* Updated TypeScript to v6 and `@toreda/eslint-config` to v4. These are development dependencies.
 
 ## [0.13.0] - 2026-01-18
 
@@ -276,8 +274,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.0]
 * *No notes available for release.*
 
-[Unreleased]: https://github.com/toreda/verify/compare/v0.14.0...HEAD
-[0.13.0]: https://github.com/toreda/verify/compare/v0.12.3...v0.14.0
+[Unreleased]: https://github.com/toreda/verify/compare/v0.13.0...HEAD
 [0.13.0]: https://github.com/toreda/verify/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/toreda/verify/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/toreda/verify/compare/v0.12.1...v0.12.2

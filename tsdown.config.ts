@@ -12,6 +12,6 @@ export default defineConfig({
 	// bundled, so a single copy of each (e.g. the Fate class) is shared
 	// between this package and the consumer.
 	deps: {
-		neverBundle: [/^@toreda\//, 'big.js']
+		neverBundle: [/^@toreda\//]
 	}
 });

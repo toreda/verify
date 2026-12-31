@@ -1,24 +1,24 @@
-
-import {Fate} from '@toreda/fate';
 import type {BlockFlags} from '../block/flags';
 import {type Primitive} from '@toreda/shared-types';
 import {type Predicate} from '../predicate';
-import {type Id, booleanValue, stringValue} from '@toreda/strong-types';
+import {booleanValue} from '../boolean/value';
+import {stringValue} from '../string/value';
 import {type Verifier} from '../verifier';
 import {type VerifierResult} from '../verifier/result';
 import {verifierResult} from '../verifier/result';
 import {matcherMkId} from './mk/id';
 import {type MatcherData} from './data';
 import {Tracer} from '../tracer';
-import {type VerifierCheck, type VerifierCheckable, verifierCheckFate} from '../verifier/check';
+import {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from '../verifier/check';
 import {type VerifierFlags} from '../verifier/flags';
 import Defaults from '../defaults';
+import {type ReportResult} from '../result';
 
 /**
  * @category Matchers
  */
 export class MatcherCallable<InputT = unknown> implements Verifier, VerifierCheckable<InputT> {
-	public readonly id: Id;
+	public readonly id: string;
 	public readonly predicate: Predicate<InputT>;
 	public readonly flags: BlockFlags;
 	public readonly stored: Map<string, Primitive>;
@@ -51,7 +51,7 @@ export class MatcherCallable<InputT = unknown> implements Verifier, VerifierChec
 	 */
 	public mkFlags(input?: Partial<BlockFlags>): BlockFlags {
 		const flags: BlockFlags = {
-			invertResult: booleanValue(input?.invertResult, false)
+			invertResult: booleanValue(false, input?.invertResult) ?? false
 		};
 
 		if (input?.op !== undefined) {
@@ -74,8 +74,8 @@ export class MatcherCallable<InputT = unknown> implements Verifier, VerifierChec
 		return result;
 	}
 
-	public async verify(value?: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {
-		return verifierCheckFate(await this.check(value, flags));
+	public async verify(value?: InputT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>> {
+		return verifierCheckReport(await this.check(value, flags));
 	}
 
 	/**
@@ -86,7 +86,7 @@ export class MatcherCallable<InputT = unknown> implements Verifier, VerifierChec
 	}
 
 	/**
-	 * Same as `verify`, but returns the result without a `Fate`.
+	 * Same as `verify`, but returns the result without creating a result object.
 	 * @internal
 	 */
 	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
@@ -105,7 +105,8 @@ export class MatcherCallable<InputT = unknown> implements Verifier, VerifierChec
 		}
 
 		if (ctx.outcome !== 'pass') {
-			const valueLabel = stringValue(flags?.valueLabel, Defaults.Verifier.ValueLabel);
+			const valueLabel =
+				stringValue(Defaults.Verifier.ValueLabel, flags?.valueLabel) ?? Defaults.Verifier.ValueLabel;
 			// Value is passed in, not stored in the tracer, because concurrent calls share the tracer.
 			const failed = this.tracer.explain({objName: valueLabel, value: value});
 			ctx.failedMatchers.push(this.argsValid ? failed : `${failed} (invalid arguments)`);

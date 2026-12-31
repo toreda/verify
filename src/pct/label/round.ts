@@ -1,5 +1,5 @@
-
-import {numberValue, stringValue} from '@toreda/strong-types';
+import {numberValue} from '../../number/value';
+import {stringValue} from '../../string/value';
 import {type PctLabelRoundMode} from './round/mode';
 
 /**
@@ -43,8 +43,8 @@ export interface PctLabelRound {
  * @category Labels
  */
 export function pctLabelRound(value: number, init?: PctLabelRound): string {
-	const mode = stringValue(init?.mode, 'none') as PctLabelRoundMode;
-	const digits = numberValue(init?.digits, 1);
+	const mode = (stringValue('none', init?.mode) ?? 'none') as PctLabelRoundMode;
+	const digits = numberValue(1, init?.digits) ?? 1;
 
 	if (!init || mode === 'none') {
 		return value.toString();

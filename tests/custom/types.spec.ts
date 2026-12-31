@@ -1,9 +1,9 @@
-import {Levels, Log} from '@toreda/log';
+import {type Result, resultFail, resultOk} from '../../src/result';
+import {type LogLike, type Primitive} from '@toreda/shared-types';
+import {mockLog} from '../_util/log';
 import {CustomTypes} from '../../src/custom/types';
 import {type SampleData, SimpleSchema} from '../_data/schema';
-import {type Primitive} from '@toreda/shared-types';
 import {type CustomTypeVerifier} from '../../src/custom/type/verifier';
-import {Fate} from '@toreda/fate';
 import {type SchemaInit} from '../../src/schema/init';
 import {type CustomSchemaVerify} from '../../src/custom/schema/verify';
 import {schemaError} from '../../src';
@@ -11,7 +11,7 @@ import {schemaFieldValueType} from '../../src/schema/field/value/type';
 import {Tracer} from '../../src/tracer';
 
 describe('CustomTypes', () => {
-	let base: Log;
+	let base: LogLike;
 	let init: SchemaInit<Primitive, SampleData, SampleData>;
 	let instance: CustomTypes<Primitive, SampleData>;
 	let sampleSchema: SimpleSchema;
@@ -19,17 +19,11 @@ describe('CustomTypes', () => {
 	let verifyInit: CustomSchemaVerify<any>;
 
 	beforeAll(() => {
-		typeVerifier = async (): Promise<Fate<any>> => {
-			const fate = new Fate<any>();
-
-			return fate.setSuccess(true);
+		typeVerifier = async (): Promise<Result<any>> => {
+			return resultOk(null);
 		};
 
-		base = new Log({
-			globalLevel: Levels.ALL,
-			groupsStartEnabled: true,
-			consoleEnabled: true
-		});
+		base = mockLog();
 
 		instance = new CustomTypes({
 			base: base
@@ -237,7 +231,9 @@ describe('CustomTypes', () => {
 			});
 
 			it('should log an error when registration fails', () => {
-				const spy = jest.spyOn(base, 'error').mockImplementation(() => base);
+				const spy = jest.spyOn(base, 'error');
+				// base is shared, so clear calls made by earlier tests.
+				spy.mockClear();
 
 				instance.registerSchema('string', sampleSchema);
 
@@ -250,7 +246,7 @@ describe('CustomTypes', () => {
 			it('should return false when id is already registered with a verifier', () => {
 				expect(instance.registerVerifier('a', typeVerifier)).toBe(true);
 
-				expect(instance.registerVerifier('a', async () => new Fate<any>())).toBe(false);
+				expect(instance.registerVerifier('a', async () => resultOk(null))).toBe(false);
 				expect(instance.getVerifier('a')).toBe(typeVerifier);
 			});
 
@@ -282,7 +278,9 @@ describe('CustomTypes', () => {
 
 		describe('registerVerifiers', () => {
 			it('should register valid items and log each item it skips', () => {
-				const spy = jest.spyOn(base, 'error').mockImplementation(() => base);
+				const spy = jest.spyOn(base, 'error');
+				// base is shared, so clear calls made by earlier tests.
+				spy.mockClear();
 
 				instance.registerVerifiers({a: typeVerifier, string: typeVerifier, b: 'x' as any});
 
@@ -320,9 +318,8 @@ describe('CustomTypes', () => {
 			it(`should return verifier when id matches a valid verifier`, () => {
 				const id = 'aa-957359735937';
 
-				const verifier: CustomTypeVerifier<any> = async (): Promise<Fate<boolean>> => {
-					const fate = new Fate<boolean>();
-					return fate.setSuccess(true);
+				const verifier: CustomTypeVerifier<any> = async (): Promise<Result<boolean>> => {
+					return resultOk(true);
 				};
 
 				expect(instance.verifiers.size).toBe(0);
@@ -341,8 +338,8 @@ describe('CustomTypes', () => {
 				verifyInit.typeId = 'aaa';
 				const result = await instance.verify(verifyInit);
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(schemaError('missing_schema_typeId', 'sampleSchema'));
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(schemaError('missing_schema_typeId', 'sampleSchema'));
 			});
 
 			it(`should not change init.flags`, async () => {
@@ -353,7 +350,7 @@ describe('CustomTypes', () => {
 
 			it(`should return the registered schema's result`, async () => {
 				instance.registerSchema('sampleSchema', sampleSchema);
-				const expected = new Fate<any>().setErrorCode('from_schema');
+				const expected = resultFail('from_schema');
 				const spy = jest.spyOn(sampleSchema, 'verify').mockResolvedValue(expected);
 
 				const result = await instance.verify(verifyInit);
@@ -365,13 +362,15 @@ describe('CustomTypes', () => {
 			it(`should fail with code instead of throwing when the schema throws`, async () => {
 				instance.registerSchema('sampleSchema', sampleSchema);
 				jest.spyOn(sampleSchema, 'verify').mockRejectedValue(new Error('boom'));
-				const spy = jest.spyOn(base, 'error').mockImplementation(() => base);
+				const spy = jest.spyOn(base, 'error');
+				// base is shared, so clear calls made by earlier tests.
+				spy.mockClear();
 				verifyInit.tracer = new Tracer().child('S').child('a');
 
 				const result = await instance.verify(verifyInit);
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(schemaError('exception', 'S.a', 'schema:sampleSchema'));
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(schemaError('exception', 'S.a', 'schema:sampleSchema'));
 				spy.mockRestore();
 			});
 		});
@@ -386,58 +385,60 @@ describe('CustomTypes', () => {
 			it(`should fail with the field path when type has no registered verifier`, async () => {
 				const result = await instance.verifyValue('nope', 1, tracer, base);
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(schemaError('missing_custom_type_verifier:nope', 'S.a'));
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(schemaError('missing_custom_type_verifier:nope', 'S.a'));
 			});
 
 			it(`should succeed with the verifier's data`, async () => {
 				instance.registerVerifier('twice', async (value?: unknown) => {
-					return new Fate<any>({data: (value as number) * 2}).setSuccess(true);
+					return resultOk((value as number) * 2);
 				});
 
 				const result = await instance.verifyValue('twice', 4, tracer, base);
 
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 				expect(result.data).toBe(8);
 			});
 
 			it(`should return the verifier's error code unchanged`, async () => {
-				instance.registerVerifier('bad', async () => new Fate<any>().setErrorCode('my_code'));
+				instance.registerVerifier('bad', async () => resultFail('my_code'));
 
 				const result = await instance.verifyValue('bad', 4, tracer, base);
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe('my_code');
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe('my_code');
 			});
 
 			it(`should fail with a code and field path when the verifier fails without a code`, async () => {
-				instance.registerVerifier('bad', async () => new Fate<any>());
+				instance.registerVerifier('bad', async () => resultFail(''));
 
 				const result = await instance.verifyValue('bad', 4, tracer, base);
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(schemaError('custom_type_verifier_failed:bad', 'S.a'));
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(schemaError('custom_type_verifier_failed:bad', 'S.a'));
 			});
 
-			it(`should fail with code and field path when the verifier doesn't return a Fate`, async () => {
+			it(`should fail with code and field path when the verifier doesn't return a Result`, async () => {
 				instance.registerVerifier('bad', (async () => true) as any);
 
 				const result = await instance.verifyValue('bad', 4, tracer, base);
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(schemaError('custom_type_verifier_bad_result:bad', 'S.a'));
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(schemaError('custom_type_verifier_bad_result:bad', 'S.a'));
 			});
 
 			it(`should fail with code and field path instead of throwing when the verifier throws`, async () => {
 				instance.registerVerifier('bad', async () => {
 					throw new Error('boom');
 				});
-				const spy = jest.spyOn(base, 'error').mockImplementation(() => base);
+				const spy = jest.spyOn(base, 'error');
+				// base is shared, so clear calls made by earlier tests.
+				spy.mockClear();
 
 				const result = await instance.verifyValue('bad', 4, tracer, base);
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(schemaError('exception', 'S.a', 'verifier:bad'));
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(schemaError('exception', 'S.a', 'verifier:bad'));
 				expect(spy).toHaveBeenCalledTimes(1);
 				spy.mockRestore();
 			});

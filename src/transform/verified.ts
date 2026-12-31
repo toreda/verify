@@ -1,10 +1,9 @@
-
-import {Fate} from '@toreda/fate';
 import {type LogLike} from '@toreda/shared-types';
 import {schemaError} from '../schema/error';
 import {type SchemaVerified} from '../schema/verified';
 import {type Tracer} from '../tracer';
 import {transformVerifiedMap, transformVerifiedPath, transformVerifiedState} from './verified/value';
+import {type Result, resultOk, resultFail} from '../result';
 
 /**
  * Default transformer when one isn't provided to a schema. Transforms the verified
@@ -29,20 +28,18 @@ export async function transformVerified<DataT = unknown, TransformedT = unknown>
 	input: SchemaVerified<DataT> | null,
 	base: LogLike,
 	tracer?: Tracer
-): Promise<Fate<TransformedT | null>> {
-	const fate = new Fate<TransformedT | null>();
-
+): Promise<Result<TransformedT | null>> {
 	if (!base) {
-		return fate.setErrorCode(schemaError('missing_argument', 'transformVerified', 'base'));
+		return resultFail(schemaError('missing_argument', 'transformVerified', 'base'));
 	}
 
 	if (input === null || input === undefined) {
-		return fate.setErrorCode(schemaError('missing_argument', 'transformVerified', 'input'));
+		return resultFail(schemaError('missing_argument', 'transformVerified', 'input'));
 	}
 
 	// Strings, arrays, and sets are iterable too, but their items are not fields.
 	if (!(input instanceof Map)) {
-		return fate.setErrorCode(schemaError('nonmap_argument', 'transformVerified', 'input'));
+		return resultFail(schemaError('nonmap_argument', 'transformVerified', 'input'));
 	}
 
 	const root = typeof tracer?.current === 'function' ? tracer.current() : '';
@@ -53,21 +50,18 @@ export async function transformVerified<DataT = unknown, TransformedT = unknown>
 
 		if (state.errorCode) {
 			base.error(`Error in schema output transform: ${state.errorCode}`);
-			return fate.setErrorCode(state.errorCode);
+			return resultFail(state.errorCode);
 		}
 
-		fate.data = transformed as TransformedT;
-
-		return fate.setSuccess(true);
+		return resultOk(transformed as TransformedT);
 	} catch (e: unknown) {
 		const msg = e instanceof Error ? e.message : 'unknown_err_type';
-		fate.error(e);
 		base.error(`Exception in schema output transform: ${msg}.`);
 		const path = transformVerifiedPath(state.path);
 
 		// The exception message is logged. It's not part of the code because codes must
 		// be stable enough to match.
-		return fate.setErrorCode(
+		return resultFail(
 			path
 				? schemaError('exception', path, 'transformVerified')
 				: schemaError('exception', 'transformVerified')

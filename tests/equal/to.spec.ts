@@ -126,8 +126,15 @@ describe('equalTo', () => {
 	});
 
 	describe('NaN', () => {
-		it(`should return true when both values are NaN`, () => {
-			expect(equalTo(NaN, NaN)).toBe(true);
+		it(`should return false when both values are NaN`, () => {
+			expect(equalTo(NaN, NaN)).toBe(false);
+		});
+
+		it(`should return false when one value is NaN`, () => {
+			for (const other of [0, 1, null, undefined, '', 'NaN', Infinity, [NaN], {}]) {
+				expect(equalTo(NaN, other)).toBe(false);
+				expect(equalTo(other, NaN)).toBe(false);
+			}
 		});
 
 		it(`should return true for 0 and -0`, () => {
@@ -156,8 +163,9 @@ describe('equalTo', () => {
 	});
 
 	describe('NaN in arrays', () => {
-		it(`should return true when both arrays have NaN in the same place`, () => {
-			expect(equalTo([1, NaN], [1, NaN])).toBe(true);
+		it(`should return false when both arrays have NaN in the same place`, () => {
+			expect(equalTo([1, NaN], [1, NaN])).toBe(false);
+			expect(equalTo([[NaN]], [[NaN]])).toBe(false);
 		});
 
 		it(`should return false when only one array has NaN`, () => {

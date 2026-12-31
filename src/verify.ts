@@ -1,13 +1,12 @@
-
-import {Fate} from '@toreda/fate';
-import {verifierCheckFate, type VerifierCheck, type VerifierCheckable} from './verifier/check';
+import {verifierCheckReport, type VerifierCheck, type VerifierCheckable} from './verifier/check';
 import {verifierCountsPct} from './verifier/counts';
 import {type VerifierFlags} from './verifier/flags';
 import {type VerifierParams} from './verifier/params';
 import {verifierResult, type VerifierResult} from './verifier/result';
 import {type Verifier} from './verifier';
-import {numberValue} from '@toreda/strong-types';
+import {numberValue} from './number/value';
 import Defaults from './defaults';
+import {type ReportResult} from './result';
 
 /**
  * Verify an unordered collection, then return a summary.
@@ -18,12 +17,12 @@ import Defaults from './defaults';
  */
 export async function verify<InputT, CollectionT extends Verifier<InputT>>(
 	params: VerifierParams<InputT, CollectionT>
-): Promise<Fate<VerifierResult>> {
-	return verifierCheckFate(await verifyCheck<InputT, CollectionT>(params));
+): Promise<ReportResult<VerifierResult>> {
+	return verifierCheckReport(await verifyCheck<InputT, CollectionT>(params));
 }
 
 /**
- * Get an item's result, without creating a `Fate` when the item supports it.
+ * Get an item's result, without creating a result object when the item supports it.
  */
 async function itemCheck<InputT>(
 	item: Verifier<InputT> & Partial<VerifierCheckable<InputT>>,
@@ -35,10 +34,10 @@ async function itemCheck<InputT>(
 		return {ok: !check.errorCode, result: check.result};
 	}
 
-	const fate = await item.verify(value, flags);
+	const result = await item.verify(value, flags);
 	// `ok()` is `false` for results that failed without an error. Those have an outcome, which
-	// is counted below. Fates without an error code or outcome which aren't ok are errors.
-	return {ok: !fate.errorCode() && (fate.ok() || !!fate.data?.outcome), result: fate.data};
+	// is counted below. Results without an error code or outcome which aren't ok are errors.
+	return {ok: !result.errorCode && (result.ok || !!result.data?.outcome), result: result.data};
 }
 
 /**
@@ -47,7 +46,7 @@ async function itemCheck<InputT>(
 function itemFailTotal(result?: VerifierResult | null): number {
 	const counts = result?.summary?.counts;
 
-	return Math.max(numberValue(counts?.failTotal, 0), numberValue(counts?.forgivenFails, 0));
+	return Math.max(numberValue(0, counts?.failTotal) ?? 0, numberValue(0, counts?.forgivenFails) ?? 0);
 }
 
 /**
@@ -59,7 +58,7 @@ function itemFailTotalWhenFailed(result?: VerifierResult | null): number {
 }
 
 /**
- * Same as `verify`, but returns the result without a `Fate`.
+ * Same as `verify`, but returns the result without creating a result object.
  *
  * @param params
  *
@@ -88,8 +87,8 @@ export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
 				const subCtx = subResult.result;
 				// Sub-verifiers that throw can report 0 errors. Always count at least 1, otherwise
 				// the exception is lost and the outcome could be `pass`.
-				ctx.summary.counts.error += Math.max(numberValue(subCtx?.summary.counts.error, 1), 1);
-				ctx.summary.counts.forgivenFails += numberValue(subCtx?.summary.counts.forgivenFails, 0);
+				ctx.summary.counts.error += Math.max(numberValue(1, subCtx?.summary.counts.error) ?? 1, 1);
+				ctx.summary.counts.forgivenFails += numberValue(0, subCtx?.summary.counts.forgivenFails) ?? 0;
 				ctx.summary.counts.failTotal += itemFailTotal(subCtx);
 
 				if (Array.isArray(subCtx?.failedMatchers)) {
@@ -104,10 +103,8 @@ export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
 				// Bubble up fails forgiven by sub-verifier maxFails thresholds, along with
 				// the matchers that failed, regardless of the sub-verifier's outcome. A
 				// forgiven fail changes the outcome, but is never silently dropped from stats.
-				ctx.summary.counts.forgivenFails += numberValue(
-					subResult.result.summary.counts.forgivenFails,
-					0
-				);
+				ctx.summary.counts.forgivenFails +=
+					numberValue(0, subResult.result.summary.counts.forgivenFails) ?? 0;
 				if (Array.isArray(subResult.result.failedMatchers)) {
 					ctx.failedMatchers.push(...subResult.result.failedMatchers);
 				}
@@ -143,8 +140,10 @@ export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
 		verifierCountsPct(ctx.summary.counts);
 
 		// Stop iterating over collection when
-		const maxFails = numberValue(params?.flags?.maxFails, Defaults.Verifier.MaxFails);
-		const maxErrors = numberValue(params?.flags?.maxErrors, Defaults.Verifier.MaxErrors);
+		const maxFails =
+			numberValue(Defaults.Verifier.MaxFails, params?.flags?.maxFails) ?? Defaults.Verifier.MaxFails;
+		const maxErrors =
+			numberValue(Defaults.Verifier.MaxErrors, params?.flags?.maxErrors) ?? Defaults.Verifier.MaxErrors;
 
 		ctx.summary.counts.maxErrors = maxErrors;
 		ctx.summary.counts.maxFails = maxFails;

@@ -19,8 +19,15 @@ describe('Type rules', () => {
 			['number', NaN, 'fail'],
 			['number', Infinity, 'fail'],
 			['float', 1.5, 'pass'],
+			['float', NaN, 'fail'],
+			['float', Infinity, 'fail'],
+			['float', -Infinity, 'fail'],
+			['float', '1.5', 'fail'],
 			['double', 1.5, 'pass'],
-			['dbl', 1.5, 'pass'],
+			['double', NaN, 'fail'],
+			['double', Infinity, 'fail'],
+			['double', -Infinity, 'fail'],
+			['double', '1.5', 'fail'],
 			['BigInt', BigInt(5), 'pass'],
 			['bigint', BigInt(5), 'pass'],
 			['bigint', 5, 'fail'],
@@ -63,6 +70,7 @@ describe('Type rules', () => {
 		it(`should fail for unsupported type names with not`, async () => {
 			expect(await ruleOutcome((v) => v.is.not.type('banana'), 'a')).toBe('fail');
 			expect(await ruleOutcome((v) => v.is.not.type(5), 'a')).toBe('fail');
+			expect(await ruleOutcome((v) => v.is.not.type('dbl'), 'a')).toBe('fail');
 		});
 
 		it(`should check type through match`, async () => {

@@ -1,10 +1,11 @@
-
 import {isNumberComparable} from './is/number/comparable';
 import {isNumberFinite} from './is/number/finite';
 
 /**
  * Determine if `value` is strictly greater than `left` AND less than `right`. `value` must be a
  * finite number. `left` and `right` can be infinite, but not `NaN`.
+ * `NaN` is excluded: returns `false` when `value`, `left`, or `right` is `NaN`.
+ * Use `is.NaN()` to check for `NaN` on purpose.
  * @param			left
  * @param			value
  * @param			right

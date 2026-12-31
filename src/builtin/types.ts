@@ -1,4 +1,3 @@
-
 import {type SchemaFieldType} from '../schema/field/type';
 
 /**
@@ -16,8 +15,6 @@ export function builtinTypes<InputT = unknown>(): SchemaFieldType<InputT>[] {
 		'boolean[]',
 		'datetime',
 		'datetime[]',
-		'dbl',
-		'dbl[]',
 		'double',
 		'double[]',
 		'float',

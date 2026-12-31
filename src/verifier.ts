@@ -1,7 +1,6 @@
-
-import {Fate} from '@toreda/fate';
 import {type VerifierResult} from './verifier/result';
 import {type VerifierFlags} from './verifier/flags';
+import {type ReportResult} from './result';
 
 /**
  * Interface implemented by objects that perform verification.
@@ -9,5 +8,5 @@ import {type VerifierFlags} from './verifier/flags';
  * @category Verifiers
  */
 export interface Verifier<ValueT = unknown> {
-	verify(value: ValueT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>>;
+	verify(value: ValueT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>>;
 }

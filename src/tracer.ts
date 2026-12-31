@@ -1,13 +1,4 @@
-
-import {
-	type Id,
-	idMake,
-	stringValue,
-	type Text,
-	textMake,
-	type Strong,
-	strongMake
-} from '@toreda/strong-types';
+import {stringValue} from './string/value';
 import {type TracerExplain} from './tracer/explain';
 import {type TracerInit} from './tracer/init';
 import Defaults from './defaults';
@@ -43,78 +34,31 @@ export class Tracer {
 	 */
 	public readonly params: Primitive[];
 
-	// Strong types are far more expensive to create than the rest of the tracer and most
-	// tracers never use them. Each one is created the first time its getter is used. Until
-	// then, the matching `init` property holds its value.
-	private objNameId?: Id;
-	private propNameId?: Id;
-	private propValueText?: Text;
-	private valueStrong?: Strong<unknown>;
-	private initObjName: string;
-	private initPropName: string;
-	private initPropValue: string;
-	private initValue: unknown;
+	/** Name of the tracer's target object. */
+	public targetObjName: string;
+	/** Name of the tracer's target property. */
+	public targetPropName: string;
+	/** Current value of the tracer's target property, as a string. */
+	public targetPropValue: string;
+	/** Value being traced. */
+	public value: unknown;
 
 	constructor(init?: TracerInit) {
 		this.path = this.mkPath(init?.path);
-		this.pathSeparator = stringValue(init?.pathSeparator, Defaults.Tracer.PathSeparator);
+		this.pathSeparator =
+			stringValue(Defaults.Tracer.PathSeparator, init?.pathSeparator) ?? Defaults.Tracer.PathSeparator;
 		// Copied so tracers never share params with each other or with the caller.
 		this.params = Array.isArray(init?.params) ? [...init.params] : [];
-		this.initObjName = stringValue(init?.targetObjName, Defaults.Tracer.TargetObjName);
-		this.initPropName = stringValue(init?.targetPropName, Defaults.Tracer.TargetPropName);
-		this.initPropValue =
+		this.targetObjName =
+			stringValue(Defaults.Tracer.TargetObjName, init?.targetObjName) ?? Defaults.Tracer.TargetObjName;
+		this.targetPropName =
+			stringValue(Defaults.Tracer.TargetPropName, init?.targetPropName) ??
+			Defaults.Tracer.TargetPropName;
+		this.targetPropValue =
 			init?.targetPropValue !== undefined
 				? String(init.targetPropValue)
 				: Defaults.Tracer.TargetPropValue;
-		this.initValue = init?.value;
-	}
-
-	/**
-	 * Target Object Name
-	 *
-	 * Name of the the tracer's target object.
-	 */
-	public get targetObjName(): Id {
-		if (!this.objNameId) {
-			// Set after creation because strong types reset to the initial value they're created with.
-			this.objNameId = idMake(Defaults.Tracer.TargetObjName);
-			this.objNameId(this.initObjName);
-		}
-
-		return this.objNameId;
-	}
-
-	/**
-	 * Target Property Name
-	 *
-	 * Name of the tracer's target property.
-	 */
-	public get targetPropName(): Id {
-		if (!this.propNameId) {
-			this.propNameId = idMake(Defaults.Tracer.TargetPropName);
-			this.propNameId(this.initPropName);
-		}
-
-		return this.propNameId;
-	}
-
-	public get targetPropValue(): Text {
-		if (!this.propValueText) {
-			this.propValueText = textMake(Defaults.Tracer.TargetPropValue);
-			this.propValueText(this.initPropValue);
-		}
-
-		return this.propValueText;
-	}
-
-	public get value(): Strong<unknown> {
-		if (!this.valueStrong) {
-			// Strong types can't hold null, so a null value has to be the fallback.
-			this.valueStrong = strongMake<unknown>(this.initValue === null ? null : undefined);
-			this.valueStrong(this.initValue);
-		}
-
-		return this.valueStrong;
+		this.value = init?.value;
 	}
 
 	/**
@@ -133,17 +77,17 @@ export class Tracer {
 	 * and values (if set).
 	 * @param objName	Used in place of the tracer's target object name when provided.
 	 */
-	public targetLabel(objName: string = this.currObjName()): string {
+	public targetLabel(objName: string = this.targetObjName): string {
 		if (!objName) {
 			return Defaults.Tracer.TargetObjName;
 		}
 
-		const propName = this.currPropName();
+		const propName = this.targetPropName;
 		if (!propName) {
 			return objName;
 		}
 
-		const propValue = this.currPropValue();
+		const propValue = this.targetPropValue;
 		return propValue ? `${objName}.${propName} (curr: ${propValue})` : `${objName}.${propName}`;
 	}
 
@@ -177,7 +121,7 @@ export class Tracer {
 	 */
 	public explain(target?: TracerExplain): string {
 		const label = this.targetLabel(target?.objName);
-		const content = this.valueContent(target ? target.value : this.currValue());
+		const content = this.valueContent(target ? target.value : this.value);
 		// Joining an array which contains a symbol throws.
 		const params = this.params
 			.map((param) => (typeof param === 'symbol' ? String(param) : param))
@@ -185,22 +129,6 @@ export class Tracer {
 		const paramsText = params !== '' ? ` ${params}` : '';
 
 		return `${label}${content} [${this.path.length} items] ${this.path.join(' ')}${paramsText}`;
-	}
-
-	private currObjName(): string {
-		return this.objNameId ? this.objNameId() : this.initObjName;
-	}
-
-	private currPropName(): string {
-		return this.propNameId ? this.propNameId() : this.initPropName;
-	}
-
-	private currPropValue(): string {
-		return this.propValueText ? this.propValueText() : this.initPropValue;
-	}
-
-	private currValue(): unknown {
-		return this.valueStrong ? this.valueStrong() : this.initValue;
 	}
 
 	private mkPath(parts?: string | string[]): string[] {
@@ -224,9 +152,9 @@ export class Tracer {
 			path: [...this.path, id],
 			params: this.params,
 			pathSeparator: this.pathSeparator,
-			targetObjName: this.currObjName(),
-			targetPropName: this.currPropName(),
-			targetPropValue: this.currPropValue()
+			targetObjName: this.targetObjName,
+			targetPropName: this.targetPropName,
+			targetPropValue: this.targetPropValue
 		});
 	}
 
@@ -240,7 +168,7 @@ export class Tracer {
 			path: this.path,
 			params: this.params,
 			pathSeparator: this.pathSeparator,
-			targetObjName: this.currObjName(),
+			targetObjName: this.targetObjName,
 			targetPropName: propName
 		});
 	}
@@ -255,7 +183,9 @@ export class Tracer {
 					added++;
 				}
 			} catch (e: unknown) {
-				const msg = stringValue((e as Error)?.message, 'cant read error message');
+				const msg =
+					stringValue('cant read error message', (e as Error)?.message) ??
+					'cant read error message';
 				console.error(`tracer.addPath error: ${msg}`);
 			}
 		}
@@ -295,18 +225,14 @@ export class Tracer {
 	}
 
 	public clearTarget(): void {
-		this.initObjName = Defaults.Tracer.TargetObjName;
-		this.initPropName = Defaults.Tracer.TargetPropName;
-		this.objNameId?.reset();
-		this.propNameId?.reset();
+		this.targetObjName = Defaults.Tracer.TargetObjName;
+		this.targetPropName = Defaults.Tracer.TargetPropName;
 	}
 
 	public reset(): void {
 		this.clearTarget();
-		this.initPropValue = Defaults.Tracer.TargetPropValue;
-		this.initValue = undefined;
-		this.propValueText?.reset();
-		this.valueStrong?.reset();
+		this.targetPropValue = Defaults.Tracer.TargetPropValue;
+		this.value = undefined;
 		this.params.length = 0;
 		this.path.length = 0;
 	}

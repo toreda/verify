@@ -1,5 +1,7 @@
 /**
  * Determine if value is odd.
+ * `NaN` is excluded: returns `false` for `NaN`, `Infinity`, and `-Infinity`.
+ * Use `is.NaN()` to check for `NaN` on purpose.
  * @param			value
  *
  * @category Matcher Predicate Functions

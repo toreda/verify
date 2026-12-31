@@ -1,4 +1,3 @@
-
 const QUAD = /^(0|[1-9]\d{0,2})$/;
 
 /**
@@ -8,7 +7,11 @@ const QUAD = /^(0|[1-9]\d{0,2})$/;
  *
  * @category Matcher Predicate Functions
  */
-export function isIpv4Quads(value: string): boolean {
+export function isIpv4Quads(value: unknown): value is string {
+	if (typeof value !== 'string') {
+		return false;
+	}
+
 	const quads = value.split('.');
 
 	return quads.length === 4 && quads.every((quad) => QUAD.test(quad) && Number(quad) <= 255);

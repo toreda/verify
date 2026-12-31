@@ -47,7 +47,7 @@ const value = ruleset.value();
 3. Add a rule to the empty ruleset using `ruleset.add(ruleset.value().must.be.equalTo('cheese'));`
 
 ## Reading results
-`ruleset.verify(input)` is async and returns a `Fate<VerifierResult>` from [`@toreda/fate`](https://www.npmjs.com/package/@toreda/fate). `ok()` is `true` only when the input passed every rule. `data.outcome` is `'pass'`, `'fail'`, `'error'`, or `'skip'`, and `errorCode()` is set when verification threw instead of failing a rule.
+`ruleset.verify(input)` is async and returns a frozen `ReportResult<VerifierResult>`. `ok` is `true` only when the input passed every rule. `data` always has the report: `data.outcome` is `'pass'`, `'fail'`, `'error'`, or `'skip'`. `errorCode` is set only when verification threw instead of failing a rule.
 
 ```typescript
 const ruleset = new Ruleset<number>();
@@ -56,7 +56,7 @@ ruleset.add(value.must.be.greaterThan(10));
 
 const result = await ruleset.verify(50);
 
-if (result.ok()) {
+if (result.ok) {
 	// All rules passed.
 } else {
 	// One or more rules failed. Details in result.data:
@@ -107,11 +107,12 @@ Matchers called with arguments they can't use always fail, even with `not`. For 
 * `value.must.match.type('number')`
 * `value.must.match.atLeastOneType(['string', 'number'])`
 
-Supported type names: `array`, `bigint`, `BigInt`, `boolean`, `dbl`, `double`, `float`, `function`, `int`, `iterable`, `null`, `number`, `object`, `string`, `symbol`, `time`, `uint`, `undefined`, `url`.
+Supported type names: `array`, `bigint`, `BigInt`, `boolean`, `double`, `float`, `function`, `int`, `iterable`, `null`, `number`, `object`, `string`, `symbol`, `time`, `uint`, `undefined`, `url`.
 * `type[]` matches arrays where every item matches `type`, e.g. `string[]`. Empty arrays match.
 * `type?` also matches `undefined`, e.g. `string?`.
-* `number`, `float`, `double`, and `dbl` don't match `NaN` or infinite numbers.
+* `number`, `float`, and `double` don't match `NaN` or infinite numbers.
 * `object` doesn't match `null` or arrays. `iterable` matches strings, arrays, maps, sets, and other iterable values.
+* `url` matches absolute `http` and `https` URLs, using the same rules as `verifyUrl`. Values with surrounding whitespace don't match. Use `verifyUrl` with flag `schemes` to allow other schemes.
 
 `type` fails for unsupported type names, even with `not`. `atLeastOneType` ignores unsupported names, except with `not`, where they make it fail.
 
@@ -140,10 +141,11 @@ Invert any rule by using `not` before the helper. If `is.greaterThan(110)` is th
 * `value.is.even()` — value is an even number.
 * `value.is.odd()` — value is an odd number.
 * `value.is.integer()` — value is an integer.
-* `value.is.positiveInteger()` — value is an integer > 0.
+* `value.is.positiveInteger()` — value is an integer, 0 or greater.
 * `value.is.negativeInteger()` — value is an integer < 0.
 * `value.is.an.int()` — value is an integer.
 * `value.is.a.uint()` — value is an unsigned integer (0 or greater).
+* `value.is.NaN()` — value is `NaN`. Other number rules exclude `NaN`, so use this to check for `NaN` on purpose.
 
 ```typescript
 // Validate that input is an even number divisible by 10.
@@ -181,7 +183,7 @@ Check the elements of an array, `Set`, or `Map`. `Map` elements are its values. 
 * `value.contains.atMost(5)` — contains at most n elements.
 * `value.contains.exactly(3)` — contains exactly n elements.
 
-Elements are compared like `Set` items: `NaN` matches `NaN`, and objects only match themselves. Contains rules fail for other values like strings and numbers, even with `not`. To check whether a value is one of several values, use `or`:
+Elements are compared like `Set` items: objects only match themselves. `NaN` is excluded: a list containing `NaN` is an invalid argument, so the rule always fails, even with `not`. `NaN` elements never match a listed element, and `noneOf` fails when the value contains a `NaN` element. Use `is.NaN()` to check for `NaN` on purpose. Contains rules fail for other values like strings and numbers, even with `not`. To check whether a value is one of several values, use `or`:
 
 ```typescript
 ruleset.add(value.is.equalTo('red').or.is.equalTo('blue'));
@@ -335,13 +337,13 @@ class UserSchema extends Schema<string | number | boolean, UserData, UserData> {
 const base = new Log();
 const schema = new UserSchema(base);
 
-// Verify input object against the schema. Returns Fate<SchemaVerified>.
+// Verify input object against the schema. Returns a frozen Result<SchemaVerified>.
 const result = await schema.verify({
 	data: {name: 'Ana', age: 30, active: true},
 	base: base
 });
 
-if (result.ok()) {
+if (result.ok) {
 	// All fields matched schema requirements.
 }
 ```
@@ -377,37 +379,48 @@ fields: [
 &nbsp;
 
 # Checks
-Checks are standalone verifier functions. Each returns a `Fate` result object: call `ok()` for the outcome, read `data` for the verified value, and `errorCode()` for the failure reason.
+Checks are standalone verifier functions. Each returns a frozen `Result`: read `ok` for the outcome, `data` for the verified value, and `errorCode` for the failure reason. Checking `ok` narrows `data`: it's the verified value when `ok` is `true`, and `null` when `ok` is `false`.
+
+```typescript
+const result = verifyUrl(input);
+if (result.ok) {
+	use(result.data); // string
+} else {
+	log(result.errorCode);
+}
+```
+
+Results are frozen, so they can be read but not changed. Custom type verifiers return the same shape. Build one with `resultOk(data)` or `resultFail(errorCode)`.
 
 ## `verifyArray`
 Check that `value` is a valid array.
 ```typescript
 const result = verifyArray<string>(['a', 'b']);
-// result.ok() -> true, result.data -> ['a', 'b']
+// result.ok -> true, result.data -> ['a', 'b']
 ```
 ## `verifyArrayEmpty`
 Check that `value` is a valid array and empty.
 ```typescript
 const result = verifyArrayEmpty([]);
-// result.ok() -> true
+// result.ok -> true
 
 const result2 = verifyArrayEmpty(['a']);
-// result2.ok() -> false
+// result2.ok -> false
 ```
 ## `verifyBigInt`
 Check that `value` is a `BigInt` type, is an integer, and is finite.
 ```typescript
 const result = verifyBigInt(BigInt(10));
-// result.ok() -> true, result.data -> 10n
+// result.ok -> true, result.data -> 10n
 ```
 ## `verifyBoolean`
 Check that `value` has a boolean value `true` or `false`. Does not use type coercion.
 ```typescript
 const result = verifyBoolean(false);
-// result.ok() -> true, result.data -> false
+// result.ok -> true, result.data -> false
 
 const result2 = verifyBoolean(1);
-// result2.ok() -> false - no type coercion.
+// result2.ok -> false - no type coercion.
 ```
 ## `verifyStringId`
 Configurable validator for string-based ID values. Accepts a number of boundary condition parameters including min/max length, allow empty, allow nulls, auto-trim, etc. The first argument names the ID field in error codes.
@@ -415,7 +428,7 @@ Configurable validator for string-based ID values. Accepts a number of boundary 
 const result = verifyStringId('user_id', 'usr-a97x', {
 	length: {min: 3, max: 32}
 });
-// result.ok() -> true, result.data -> 'usr-a97x'
+// result.ok -> true, result.data -> 'usr-a97x'
 ```
 ## `verifyUrl`
 Check that `value` is an absolute URL using an allowed scheme. Only `http` and `https` are allowed unless flag `schemes` is set. Letter case and a trailing `:` are ignored in `schemes`.
@@ -429,17 +442,17 @@ Allowing `javascript` or `data` lets URLs run scripts when used as links.
 
 ```typescript
 const result = verifyUrl('https://www.toreda.com');
-// result.ok() -> true, result.data -> 'https://www.toreda.com'
+// result.ok -> true, result.data -> 'https://www.toreda.com'
 
 const result2 = verifyUrl('not a url');
-// result2.ok() -> false, result2.errorCode() -> 'bad_format'
+// result2.ok -> false, result2.errorCode -> 'bad_format'
 
 const result3 = verifyUrl('javascript:alert(1)');
-// result3.ok() -> false, result3.errorCode() -> 'unsupported_value'
+// result3.ok -> false, result3.errorCode -> 'unsupported_value'
 
 // Allow deep links for your app alongside https.
 const result4 = verifyUrl('myapp://open?id=42', {schemes: ['https', 'myapp']});
-// result4.ok() -> true
+// result4.ok -> true
 ```
 
 Error codes: `missing`, `bad_format`, `unsupported_value` (scheme not allowed), `too_short`, `too_long`, and `bad_arg_format` (`schemes` is empty or has an invalid scheme name).
@@ -520,14 +533,14 @@ const result = lessThanEqualTo(10, 10);
 ```
 
 ### `equalTo`
-Determine if `left` is strictly equal to `right`, like `===`. No type coercion. `NaN` equals `NaN`. Arrays are equal when their items are equal by the same rules, including nested arrays. Other objects, like `{}` and `Map`, are only equal to themselves.
+Determine if `left` is strictly equal to `right`, like `===`. No type coercion. Returns `false` when either value is `NaN`, including `equalTo(NaN, NaN)`. Arrays are equal when their items are equal by the same rules, including nested arrays, so arrays with `NaN` items are never equal. Other objects, like `{}` and `Map`, are only equal to themselves.
 ```typescript
 // Result is FALSE - strict comparison, no coercion.
 const result = equalTo(1, '1');
 ```
 
 ### `positiveInteger` / `negativeInteger`
-Determine if `value` is an integer greater than zero, or an integer less than zero.
+Determine if `value` is a positive integer (0 or greater), or a negative integer (less than 0).
 ```typescript
 // Result is TRUE.
 const result = positiveInteger(5);
@@ -543,6 +556,20 @@ const result = negativeInteger(-5);
 
 &nbsp;
 ## Numbers
+Number type guards narrow to branded number types: `isNumber` to `FiniteNumber`, `isInt` to `Int`, `isUInt` and `isIntPos` to `UInt`, `isIntNeg` to `NegativeInt`, and `isPrimeInt` to `PrimeInt`. Branded values work anywhere a `number` does, and each brand is accepted where the brands it's nested in are expected, e.g. a `UInt` where an `Int` is expected. A `false` result doesn't narrow a value typed `number` to `never`.
+
+```typescript
+function half(value: number): number {
+	if (!isInt(value)) {
+		// value is still a number here.
+		return value / 2;
+	}
+
+	// value is an Int here.
+	return Math.floor(value / 2);
+}
+```
+
 ### `isInt`
 Determine if `value` is an integer. Type guard for `number`.
 ```typescript
@@ -554,7 +581,7 @@ const result2 = isInt(1.5);
 ```
 
 ### `isIntPos` / `isIntNeg`
-Determine if `value` is a positive integer, or a negative integer.
+Determine if `value` is a positive integer (0 or greater), or a negative integer (less than 0).
 ```typescript
 // Result is TRUE.
 const result = isIntPos(3);
@@ -575,7 +602,7 @@ const result2 = isUInt(-1);
 ```
 
 ### `isNumber`
-Determine if `value` is a number type. Returns `false` for `NaN`.
+Determine if `value` is a usable number. Returns `false` for `NaN`, `Infinity`, and `-Infinity`, because calculations can't safely use them. Type guard for `number`.
 ```typescript
 // Result is TRUE.
 const result = isNumber(1.5);

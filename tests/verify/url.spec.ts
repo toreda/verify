@@ -14,8 +14,8 @@ describe('verifyUrl', () => {
 		it(`should pass for '${value}'`, () => {
 			const result = verifyUrl(value);
 
-			expect(result.ok()).toBe(true);
-			expect(result.errorCode()).toBe('');
+			expect(result.ok).toBe(true);
+			expect(result.errorCode).toBe('');
 			expect(result.data).toBe(value);
 		});
 	}
@@ -46,8 +46,8 @@ describe('verifyUrl', () => {
 		it(`should fail with bad_format for ${testCase.label}`, () => {
 			const result = verifyUrl(testCase.value);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe('bad_format');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('bad_format');
 			expect(result.data).toBeNull();
 		});
 	}
@@ -65,8 +65,8 @@ describe('verifyUrl', () => {
 		it(`should fail with unsupported_value for '${value}' with default schemes`, () => {
 			const result = verifyUrl(value);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe('unsupported_value');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('unsupported_value');
 			expect(result.data).toBeNull();
 		});
 	}
@@ -91,8 +91,8 @@ describe('verifyUrl', () => {
 			it(`should pass '${testCase.value}' with schemes ${JSON.stringify(testCase.schemes)}`, () => {
 				const result = verifyUrl(testCase.value, {schemes: testCase.schemes});
 
-				expect(result.errorCode()).toBe('');
-				expect(result.ok()).toBe(true);
+				expect(result.errorCode).toBe('');
+				expect(result.ok).toBe(true);
 				expect(result.data).toBe(testCase.value);
 			});
 		}
@@ -100,20 +100,20 @@ describe('verifyUrl', () => {
 		it(`should only allow listed schemes`, () => {
 			const flags = {schemes: ['https', 'myapp']};
 
-			expect(verifyUrl('https://example.com', flags).ok()).toBe(true);
-			expect(verifyUrl('myapp://open', flags).ok()).toBe(true);
-			expect(verifyUrl('http://example.com', flags).errorCode()).toBe('unsupported_value');
-			expect(verifyUrl('otherapp://open', flags).errorCode()).toBe('unsupported_value');
+			expect(verifyUrl('https://example.com', flags).ok).toBe(true);
+			expect(verifyUrl('myapp://open', flags).ok).toBe(true);
+			expect(verifyUrl('http://example.com', flags).errorCode).toBe('unsupported_value');
+			expect(verifyUrl('otherapp://open', flags).errorCode).toBe('unsupported_value');
 		});
 
 		it(`should still need // for special schemes when listed`, () => {
-			expect(verifyUrl('file:/etc/hosts', {schemes: ['file']}).errorCode()).toBe('bad_format');
-			expect(verifyUrl('wss:example.com', {schemes: ['wss']}).errorCode()).toBe('bad_format');
+			expect(verifyUrl('file:/etc/hosts', {schemes: ['file']}).errorCode).toBe('bad_format');
+			expect(verifyUrl('wss:example.com', {schemes: ['wss']}).errorCode).toBe('bad_format');
 		});
 
 		it(`should still need a host for http-like schemes when listed`, () => {
-			expect(verifyUrl('wss://', {schemes: ['wss']}).errorCode()).toBe('bad_format');
-			expect(verifyUrl('ftp:///x', {schemes: ['ftp']}).errorCode()).toBe('bad_format');
+			expect(verifyUrl('wss://', {schemes: ['wss']}).errorCode).toBe('bad_format');
+			expect(verifyUrl('ftp:///x', {schemes: ['ftp']}).errorCode).toBe('bad_format');
 		});
 
 		const badSchemes: unknown[] = [
@@ -135,8 +135,8 @@ describe('verifyUrl', () => {
 			it(`should fail with bad_arg_format for schemes ${JSON.stringify(schemes)}`, () => {
 				const result = verifyUrl('https://example.com', {schemes: schemes as string[]});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe('bad_arg_format');
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe('bad_arg_format');
 			});
 		}
 	});
@@ -145,8 +145,8 @@ describe('verifyUrl', () => {
 		it(`should fail with missing for ${value}`, () => {
 			const result = verifyUrl(value);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe('missing');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('missing');
 		});
 	}
 
@@ -154,41 +154,41 @@ describe('verifyUrl', () => {
 		it(`should fail with bad_format for non-string ${Object.prototype.toString.call(value)}`, () => {
 			const result = verifyUrl(value);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe('bad_format');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('bad_format');
 		});
 	}
 
 	it(`should trim the value by default and return the trimmed value`, () => {
 		const result = verifyUrl('  https://example.com  ');
 
-		expect(result.ok()).toBe(true);
+		expect(result.ok).toBe(true);
 		expect(result.data).toBe('https://example.com');
 	});
 
 	it(`should fail for surrounding whitespace when notrim is true`, () => {
 		const result = verifyUrl(' https://example.com', {notrim: true});
 
-		expect(result.ok()).toBe(false);
-		expect(result.errorCode()).toBe('bad_format');
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe('bad_format');
 	});
 
 	it(`should fail with too_short for an empty string`, () => {
-		expect(verifyUrl('').errorCode()).toBe('too_short');
-		expect(verifyUrl('   ').errorCode()).toBe('too_short');
+		expect(verifyUrl('').errorCode).toBe('too_short');
+		expect(verifyUrl('   ').errorCode).toBe('too_short');
 	});
 
 	it(`should pass URLs up to 2048 characters by default`, () => {
 		const base = 'https://example.com/';
 		const value = base + 'a'.repeat(2048 - base.length);
 
-		expect(verifyUrl(value).ok()).toBe(true);
-		expect(verifyUrl(value + 'a').errorCode()).toBe('too_long');
+		expect(verifyUrl(value).ok).toBe(true);
+		expect(verifyUrl(value + 'a').errorCode).toBe('too_long');
 	});
 
 	it(`should use length flags`, () => {
-		expect(verifyUrl('https://example.com', {length: {max: 10}}).errorCode()).toBe('too_long');
-		expect(verifyUrl('https://a.co', {length: {min: 20}}).errorCode()).toBe('too_short');
-		expect(verifyUrl('https://example.com', {length: {min: 5, max: 30}}).ok()).toBe(true);
+		expect(verifyUrl('https://example.com', {length: {max: 10}}).errorCode).toBe('too_long');
+		expect(verifyUrl('https://a.co', {length: {min: 20}}).errorCode).toBe('too_short');
+		expect(verifyUrl('https://example.com', {length: {min: 5, max: 30}}).ok).toBe(true);
 	});
 });

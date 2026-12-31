@@ -1,5 +1,4 @@
-
-import {stringValue} from '@toreda/strong-types';
+import {stringValue} from '../../string/value';
 import {type ValueTypeId} from './id';
 
 /**
@@ -29,7 +28,7 @@ export function valueTypeLabel(value: unknown, id?: ValueTypeId): string {
 	}
 
 	if (typeof value === 'object') {
-		return stringValue(id?.object, 'object');
+		return stringValue('object', id?.object) ?? 'object';
 	}
 
 	return typeof value;

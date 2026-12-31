@@ -1,10 +1,9 @@
-
-import {Fate} from '@toreda/fate';
 import {type LogLike} from '@toreda/shared-types';
 import {type TransformedField} from '../../transformed/field';
 import {type VerifiedSchemaField} from '../../verified/schema/field';
 import {schemaError} from '../../schema/error';
 import {transformVerifiedPath, transformVerifiedState, transformVerifiedValue} from './value';
+import {type Result, resultOk, resultFail} from '../../result';
 
 /**
  * Transform one verified field value for schema output.
@@ -27,8 +26,7 @@ export async function transformVerifiedField<DataT = unknown, TransformedT = unk
 	id: string,
 	data: VerifiedSchemaField<DataT>,
 	base: LogLike
-): Promise<Fate<TransformedField<TransformedT>>> {
-	const fate = new Fate<TransformedField<TransformedT>>();
+): Promise<Result<TransformedField<TransformedT>>> {
 	const state = transformVerifiedState([id]);
 
 	try {
@@ -36,19 +34,17 @@ export async function transformVerifiedField<DataT = unknown, TransformedT = unk
 
 		if (state.errorCode) {
 			base?.error(`Error in schema output transform ${id}: ${state.errorCode}`);
-			return fate.setErrorCode(state.errorCode);
+			return resultFail(state.errorCode);
 		}
 
 		// Values are verified as DataT. The default transform outputs them unchanged,
 		// which is only correct when TransformedT is the output shape of DataT.
-		fate.data = transformed as TransformedField<TransformedT>;
-
-		return fate.setSuccess(true);
+		return resultOk(transformed as TransformedField<TransformedT>);
 	} catch (e: unknown) {
 		const msg = e instanceof Error ? e.message : 'unknown_err_type';
 		base?.error(`Exception in schema output transform ${id}: ${msg}.`);
 
-		return fate.setErrorCode(
+		return resultFail(
 			schemaError('exception', transformVerifiedPath(state.path), 'transformVerifiedField')
 		);
 	}

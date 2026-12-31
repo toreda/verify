@@ -21,15 +21,15 @@ describe('verifyBoolean', () => {
 	it(`should fail when value arg is undefined`, () => {
 		const result = verifyBoolean(undefined as any);
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe('missing');
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe('missing');
 	});
 
 	it(`should fail when value arg is null`, () => {
 		const result = verifyBoolean(null as any);
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe('missing');
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe('missing');
 	});
 
 	for (const nonBool of NON_BOOLS.TRUTHY) {
@@ -38,8 +38,8 @@ describe('verifyBoolean', () => {
 		it(`should fail when value arg is a truthy non-boolean value ${label}.`, () => {
 			const result = verifyBoolean(value as any);
 
-			expect(result.success()).toBe(false);
-			expect(result.errorCode()).toBe('bad_value_type');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('bad_value_type');
 		});
 	}
 
@@ -49,38 +49,38 @@ describe('verifyBoolean', () => {
 		it(`should fail when value arg is a falsy non-boolean value ${label}.`, () => {
 			const result = verifyBoolean(value as any);
 
-			expect(result.success()).toBe(false);
-			expect(result.errorCode()).toBe('bad_value_type');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('bad_value_type');
 		});
 	}
 
 	it(`should succeed when value is boolean literal 'true'`, () => {
 		const result = verifyBoolean(true);
 
-		expect(result.success()).toBe(true);
-		expect(result.errorCode()).toBe('');
+		expect(result.ok).toBe(true);
+		expect(result.errorCode).toBe('');
 	});
 
 	it(`should return true value when value is boolean literal 'false'`, () => {
 		const result = verifyBoolean(true);
 
-		expect(result.success()).toBe(true);
-		expect(result.errorCode()).toBe('');
+		expect(result.ok).toBe(true);
+		expect(result.errorCode).toBe('');
 		expect(result.data).toBe(true);
 	});
 
 	it(`should succeed when value is boolean literal 'false'`, () => {
 		const result = verifyBoolean(false);
 
-		expect(result.success()).toBe(true);
-		expect(result.errorCode()).toBe('');
+		expect(result.ok).toBe(true);
+		expect(result.errorCode).toBe('');
 	});
 
 	it(`should return false value when value is boolean literal 'false'`, () => {
 		const result = verifyBoolean(false);
 
-		expect(result.success()).toBe(true);
-		expect(result.errorCode()).toBe('');
+		expect(result.ok).toBe(true);
+		expect(result.errorCode).toBe('');
 		expect(result.data).toBe(false);
 	});
 });

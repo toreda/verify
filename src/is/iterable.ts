@@ -1,4 +1,3 @@
-
 import {type BaseObject} from '@toreda/shared-types';
 
 /**
@@ -8,7 +7,7 @@ import {type BaseObject} from '@toreda/shared-types';
  *
  * @category Matcher Predicate Functions
  */
-export function isIterable(value: unknown): boolean {
+export function isIterable(value: unknown): value is Iterable<unknown> | AsyncIterable<unknown> {
 	if (typeof value === 'string') {
 		return true;
 	}

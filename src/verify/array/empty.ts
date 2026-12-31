@@ -1,6 +1,5 @@
-
-import {Fate} from '@toreda/fate';
 import {isArray} from '../../is/array';
+import {type Result, resultOk, resultFail} from '../../result';
 
 /**
  * Verify Array is Empty
@@ -10,22 +9,19 @@ import {isArray} from '../../is/array';
  *
  * @category Verifiers
  */
-export function verifyArrayEmpty<ValueT>(value: unknown | unknown[]): Fate<ValueT[]> {
-	const fate = new Fate<ValueT[]>();
-
+export function verifyArrayEmpty<ValueT>(value: unknown | unknown[]): Result<ValueT[]> {
 	if (value === undefined || value === null) {
-		return fate.setErrorCode('missing');
+		return resultFail('missing');
 	}
 
 	if (!isArray(value)) {
-		return fate.setErrorCode('bad_format');
+		return resultFail('bad_format');
 	}
 
 	const arr = value as ValueT[];
 	if (arr.length > 0) {
-		return fate.setErrorCode('not_empty');
+		return resultFail('not_empty');
 	}
 
-	fate.data = arr;
-	return fate.setSuccess(true);
+	return resultOk(arr);
 }

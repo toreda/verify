@@ -1,4 +1,5 @@
-import {Levels, Log} from '@toreda/log';
+import {type LogLike, type Primitive} from '@toreda/shared-types';
+import {mockLog} from '../_util/log';
 import {
 	SampleAData,
 	SampleBData,
@@ -10,12 +11,11 @@ import {
 import {schemaError} from '../../src/schema/error';
 import {Tracer} from '../../src/tracer';
 import {type SchemaInit} from '../../src';
-import {type Primitive} from '@toreda/shared-types';
 
 const EMPTY_STRING = '';
 
 describe('Schema - Recursive Parsing', () => {
-	let base: Log;
+	let base: LogLike;
 
 	describe('Basic Input', () => {
 		let schemaSubA: SampleSchemaSubA;
@@ -28,11 +28,7 @@ describe('Schema - Recursive Parsing', () => {
 		let _init: SchemaInit<Primitive, SampleData>;
 
 		beforeAll(() => {
-			base = new Log({
-				globalLevel: Levels.ALL,
-				groupsStartEnabled: true,
-				consoleEnabled: true
-			});
+			base = mockLog();
 
 			schemaSubB = new SampleSchemaSubB(base);
 			schemaSubA = new SampleSchemaSubA(schemaSubB, base);
@@ -101,8 +97,8 @@ describe('Schema - Recursive Parsing', () => {
 				tracer: tracer
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 
 		it(`should fail when sub-schema field value doesn't match field type`, async () => {
@@ -115,10 +111,10 @@ describe('Schema - Recursive Parsing', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(
+			expect(result.errorCode).toBe(
 				schemaError('field_does_not_support_value_type:string', `SubSchemaA.subSchema.int2b`)
 			);
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should verify a non-recursive array of numbers`, async () => {
@@ -133,8 +129,8 @@ describe('Schema - Recursive Parsing', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 
 			expect(result.data?.intArray).toStrictEqual(value);
 		});
@@ -151,8 +147,8 @@ describe('Schema - Recursive Parsing', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 
 			expect(result.data?.boolArray).toStrictEqual(value);
 		});
@@ -169,8 +165,8 @@ describe('Schema - Recursive Parsing', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 
 			expect(result.data?.strArray).toStrictEqual(value);
 		});
@@ -200,8 +196,8 @@ describe('Schema - Recursive Parsing', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 
 			expect(result.data?.subSchemas).toHaveLength(2);
 

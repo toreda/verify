@@ -1,18 +1,17 @@
-
 import {type SchemaData} from '../schema/data';
 import {type CustomTypesInit} from './types/init';
 import {type CustomTypeVerifier} from './type/verifier';
-import {Fate} from '@toreda/fate';
 import {schemaError} from '../schema/error';
 import {type CustomSchemaVerify} from './schema/verify';
 import {type Resettable} from '@toreda/shared-types';
 import {type CustomSchemaType} from './schema/type';
 import {Tracer} from '../tracer';
-import {stringValue} from '@toreda/strong-types';
+import {stringValue} from '../string/value';
 import {type SchemaId} from '../schema/id';
 import {type SchemaFieldVerified} from '../schema/field/verified';
 import {type LogLike} from '@toreda/shared-types';
 import {builtinTypes} from '../builtin/types';
+import {isResult, type Result, resultOk, resultFail} from '../result';
 
 /**
  * Built-in type ids. Custom types can't use them because built-in types are always
@@ -211,37 +210,32 @@ export class CustomTypes<DataT, InputT extends SchemaData<DataT>> implements Res
 		value: unknown,
 		tracer: Tracer,
 		base: LogLike
-	): Promise<Fate<SchemaFieldVerified<DataT>>> {
-		const fate = new Fate<SchemaFieldVerified<DataT>>();
-
+	): Promise<Result<SchemaFieldVerified<DataT>>> {
 		const verifier = this.getVerifier(type);
 		if (!verifier) {
-			return fate.setErrorCode(schemaError(`missing_custom_type_verifier:${type}`, tracer.current()));
+			return resultFail(schemaError(`missing_custom_type_verifier:${type}`, tracer.current()));
 		}
 
 		try {
 			const result = await verifier(value);
-			// Verifiers are caller code. Their result can't be trusted to be a Fate.
-			if (typeof result?.ok !== 'function') {
-				return fate.setErrorCode(
-					schemaError(`custom_type_verifier_bad_result:${type}`, tracer.current())
-				);
+			// Verifiers are caller code. Their result can't be trusted to be a `Result`.
+			if (!isResult(result as unknown)) {
+				return resultFail(schemaError(`custom_type_verifier_bad_result:${type}`, tracer.current()));
 			}
 
-			if (!result.ok()) {
-				const code = result.errorCode();
+			if (!result.ok) {
+				const code = result.errorCode;
 
-				return fate.setErrorCode(
+				return resultFail(
 					code ? code : schemaError(`custom_type_verifier_failed:${type}`, tracer.current())
 				);
 			}
 
-			fate.data = result.data;
-			return fate.setSuccess(true);
+			return resultOk(result.data);
 		} catch (e: unknown) {
 			const msg = e instanceof Error ? e.message : 'unknown_err_type';
 			(base ?? this.log)?.error(`Exception in custom type verifier for '${type}': ${msg}.`);
-			return fate.setErrorCode(schemaError('exception', tracer.current(), `verifier:${type}`));
+			return resultFail(schemaError('exception', tracer.current(), `verifier:${type}`));
 		}
 	}
 
@@ -250,27 +244,25 @@ export class CustomTypes<DataT, InputT extends SchemaData<DataT>> implements Res
 	 *
 	 * @param init		Parameters needed to perform verification.
 	 */
-	public async verify(init: CustomSchemaVerify<DataT>): Promise<Fate<SchemaFieldVerified<DataT>>> {
+	public async verify(init: CustomSchemaVerify<DataT>): Promise<Result<SchemaFieldVerified<DataT>>> {
 		const typeId = init?.valueType?.typeId;
 		const schema = this.getSchema(typeId);
 
 		if (!schema) {
-			const fate = new Fate<SchemaFieldVerified<DataT>>();
 			const tracer = init?.tracer ?? new Tracer();
-			const name = stringValue(init?.schemaId, 'schema');
+			const name = stringValue('schema', init?.schemaId) ?? 'schema';
 
-			return fate.setErrorCode(schemaError('missing_schema_typeId', tracer.child(name).current()));
+			return resultFail(schemaError('missing_schema_typeId', tracer.child(name).current()));
 		}
 
 		try {
 			return await schema.verify(init);
 		} catch (e: unknown) {
-			const fate = new Fate<SchemaFieldVerified<DataT>>();
 			const tracer = init.tracer ?? new Tracer();
 			const msg = e instanceof Error ? e.message : 'unknown_err_type';
 			(init.base ?? this.log)?.error(`Exception in custom type schema for '${typeId}': ${msg}.`);
 
-			return fate.setErrorCode(schemaError('exception', tracer.current(), `schema:${typeId}`));
+			return resultFail(schemaError('exception', tracer.current(), `schema:${typeId}`));
 		}
 	}
 

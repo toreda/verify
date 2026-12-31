@@ -143,27 +143,27 @@ describe('Tracer', () => {
 
 		describe('targetLabel', () => {
 			it(`should use default target obj name when taretObjName is an empty string`, () => {
-				instance.targetObjName(EMPTY_STRING);
-				expect(instance.targetObjName()).toBe(EMPTY_STRING);
+				instance.targetObjName = EMPTY_STRING;
+				expect(instance.targetObjName).toBe(EMPTY_STRING);
 				const result = instance.targetLabel();
 				expect(result).toBe(Defaults.Tracer.TargetObjName);
 			});
 
 			it(`should return targetObjName only when targetPropName is an empty string`, () => {
 				const value = '41867-861486148164';
-				instance.targetObjName(value);
-				instance.targetPropName(EMPTY_STRING);
-				expect(instance.targetPropName()).toBe(EMPTY_STRING);
+				instance.targetObjName = value;
+				instance.targetPropName = EMPTY_STRING;
+				expect(instance.targetPropName).toBe(EMPTY_STRING);
 				const result = instance.targetLabel();
 				expect(result).toBe(value);
 			});
 
 			it(`should return obj.prop when targetPropValue has no value`, () => {
-				instance.targetPropValue(null);
+				instance.targetPropValue = EMPTY_STRING;
 				const obj = 'aa-917149714';
 				const prop = 'bb-H97546!';
-				instance.targetObjName(obj);
-				instance.targetPropName(prop);
+				instance.targetObjName = obj;
+				instance.targetPropName = prop;
 
 				const result = instance.targetLabel();
 				expect(result).toBe(`${obj}.${prop}`);
@@ -173,20 +173,20 @@ describe('Tracer', () => {
 		describe('clearTarget', () => {
 			it(`should reset targetObjName to empty string`, () => {
 				const value = '13-8901974';
-				instance.targetObjName(value);
+				instance.targetObjName = value;
 
-				expect(instance.targetObjName()).toBe(value);
+				expect(instance.targetObjName).toBe(value);
 				instance.clearTarget();
-				expect(instance.targetObjName()).toBe(EMPTY_STRING);
+				expect(instance.targetObjName).toBe(EMPTY_STRING);
 			});
 
 			it(`should reset targetPropName to empty string`, () => {
 				const value = '8J-BBK4108100091';
-				instance.targetPropName(value);
+				instance.targetPropName = value;
 
-				expect(instance.targetPropName()).toBe(value);
+				expect(instance.targetPropName).toBe(value);
 				instance.clearTarget();
-				expect(instance.targetPropName()).toBe(EMPTY_STRING);
+				expect(instance.targetPropName).toBe(EMPTY_STRING);
 			});
 		});
 
@@ -201,30 +201,30 @@ describe('Tracer', () => {
 		});
 
 		describe('reset', () => {
-			it(`should reset value to null`, () => {
+			it(`should reset value to undefined`, () => {
 				const value = '44-097101087';
-				instance.value(value);
-				expect(instance.value.getNull()).toBe(value);
+				instance.value = value;
+				expect(instance.value).toBe(value);
 				instance.reset();
-				expect(instance.value.getNull()).toBeNull();
+				expect(instance.value).toBeUndefined();
 			});
 
 			it(`should reset targetObjName to empty string`, () => {
 				const value = '81-7791900091';
-				instance.targetObjName(value);
+				instance.targetObjName = value;
 
-				expect(instance.targetObjName()).toBe(value);
+				expect(instance.targetObjName).toBe(value);
 				instance.reset();
-				expect(instance.targetObjName()).toBe(EMPTY_STRING);
+				expect(instance.targetObjName).toBe(EMPTY_STRING);
 			});
 
 			it(`should reset targetPropName to empty string`, () => {
 				const value = '89-7GL4100091';
-				instance.targetPropName(value);
+				instance.targetPropName = value;
 
-				expect(instance.targetPropName()).toBe(value);
+				expect(instance.targetPropName).toBe(value);
 				instance.reset();
-				expect(instance.targetPropName()).toBe(EMPTY_STRING);
+				expect(instance.targetPropName).toBe(EMPTY_STRING);
 			});
 
 			it(`should reset params array`, () => {

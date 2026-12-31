@@ -1,4 +1,5 @@
-import {Levels, Log} from '@toreda/log';
+import {type LogLike} from '@toreda/shared-types';
+import {mockLog} from '../_util/log';
 import {Schema, schemaError} from '../../src';
 import {schemaVerifiedMk} from '../../src/schema/verified/mk';
 import {Tracer} from '../../src/tracer';
@@ -8,11 +9,11 @@ const EMPTY_OBJECT = {};
 const EMPTY_STRING = '';
 
 describe('transformVerified', () => {
-	let base: Log;
+	let base: LogLike;
 	let input: Map<string, any>;
 
 	beforeAll(() => {
-		base = new Log({globalLevel: Levels.NONE});
+		base = mockLog();
 	});
 
 	beforeEach(() => {
@@ -23,29 +24,29 @@ describe('transformVerified', () => {
 		it(`should fail with code when input arg is undefined`, async () => {
 			const result = await transformVerified(undefined as any, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('missing_argument', 'transformVerified', 'input'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('missing_argument', 'transformVerified', 'input'));
 		});
 
 		it(`should fail with code when input arg is null`, async () => {
 			const result = await transformVerified(null as any, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('missing_argument', 'transformVerified', 'input'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('missing_argument', 'transformVerified', 'input'));
 		});
 
 		it(`should fail with code when base arg is undefined`, async () => {
 			const result = await transformVerified(input, undefined as any);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('missing_argument', 'transformVerified', 'base'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('missing_argument', 'transformVerified', 'base'));
 		});
 
 		it(`should fail with code when base arg is null`, async () => {
 			const result = await transformVerified(input, null as any);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('missing_argument', 'transformVerified', 'base'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('missing_argument', 'transformVerified', 'base'));
 		});
 
 		it.each([
@@ -58,8 +59,8 @@ describe('transformVerified', () => {
 		])(`should fail with code when input arg is %s`, async (_label, value) => {
 			const result = await transformVerified(value as any, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('nonmap_argument', 'transformVerified', 'input'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('nonmap_argument', 'transformVerified', 'input'));
 			expect(result.data).toBeNull();
 		});
 
@@ -73,8 +74,8 @@ describe('transformVerified', () => {
 				new Tracer().child('S')
 			);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('nonstring_field_name', 'S'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('nonstring_field_name', 'S'));
 		});
 	});
 
@@ -83,8 +84,8 @@ describe('transformVerified', () => {
 			expect(input.size).toBe(0);
 			const result = await transformVerified(input, base);
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 			expect(result.data).toStrictEqual(EMPTY_OBJECT);
 		});
 
@@ -103,8 +104,8 @@ describe('transformVerified', () => {
 			input.set('d', d);
 
 			const result = await transformVerified(input, base);
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 			expect(result.data).toEqual({
 				a: a,
 				b: b,
@@ -154,8 +155,8 @@ describe('transformVerified', () => {
 
 			const result = await transformVerified(input, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('circular_reference', 'a[0]'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('circular_reference', 'a[0]'));
 			expect(result.data).toBeNull();
 		});
 
@@ -164,12 +165,14 @@ describe('transformVerified', () => {
 
 			const result = await transformVerified(input, base, new Tracer().child('S'));
 
-			expect(result.errorCode()).toBe(schemaError('circular_reference', 'S.a[0]'));
+			expect(result.errorCode).toBe(schemaError('circular_reference', 'S.a[0]'));
 		});
 
 		it(`should log a failed field once`, async () => {
 			input.set('a', cycle);
-			const spy = jest.spyOn(base, 'error').mockImplementation(() => base);
+			const spy = jest.spyOn(base, 'error');
+			// base is shared, so clear calls made by earlier tests.
+			spy.mockClear();
 
 			await transformVerified(input, base);
 
@@ -182,12 +185,14 @@ describe('transformVerified', () => {
 			(input as any)[Symbol.iterator] = (): never => {
 				throw new Error('boom');
 			};
-			const spy = jest.spyOn(base, 'error').mockImplementation(() => base);
+			const spy = jest.spyOn(base, 'error');
+			// base is shared, so clear calls made by earlier tests.
+			spy.mockClear();
 
 			const result = await transformVerified(input, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('exception', 'transformVerified'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('exception', 'transformVerified'));
 			expect(spy).toHaveBeenCalledWith(expect.stringContaining('boom'));
 			spy.mockRestore();
 		});
@@ -201,8 +206,8 @@ describe('transformVerified', () => {
 
 			const result = await schema.verifyAndTransform({data: {a: cycle}, base: base});
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('circular_reference', 'S.a[0]'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('circular_reference', 'S.a[0]'));
 		});
 	});
 });

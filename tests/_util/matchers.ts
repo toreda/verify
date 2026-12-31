@@ -1,4 +1,4 @@
-import {stringValue} from '@toreda/strong-types';
+import {stringValue} from '../../src/string/value';
 import {BlockLink} from '../../src/block/link';
 import {type Outcome} from '../../src/outcome';
 import {Ruleset} from '../../src/ruleset';
@@ -23,7 +23,7 @@ export interface MatcherGroup {
 
 export function matcherGroupTests(groups: MatcherGroup[]): void {
 	for (const group of groups) {
-		const fnName = stringValue(group.fnName, 'matcher');
+		const fnName = stringValue('matcher', group.fnName) ?? 'matcher';
 
 		describe(fnName, () => {
 			let ruleset: Ruleset<any>;
@@ -37,7 +37,7 @@ export function matcherGroupTests(groups: MatcherGroup[]): void {
 			});
 
 			for (const testCase of group.cases) {
-				const input = stringValue(testCase.inputLabel, `${testCase.input}`);
+				const input = stringValue(`${testCase.input}`, testCase.inputLabel) ?? `${testCase.input}`;
 
 				let action = ``;
 				if (typeof group.fn === 'string') {
@@ -52,18 +52,18 @@ export function matcherGroupTests(groups: MatcherGroup[]): void {
 					const result = await ruleset.verify(testCase.input);
 
 					// `ok()` is true only when verification passed without an error.
-					const expectedFateResult =
+					const expectedOk =
 						typeof testCase.fateResult === 'boolean'
 							? testCase.fateResult
 							: !testCase.errorCode && testCase.outcome === 'pass';
 
 					if (testCase.errorCode) {
-						expect(result.errorCode()).toBe(testCase.errorCode);
+						expect(result.errorCode).toBe(testCase.errorCode);
 					} else {
-						expect(result.errorCode()).toBe(EMPTY_STRING);
+						expect(result.errorCode).toBe(EMPTY_STRING);
 					}
 
-					expect(result.ok()).toBe(expectedFateResult);
+					expect(result.ok).toBe(expectedOk);
 					expect(result.data?.outcome).toBe(testCase.outcome);
 				});
 			}

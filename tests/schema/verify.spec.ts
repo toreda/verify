@@ -1,5 +1,6 @@
-import {Fate} from '@toreda/fate';
-import {Log} from '@toreda/log';
+import {type Result, resultFail, resultOk} from '../../src/result';
+import {type LogLike} from '@toreda/shared-types';
+import {mockLog} from '../_util/log';
 import {Ruleset} from '../../src/ruleset';
 import {Schema} from '../../src/schema';
 import {schemaError} from '../../src/schema/error';
@@ -12,7 +13,7 @@ const EMPTY_STRING = '';
 type AnySchemaInit = SchemaInit<any, any, any>;
 
 describe('Schema verification', () => {
-	let base: Log;
+	let base: LogLike;
 
 	function mkSchema(fields: SchemaFieldData<any>[], init?: Partial<AnySchemaInit>): Schema<any, any, any> {
 		return new Schema<any, any, any>({name: 'S', base: base, ...init, fields: fields});
@@ -23,79 +24,79 @@ describe('Schema verification', () => {
 		data: unknown,
 		init?: Partial<AnySchemaInit>,
 		flags?: SchemaVerifyFlags
-	): Promise<Fate<any>> {
+	): Promise<Result<any>> {
 		return mkSchema(fields, init).verifyAndTransform({data: data as any, base: base, flags: flags});
 	}
 
 	beforeAll(() => {
-		base = new Log();
+		base = mockLog();
 	});
 
 	describe('Array types', () => {
 		it(`should fail when a non-array type is given an array`, async () => {
 			const result = await run([{name: 'a', types: ['string']}], {a: ['x', 'y']});
 
-			expect(result.errorCode()).toBe(schemaError('field_does_not_support_value_type:string[]', 'S.a'));
-			expect(result.ok()).toBe(false);
+			expect(result.errorCode).toBe(schemaError('field_does_not_support_value_type:string[]', 'S.a'));
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should fail when a non-array type is given an empty array`, async () => {
 			const result = await run([{name: 'a', types: ['string']}], {a: []});
 
-			expect(result.errorCode()).toBe(schemaError('field_does_not_support_value_type:array', 'S.a'));
-			expect(result.ok()).toBe(false);
+			expect(result.errorCode).toBe(schemaError('field_does_not_support_value_type:array', 'S.a'));
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should fail when an array type is given a non-array value`, async () => {
 			const result = await run([{name: 'a', types: ['string[]']}], {a: 'x'});
 
-			expect(result.errorCode()).toBe(schemaError('field_does_not_support_type:string', 'S.a'));
-			expect(result.ok()).toBe(false);
+			expect(result.errorCode).toBe(schemaError('field_does_not_support_type:string', 'S.a'));
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should succeed when an array type is given a matching array`, async () => {
 			const result = await run([{name: 'a', types: ['string[]']}], {a: ['x', 'y']});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: ['x', 'y']});
 		});
 
 		it(`should succeed when an array type is given an empty array`, async () => {
 			const result = await run([{name: 'a', types: ['string[]']}], {a: []});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: []});
 		});
 
 		it(`should fail with the item path when an array item doesn't match`, async () => {
 			const result = await run([{name: 'a', types: ['string[]']}], {a: ['x', 5]});
 
-			expect(result.errorCode()).toBe(
+			expect(result.errorCode).toBe(
 				schemaError('field_does_not_support_value_type:number', 'S.a.[1]')
 			);
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should accept both shapes when array and non-array types are declared`, async () => {
 			const fields: SchemaFieldData<any>[] = [{name: 'a', types: ['string', 'string[]']}];
 
-			expect((await run(fields, {a: 'x'})).ok()).toBe(true);
-			expect((await run(fields, {a: ['x']})).ok()).toBe(true);
+			expect((await run(fields, {a: 'x'})).ok).toBe(true);
+			expect((await run(fields, {a: ['x']})).ok).toBe(true);
 		});
 
 		it(`should match each item against any declared array type`, async () => {
 			const result = await run([{name: 'a', types: ['string[]', 'number[]']}], {a: ['x', 5]});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 
 		it(`should accept null items only when 'null[]' is declared`, async () => {
 			const withNullItems = await run([{name: 'a', types: ['string[]', 'null[]']}], {a: ['x', null]});
 			const withNullField = await run([{name: 'a', types: ['string[]', 'null']}], {a: ['x', null]});
 
-			expect(withNullItems.ok()).toBe(true);
-			expect(withNullField.errorCode()).toBe(
+			expect(withNullItems.ok).toBe(true);
+			expect(withNullField.errorCode).toBe(
 				schemaError('field_does_not_support_type:null', 'S.a.[1]')
 			);
 		});
@@ -103,15 +104,15 @@ describe('Schema verification', () => {
 		it(`should accept a whole array for the non-array type 'iterable'`, async () => {
 			const result = await run([{name: 'a', types: ['iterable']}], {a: [1, 'x']});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: [1, 'x']});
 		});
 
 		it(`should fall back to 'iterable' when array items don't match the array type`, async () => {
 			const result = await run([{name: 'a', types: ['string[]', 'iterable']}], {a: [1, 2]});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 	});
 
@@ -119,35 +120,51 @@ describe('Schema verification', () => {
 		it(`should succeed when a 'type?' field is absent`, async () => {
 			const result = await run([{name: 'a', types: ['string?']}], {});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({});
 		});
 
 		it(`should verify a present 'type?' value against the type`, async () => {
 			const fields: SchemaFieldData<any>[] = [{name: 'a', types: ['string?']}];
 
-			expect((await run(fields, {a: 'x'})).ok()).toBe(true);
-			expect((await run(fields, {a: 5})).ok()).toBe(false);
+			expect((await run(fields, {a: 'x'})).ok).toBe(true);
+			expect((await run(fields, {a: 5})).ok).toBe(false);
 		});
 
 		it(`should treat 'type[]?' as an optional array`, async () => {
 			const fields: SchemaFieldData<any>[] = [{name: 'a', types: ['string[]?']}];
 
-			expect((await run(fields, {})).ok()).toBe(true);
-			expect((await run(fields, {a: ['x']})).ok()).toBe(true);
-			expect((await run(fields, {a: 'x'})).ok()).toBe(false);
+			expect((await run(fields, {})).ok).toBe(true);
+			expect((await run(fields, {a: ['x']})).ok).toBe(true);
+			expect((await run(fields, {a: 'x'})).ok).toBe(false);
 		});
 
 		it(`should fail when a required field is absent`, async () => {
 			const result = await run([{name: 'a', types: ['string']}], {});
 
-			expect(result.errorCode()).toBe(schemaError('missing_field_value', 'S.a'));
+			expect(result.errorCode).toBe(schemaError('missing_field_value', 'S.a'));
 		});
 	});
 
 	describe('Built-in types', () => {
 		it(`should accept a double for 'double'`, async () => {
-			expect((await run([{name: 'a', types: ['double']}], {a: 1.5})).ok()).toBe(true);
+			expect((await run([{name: 'a', types: ['double']}], {a: 1.5})).ok).toBe(true);
+		});
+
+		it(`should reject NaN and infinite numbers for 'float'`, async () => {
+			for (const value of [NaN, Infinity, -Infinity]) {
+				expect((await run([{name: 'a', types: ['float']}], {a: value})).ok).toBe(false);
+			}
+		});
+
+		it(`should reject NaN and infinite numbers for 'double'`, async () => {
+			for (const value of [NaN, Infinity, -Infinity]) {
+				expect((await run([{name: 'a', types: ['double']}], {a: value})).ok).toBe(false);
+			}
+		});
+
+		it(`should not support the removed type 'dbl'`, async () => {
+			expect((await run([{name: 'a', types: ['dbl' as any]}], {a: 1.5})).ok).toBe(false);
 		});
 
 		it(`should accept a bigint for 'BigInt'`, async () => {
@@ -156,15 +173,23 @@ describe('Schema verification', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 
 		it(`should accept a Time object for 'time'`, async () => {
 			const fields: SchemaFieldData<any>[] = [{name: 'a', types: ['time']}];
 
-			expect((await run(fields, {a: {type: 'Time'}})).ok()).toBe(true);
-			expect((await run(fields, {a: {type: 'other'}})).ok()).toBe(false);
+			expect((await run(fields, {a: {type: 'Time'}})).ok).toBe(true);
+			expect((await run(fields, {a: {type: 'other'}})).ok).toBe(false);
+		});
+
+		it(`should reject values that aren't Time objects for 'time'`, async () => {
+			const fields: SchemaFieldData<any>[] = [{name: 'a', types: ['time']}];
+
+			for (const value of ['Time', {type: 'time'}, {}, 5, Object.assign(() => 1, {type: 'Time'})]) {
+				expect((await run(fields, {a: value})).ok).toBe(false);
+			}
 		});
 
 		it(`should not log an error when a later type in a union matches`, async () => {
@@ -178,7 +203,7 @@ describe('Schema verification', () => {
 
 			const result = await schema.verify({data: {a: 5}, base: quiet});
 
-			expect(result.ok()).toBe(true);
+			expect(result.ok).toBe(true);
 			expect(errors).toHaveLength(0);
 		});
 	});
@@ -205,11 +230,8 @@ describe('Schema verification', () => {
 		});
 
 		it(`should register custom verifiers provided in init`, async () => {
-			const even = async (value?: unknown): Promise<Fate<any>> => {
-				const fate = new Fate<any>({data: value});
-				return typeof value === 'number' && value % 2 === 0
-					? fate.setSuccess(true)
-					: fate.setErrorCode('not_even');
+			const even = async (value?: unknown): Promise<Result<any>> => {
+				return typeof value === 'number' && value % 2 === 0 ? resultOk(value) : resultFail('not_even');
 			};
 			const init: Partial<AnySchemaInit> = {custom: {verifiers: {even: even}}};
 			const fields: SchemaFieldData<any>[] = [{name: 'a', types: ['even']}];
@@ -217,9 +239,9 @@ describe('Schema verification', () => {
 			const pass = await run(fields, {a: 4}, init);
 			const fail = await run(fields, {a: 3}, init);
 
-			expect(pass.errorCode()).toBe(EMPTY_STRING);
+			expect(pass.errorCode).toBe(EMPTY_STRING);
 			expect(pass.data).toStrictEqual({a: 4});
-			expect(fail.errorCode()).toBe('not_even');
+			expect(fail.errorCode).toBe('not_even');
 		});
 	});
 
@@ -227,8 +249,8 @@ describe('Schema verification', () => {
 		it(`should fail with code instead of throwing when init is undefined`, async () => {
 			const result = await mkSchema([{name: 'a', types: ['string']}]).verify(undefined as any);
 
-			expect(result.errorCode()).toBe(schemaError('missing_argument:init', 'S'));
-			expect(result.ok()).toBe(false);
+			expect(result.errorCode).toBe(schemaError('missing_argument:init', 'S'));
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should fail with code instead of throwing when a field name is empty`, async () => {
@@ -238,21 +260,21 @@ describe('Schema verification', () => {
 
 			const result = await schema.verify({data: {a: 'x'}, base: base});
 
-			expect(result.errorCode()).toBe(schemaError('empty_field_name', 'S'));
+			expect(result.errorCode).toBe(schemaError('empty_field_name', 'S'));
 		});
 
 		it(`should not read inherited object members as field values`, async () => {
 			const result = await run([{name: 'toString', types: ['string', 'undefined']}], {});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({});
 		});
 
 		it(`should read inherited object member names when data defines them`, async () => {
 			const result = await run([{name: 'toString', types: ['string']}], {toString: 'x'});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 
 		it(`should read getters defined by a data object's class`, async () => {
@@ -264,14 +286,14 @@ describe('Schema verification', () => {
 
 			const result = await run([{name: 'a', types: ['string']}], new Data());
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: 'x'});
 		});
 
 		it(`should fail when data is a built-in object type`, async () => {
 			const result = await run([{name: 'a', types: ['string', 'undefined']}], new Date());
 
-			expect(result.errorCode()).toBe(
+			expect(result.errorCode).toBe(
 				schemaError('data_not_schema_data_object', 'S', 'verify', 'init.data')
 			);
 		});
@@ -284,7 +306,7 @@ describe('Schema verification', () => {
 				{custom: {schemas: {child: child}}}
 			);
 
-			expect(result.errorCode()).toBe(schemaError('field_does_not_support_value_type:string', 'S.a.n'));
+			expect(result.errorCode).toBe(schemaError('field_does_not_support_value_type:string', 'S.a.n'));
 		});
 	});
 
@@ -294,22 +316,22 @@ describe('Schema verification', () => {
 		it(`should ignore unknown input keys by default`, async () => {
 			const result = await run(fields, {a: 'x', zzz: 1});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: 'x'});
 		});
 
 		it(`should fail on unknown input keys when strict`, async () => {
 			const result = await run(fields, {a: 'x', zzz: 1}, {options: {strict: true}});
 
-			expect(result.errorCode()).toBe(schemaError('unknown_field', 'S.zzz'));
-			expect(result.ok()).toBe(false);
+			expect(result.errorCode).toBe(schemaError('unknown_field', 'S.zzz'));
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should succeed when strict and all input keys are schema fields`, async () => {
 			const result = await run(fields, {a: 'x'}, {options: {strict: true}});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 	});
 
@@ -317,7 +339,7 @@ describe('Schema verification', () => {
 		it(`should use the default value when an optional field is absent`, async () => {
 			const result = await run([{name: 'a', types: ['string', 'undefined'], defaultValue: 'd'}], {});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: 'd'});
 		});
 
@@ -330,13 +352,13 @@ describe('Schema verification', () => {
 		it(`should fail when the default value doesn't match the field types`, async () => {
 			const result = await run([{name: 'a', types: ['string?'], defaultValue: 5}], {});
 
-			expect(result.errorCode()).toBe(schemaError('field_does_not_support_value_type:number', 'S.a'));
+			expect(result.errorCode).toBe(schemaError('field_does_not_support_value_type:number', 'S.a'));
 		});
 
 		it(`should not make a required field optional`, async () => {
 			const result = await run([{name: 'a', types: ['string'], defaultValue: 'd'}], {});
 
-			expect(result.errorCode()).toBe(schemaError('missing_field_value', 'S.a'));
+			expect(result.errorCode).toBe(schemaError('missing_field_value', 'S.a'));
 		});
 	});
 
@@ -348,7 +370,7 @@ describe('Schema verification', () => {
 				{a: null}
 			);
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: null});
 		});
 
@@ -359,7 +381,7 @@ describe('Schema verification', () => {
 				{a: 'x'}
 			);
 
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 	});
 
@@ -368,8 +390,8 @@ describe('Schema verification', () => {
 			const unset = await run([], {a: 1}, undefined, {failOnEmptyInputObject: true});
 			const set = await run([], {a: 1}, undefined, {failOnEmptySchema: true});
 
-			expect(unset.ok()).toBe(true);
-			expect(set.errorCode()).toBe(schemaError('empty_schema_object', 'S', 'verify'));
+			expect(unset.ok).toBe(true);
+			expect(set.errorCode).toBe(schemaError('empty_schema_object', 'S', 'verify'));
 		});
 
 		it(`should apply failOnEmptyInputObject to child schema objects`, async () => {
@@ -380,8 +402,8 @@ describe('Schema verification', () => {
 			const unset = await run(fields, {a: {}}, init);
 			const set = await run(fields, {a: {}}, init, {failOnEmptyInputObject: true});
 
-			expect(unset.ok()).toBe(true);
-			expect(set.errorCode()).toBe(schemaError('empty_input_object', 'S.a', 'verify'));
+			expect(unset.ok).toBe(true);
+			expect(set.errorCode).toBe(schemaError('empty_input_object', 'S.a', 'verify'));
 		});
 
 		it(`should not apply field count flags to child schema objects`, async () => {
@@ -396,8 +418,8 @@ describe('Schema verification', () => {
 				{minFieldCount: 2}
 			);
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 	});
 
@@ -406,10 +428,10 @@ describe('Schema verification', () => {
 			const result = await run(
 				[{name: 'a', types: ['string']}],
 				{a: 'x'},
-				{transformOutput: async () => new Fate<any>({data: null}).setSuccess(true)}
+				{transformOutput: async () => resultOk(null)}
 			);
 
-			expect(result.errorCode()).toBe(schemaError('null_transform_output', 'S.verify'));
+			expect(result.errorCode).toBe(schemaError('null_transform_output', 'S.verify'));
 		});
 
 		it(`should use the schema path in the error when the transform throws`, async () => {
@@ -423,7 +445,7 @@ describe('Schema verification', () => {
 				}
 			);
 
-			expect(result.errorCode()).toBe(schemaError('exception', 'S.verify', 'error: boom.'));
+			expect(result.errorCode).toBe(schemaError('exception', 'S.verify', 'error: boom.'));
 		});
 
 		it(`should not add the schema name to the path for child schemas`, async () => {
@@ -433,7 +455,7 @@ describe('Schema verification', () => {
 				childSchema: true
 			});
 
-			expect(result.errorCode()).toBe(schemaError('missing_field_value', 'a'));
+			expect(result.errorCode).toBe(schemaError('missing_field_value', 'a'));
 		});
 	});
 });

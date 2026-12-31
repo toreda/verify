@@ -1,5 +1,3 @@
-
-import {Fate} from '@toreda/fate';
 import {Rule} from './rule';
 import {Block} from './block';
 import {Statement} from './statement';
@@ -7,6 +5,7 @@ import {type VerifierResult} from './verifier/result';
 import {verify} from './verify';
 import {type Verifier} from './verifier';
 import {type VerifierFlags} from './verifier/flags';
+import {type ReportResult} from './result';
 
 /**
  * @category Rulesets
@@ -64,7 +63,7 @@ export class Ruleset<InputT = unknown> implements Verifier {
 		return new Rule<InputT>();
 	}
 
-	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {
+	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>> {
 		return await verify<InputT, Rule<InputT>>({
 			name: 'rules',
 			collection: this.rules,

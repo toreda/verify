@@ -1,4 +1,5 @@
-import {Levels, Log} from '@toreda/log';
+import {type LogLike} from '@toreda/shared-types';
+import {mockLog} from '../../_util/log';
 import {Schema, schemaError} from '../../../src';
 import {isSchemaVerified} from '../../../src/is/schema/verified';
 import {schemaVerifiedMk} from '../../../src/schema/verified/mk';
@@ -8,10 +9,10 @@ import {transformVerifiedField} from '../../../src/transform/verified/field';
 const EMPTY_STRING = '';
 
 describe('transformVerifiedField', () => {
-	let base: Log;
+	let base: LogLike;
 
 	beforeAll(() => {
-		base = new Log({globalLevel: Levels.NONE});
+		base = mockLog();
 	});
 
 	function verified(entries: [string, unknown][]): Map<string, unknown> {
@@ -29,8 +30,8 @@ describe('transformVerifiedField', () => {
 			async (value) => {
 				const result = await transformVerifiedField('a', value, base);
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
-				expect(result.ok()).toBe(true);
+				expect(result.errorCode).toBe(EMPTY_STRING);
+				expect(result.ok).toBe(true);
 				expect(result.data).toBe(value);
 			}
 		);
@@ -48,7 +49,7 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('a', value, base);
 
-			expect(result.ok()).toBe(true);
+			expect(result.ok).toBe(true);
 			expect(result.data).toBe(value);
 		});
 
@@ -67,7 +68,7 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('a', value, base);
 
-			expect(result.ok()).toBe(true);
+			expect(result.ok).toBe(true);
 			expect(result.data).toStrictEqual(value);
 			expect(result.data).not.toBe(value);
 		});
@@ -86,8 +87,8 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('a', value, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('circular_reference', 'a[1][1]'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('circular_reference', 'a[1][1]'));
 			expect(result.data).toBeNull();
 		});
 
@@ -96,7 +97,7 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('a', [shared, shared], base);
 
-			expect(result.ok()).toBe(true);
+			expect(result.ok).toBe(true);
 			expect(result.data).toStrictEqual([[1], [1]]);
 		});
 	});
@@ -110,7 +111,7 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('f', value, base);
 
-			expect(result.ok()).toBe(true);
+			expect(result.ok).toBe(true);
 			expect(result.data).toStrictEqual({a: 1, b: {c: ['x']}});
 		});
 
@@ -134,8 +135,8 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('f', value, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('circular_reference', 'f.b.c[0]'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('circular_reference', 'f.b.c[0]'));
 		});
 
 		it(`should fail with code when verified schema output contains itself`, async () => {
@@ -144,7 +145,7 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('f', value, base);
 
-			expect(result.errorCode()).toBe(schemaError('circular_reference', 'f.self'));
+			expect(result.errorCode).toBe(schemaError('circular_reference', 'f.self'));
 		});
 	});
 
@@ -155,7 +156,7 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('a', cycle, undefined as any);
 
-			expect(result.errorCode()).toBe(schemaError('circular_reference', 'a[0]'));
+			expect(result.errorCode).toBe(schemaError('circular_reference', 'a[0]'));
 		});
 
 		it(`should fail with code instead of throwing on an exception`, async () => {
@@ -167,8 +168,8 @@ describe('transformVerifiedField', () => {
 
 			const result = await transformVerifiedField('f', value, base);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe(schemaError('exception', 'f', 'transformVerifiedField'));
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe(schemaError('exception', 'f', 'transformVerifiedField'));
 		});
 	});
 
@@ -204,7 +205,7 @@ describe('transformVerifiedField', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data.a).toBe(value);
 		});
 
@@ -223,7 +224,7 @@ describe('transformVerifiedField', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
+			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({one: {n: 1}, many: [{n: 2}, {n: 3}]});
 		});
 	});

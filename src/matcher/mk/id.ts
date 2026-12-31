@@ -1,18 +1,15 @@
-
-import {type Id, idMake} from '@toreda/strong-types';
 import {type MatcherData} from '../data';
 
 /**
- *
- * @param			flags
+ * Create a matcher's id from its position in the statement, its name, and whether its
+ * result is inverted.
+ * @param			matcherId		Matcher position in its statement.
+ * @param			data			Matcher data.
  *
  * @category		Matcher
  */
-export function matcherMkId<ValueT = unknown>(matcherId: number, data: MatcherData<ValueT>): Id {
-	const id = idMake('');
-
+export function matcherMkId<ValueT = unknown>(matcherId: number, data: MatcherData<ValueT>): string {
 	const invert = data.flags?.invertResult === true ? '^' : '';
-	id(`${matcherId} ${data.name} ${invert}`);
 
-	return id;
+	return `${matcherId} ${data.name} ${invert}`;
 }

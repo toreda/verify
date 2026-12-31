@@ -1,7 +1,7 @@
 import {type VerifierParams} from './params';
 import {type Outcome} from '../outcome';
 import {type VerifierSummary} from './summary';
-import {stringValue} from '@toreda/strong-types';
+import {stringValue} from '../string/value';
 
 /**
  *
@@ -24,7 +24,7 @@ export interface VerifierResult {
  */
 export function verifierResult<InputT = unknown>(params?: Partial<VerifierParams<InputT>>): VerifierResult {
 	return {
-		name: stringValue(params?.name, '_default_'),
+		name: stringValue('_default_', params?.name) ?? '_default_',
 		results: [],
 		outcome: 'fail',
 		summary: {

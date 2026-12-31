@@ -75,6 +75,7 @@ export {isString} from './is/string';
 export {isStringNotEmpty} from './is/string/not/empty';
 export {isTruthy} from './is/truthy';
 export {isUInt} from './is/uint';
+export {isUrl} from './is/url';
 export {lessThan} from './less/than';
 export {type Matcher} from './matcher';
 export {MatcherCallable} from './matcher/callable';
@@ -97,6 +98,7 @@ export {matcherMkInt} from './matcher/mk/int';
 export {matcherMkIpv4Addr} from './matcher/mk/ipv4addr';
 export {matcherMkIpv6Addr} from './matcher/mk/ipv6addr';
 export {matcherMkLessThanOrEqualTo} from './matcher/mk/less/than/equal/to';
+export {matcherMkNaN} from './matcher/mk/nan';
 export {matcherMkOdd} from './matcher/mk/odd';
 export {matcherMkTruthy} from './matcher/mk/truthy';
 export {matcherMkType} from './matcher/mk/type';
@@ -116,6 +118,16 @@ export {type PctLabelWrap} from './pct/label/wrap';
 export {type PctLabelWraps} from './pct/label/wraps';
 export {powOf} from './pow/of';
 export {type Predicate} from './predicate';
+export {
+	isResult,
+	reportResult,
+	resultFail,
+	resultOk,
+	type ReportResult,
+	type Result,
+	type ResultFail,
+	type ResultOk
+} from './result';
 export {Rule} from './rule';
 export {Ruleset} from './ruleset';
 export {Schema} from './schema';
@@ -124,6 +136,14 @@ export {type SchemaData} from './schema/data';
 export {schemaError} from './schema/error';
 export {positiveInteger} from './positive/integer';
 export {negativeInteger} from './negative/integer';
+export {
+	type ComparableNumber,
+	type FiniteNumber,
+	type Int,
+	type NegativeInt,
+	type PrimeInt,
+	type UInt
+} from './number/brand';
 export {type SchemaErrorCode} from './schema/error/code';
 export {matcherMkPositiveInteger} from './matcher/mk/positive/integer';
 export {matcherMkNegativeInteger} from './matcher/mk/negative/integer';
@@ -156,13 +176,15 @@ export {type TransformedField} from './transformed/field';
 export {transformVerified} from './transform/verified';
 export {transformVerifiedField} from './transform/verified/field';
 export {transformedSet} from './transformed/set';
+export {typeNullValue} from './type/value/null';
+export {typeValue, type TypeValueTest} from './type/value';
 export {valueIsType, valueTypeSupported} from './value/is/type';
 export {type ValueTypeId} from './value/type/id';
 export {valueTypeLabel} from './value/type/label';
 export {type Verified} from './verified';
 export {type VerifiedSchemaField} from './verified/schema/field';
 export {type Verifier} from './verifier';
-export {type VerifierCheck, type VerifierCheckable, verifierCheckFate} from './verifier/check';
+export {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from './verifier/check';
 export {type VerifierCounts} from './verifier/counts';
 export {verifierCountsPct} from './verifier/counts';
 export {type VerifierFlags} from './verifier/flags';

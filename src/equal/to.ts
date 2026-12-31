@@ -1,8 +1,8 @@
-
 /**
- * Determine if left and right are strictly equal without type coercion. Same as `===`,
- * except `NaN` equals `NaN`, and arrays are equal when their items are equal by these rules,
- * including nested arrays. Other objects, like `{}` and `Map`, are only equal to themselves.
+ * Determine if left and right are strictly equal without type coercion, like `===`. Returns
+ * `false` when either value is `NaN`, because `NaN` isn't a usable value. Arrays are equal when
+ * their items are equal by these rules, including nested arrays, so arrays with `NaN` items
+ * aren't equal. Other objects, like `{}` and `Map`, are only equal to themselves.
  * @param			left
  * @param			right
  *
@@ -16,7 +16,8 @@ export function equalTo(left: unknown, right: unknown): boolean {
  * @param compared		Array pairs being compared by callers, used to stop at circular references.
  */
 function valuesEqual(left: unknown, right: unknown, compared: [unknown[], unknown[]][]): boolean {
-	if (left === right || (Number.isNaN(left) && Number.isNaN(right))) {
+	// `NaN` is never equal to anything, including `NaN`. `===` already returns false for it.
+	if (left === right) {
 		return true;
 	}
 

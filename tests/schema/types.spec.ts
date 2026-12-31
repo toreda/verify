@@ -5,7 +5,6 @@ const BASETYPES: SchemaFieldType[] = [
 	'bigint',
 	'BigInt',
 	'boolean',
-	'dbl',
 	'time',
 	'double',
 	'float',

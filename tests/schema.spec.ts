@@ -1,11 +1,11 @@
-import {Levels, Log} from '@toreda/log';
+import {type LogLike, type Primitive} from '@toreda/shared-types';
+import {mockLog} from './_util/log';
 import {schemaError} from '../src/schema/error';
 import {SchemaField} from '../src/schema/field';
 import {valueTypeLabel} from '../src/value/type/label';
 import {type SampleData, SampleSchema} from './_data/schema';
 import {Tracer} from '../src/tracer';
 import {type SchemaInit} from '../src';
-import {type Primitive} from '@toreda/shared-types';
 import {schemaFieldValueType} from '../src/schema/field/value/type';
 
 const EMPTY_OBJECT = {};
@@ -14,16 +14,12 @@ const EMPTY_STRING = '';
 describe('Schema', () => {
 	let sampleData: SampleData;
 	let schema: SampleSchema;
-	let base: Log;
+	let base: LogLike;
 	let tracer: Tracer;
 	let init: SchemaInit<Primitive, SampleData, SampleData>;
 
 	beforeAll(() => {
-		base = new Log({
-			globalLevel: Levels.ALL,
-			groupsStartEnabled: true,
-			consoleEnabled: true
-		});
+		base = mockLog();
 		tracer = new Tracer();
 		schema = new SampleSchema({
 			base: base,
@@ -115,7 +111,7 @@ describe('Schema', () => {
 				base: base
 			});
 
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should fail with code when a data field is undefined`, async () => {
@@ -127,7 +123,7 @@ describe('Schema', () => {
 				base: base
 			});
 
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should succeed when all properties match schema requirements`, async () => {
@@ -141,8 +137,8 @@ describe('Schema', () => {
 				tracer: tracer
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 
 		describe('Types', () => {
@@ -162,13 +158,13 @@ describe('Schema', () => {
 						base: base
 					});
 
-					expect(result.errorCode()).toBe(
+					expect(result.errorCode).toBe(
 						schemaError(
 							`schema_does_not_support_type:${fieldType}`,
 							`${schema.schemaName}.${field.name}`
 						)
 					);
-					expect(result.ok()).toBe(false);
+					expect(result.ok).toBe(false);
 				});
 			});
 
@@ -184,7 +180,7 @@ describe('Schema', () => {
 					});
 
 					expect(result.data?.str1).toBe(expectedOutput);
-					expect(result.ok()).toBe(true);
+					expect(result.ok).toBe(true);
 				});
 
 				it(`should use schema validated empty strings in output`, async () => {
@@ -197,7 +193,7 @@ describe('Schema', () => {
 						base: base
 					});
 
-					expect(result.ok()).toBe(true);
+					expect(result.ok).toBe(true);
 					expect(result.data?.str1).toBe(expectedOutput);
 				});
 
@@ -218,7 +214,7 @@ describe('Schema', () => {
 						base: base
 					});
 
-					expect(result.ok()).toBe(true);
+					expect(result.ok).toBe(true);
 				});
 			});
 
@@ -237,7 +233,7 @@ describe('Schema', () => {
 
 					expect(result.data).not.toBeNull();
 					expect(result.data?.bool1).toBe(expectedOutput);
-					expect(result.ok()).toBe(true);
+					expect(result.ok).toBe(true);
 				});
 
 				it(`should use schema validated booleans with strict false value in output`, async () => {
@@ -251,7 +247,7 @@ describe('Schema', () => {
 					});
 					expect(result.data).not.toBeNull();
 					expect(result.data?.bool1).toBe(expectedOutput);
-					expect(result.ok()).toBe(true);
+					expect(result.ok).toBe(true);
 				});
 
 				it(`should fail when value is a truthy non-boolean`, async () => {
@@ -269,7 +265,7 @@ describe('Schema', () => {
 						base: base
 					});
 
-					expect(result.ok()).toBe(false);
+					expect(result.ok).toBe(false);
 				});
 
 				it(`should fail when value is null and null is disallowed`, async () => {
@@ -291,10 +287,10 @@ describe('Schema', () => {
 						base: base
 					});
 
-					expect(result.errorCode()).toBe(
+					expect(result.errorCode).toBe(
 						schemaError('field_does_not_support_type:null', `${schema.schemaName}.${field.name}`)
 					);
-					expect(result.ok()).toBe(false);
+					expect(result.ok).toBe(false);
 				});
 
 				it(`should succeed when field supports nulls`, async () => {
@@ -315,8 +311,8 @@ describe('Schema', () => {
 						base: base
 					});
 
-					expect(result.errorCode()).toBe(EMPTY_STRING);
-					expect(result.ok()).toBe(true);
+					expect(result.errorCode).toBe(EMPTY_STRING);
+					expect(result.ok).toBe(true);
 				});
 			});
 		});
@@ -332,10 +328,10 @@ describe('Schema', () => {
 				base: base
 			});
 
-			expect(result.errorCode()).toBe(
+			expect(result.errorCode).toBe(
 				schemaError('missing_schema_data', `${schema.schemaName}`, 'verify', 'init.data')
 			);
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 	});
 
@@ -353,8 +349,8 @@ describe('Schema', () => {
 			});
 			const result = await customSchema.verifyField(undefined as any, null, customPath, base);
 
-			expect(result.errorCode()).toBe(schemaError('missing_field', `${customSchema.schemaName}`));
-			expect(result.ok()).toBe(false);
+			expect(result.errorCode).toBe(schemaError('missing_field', `${customSchema.schemaName}`));
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should fail when value is null and nulls values aren't allowed`, async () => {
@@ -372,10 +368,10 @@ describe('Schema', () => {
 			field.types.push('boolean');
 			const result = await customSchema.verifyField(field, null, customPath, base);
 
-			expect(result.errorCode()).toBe(
+			expect(result.errorCode).toBe(
 				schemaError('field_does_not_support_type:null', `${customSchema.schemaName}.${field.name}`)
 			);
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 
 		it(`should succeed when value is a null and null is allowed !!`, async () => {
@@ -390,8 +386,8 @@ describe('Schema', () => {
 			field.types?.push('null');
 			const result = await customSchema.verifyField(field!, null, tracer, base);
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 
 		it(`should succeed when allowed type is not the first type in 'types'`, async () => {
@@ -406,8 +402,8 @@ describe('Schema', () => {
 			const value = 'aaa901448';
 			const result = await customSchema.verifyField(field!, value, tracer, base);
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 	});
 
@@ -428,9 +424,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'boolean' and value is false`, async () => {
@@ -445,9 +441,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should fail when type is 'boolean' and value is 0`, async () => {
@@ -462,13 +458,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'boolean' and value is 1`, async () => {
@@ -483,13 +479,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'boolean' and value is an empty object`, async () => {
@@ -504,13 +500,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'boolean' and value is null`, async () => {
@@ -525,13 +521,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'boolean' and value is undefined`, async () => {
@@ -546,13 +542,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 		});
 
@@ -573,9 +569,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(EMPTY_STRING);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should validate successfully and return value when type is 'string' and value is a single char`, async () => {
@@ -591,8 +587,8 @@ describe('Schema', () => {
 				});
 
 				expect(result.data).toBe(value);
-				expect(result.errorCode()).toBe(EMPTY_STRING);
-				expect(result.ok()).toBe(true);
+				expect(result.errorCode).toBe(EMPTY_STRING);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should return true when type is 'string' and value is a short string`, async () => {
@@ -607,9 +603,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should fail when type is 'string' and value is undefined`, async () => {
@@ -624,13 +620,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'string' and value is null`, async () => {
@@ -645,13 +641,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'string' and value is 0`, async () => {
@@ -666,13 +662,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'string' and value is 1`, async () => {
@@ -687,8 +683,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
@@ -708,8 +704,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
@@ -729,8 +725,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
@@ -757,9 +753,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'bigint' and value is a BigInt of value 1`, async () => {
@@ -775,8 +771,8 @@ describe('Schema', () => {
 				});
 
 				expect(result.data).toBe(value);
-				expect(result.errorCode()).toBe(EMPTY_STRING);
-				expect(result.ok()).toBe(true);
+				expect(result.errorCode).toBe(EMPTY_STRING);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'bigint' and value is a BigInt with a large number`, async () => {
@@ -792,8 +788,8 @@ describe('Schema', () => {
 				});
 
 				expect(result.data).toBe(value);
-				expect(result.errorCode()).toBe(EMPTY_STRING);
-				expect(result.ok()).toBe(true);
+				expect(result.errorCode).toBe(EMPTY_STRING);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'bigint' and value is a BigInt with a huge octal`, async () => {
@@ -808,9 +804,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toStrictEqual(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should fail when type is 'bigint' and value is undefined`, async () => {
@@ -825,13 +821,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:undefined`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'bigint' and value is null`, async () => {
@@ -846,10 +842,10 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(`field_does_not_support_value_type:null`, `${schema.schemaName}.${fieldId}`)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'bigint' and value is 0`, async () => {
@@ -864,13 +860,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'bigint' and value is 1`, async () => {
@@ -885,13 +881,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'bigint' and value is an empty array`, async () => {
@@ -906,13 +902,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'bigint' and value is an empty object`, async () => {
@@ -927,13 +923,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 		});
 
@@ -955,8 +951,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
-				expect(result.ok()).toBe(true);
+				expect(result.errorCode).toBe(EMPTY_STRING);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should fail when type is 'undefined' with null value`, async () => {
@@ -971,13 +967,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'undefined' with value 'undefined'`, async () => {
@@ -992,13 +988,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'undefined' with value 'null'`, async () => {
@@ -1013,13 +1009,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId),
 					base: base
 				});
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'undefined' with value 0`, async () => {
@@ -1034,13 +1030,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'undefined' and value is EMPTY_STRING`, async () => {
@@ -1056,13 +1052,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'undefined' with true value`, async () => {
@@ -1078,13 +1074,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'undefined' with value is false`, async () => {
@@ -1100,13 +1096,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 		});
 
@@ -1128,9 +1124,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'uint' and value is 1`, async () => {
@@ -1145,9 +1141,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'uint' and value is 100`, async () => {
@@ -1163,9 +1159,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'uint' and value is MAX_SAFE_INTEGER`, async () => {
@@ -1181,9 +1177,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should fail when type is 'uint' and value is -1`, async () => {
@@ -1199,13 +1195,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'uint' and value is 1.1`, async () => {
@@ -1221,13 +1217,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 		});
 
@@ -1254,9 +1250,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBeNull();
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should fail when type is 'undefined' with value 'null'`, async () => {
@@ -1271,13 +1267,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'null' with value is undefined`, async () => {
@@ -1293,13 +1289,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'null' with value 0`, async () => {
@@ -1315,13 +1311,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'null' with value is EMPTY_STRING`, async () => {
@@ -1336,13 +1332,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'null' with value is true`, async () => {
@@ -1358,13 +1354,13 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'null' with value is false`, async () => {
@@ -1380,13 +1376,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 		});
 
@@ -1409,9 +1405,9 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with value -0`, async () => {
@@ -1427,9 +1423,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with value 0`, async () => {
@@ -1444,9 +1440,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with value 1`, async () => {
@@ -1461,9 +1457,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with max safe int value`, async () => {
@@ -1478,9 +1474,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with min safe int value`, async () => {
@@ -1495,9 +1491,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with min value`, async () => {
@@ -1512,9 +1508,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with max value`, async () => {
@@ -1530,9 +1526,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should succeed and return value when type is 'number' with epsilon value`, async () => {
@@ -1547,9 +1543,9 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 				expect(result.data).toBe(value);
-				expect(result.ok()).toBe(true);
+				expect(result.ok).toBe(true);
 			});
 
 			it(`should fail when type is 'number' with NaN value`, async () => {
@@ -1564,13 +1560,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'number' with string value '0'`, async () => {
@@ -1585,13 +1581,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'number' with string value '0.00000000'`, async () => {
@@ -1606,13 +1602,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'number' with string value '1'`, async () => {
@@ -1627,13 +1623,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'number' with positive infinite value`, async () => {
@@ -1648,13 +1644,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 
 			it(`should fail when type is 'number' with negative infinite value`, async () => {
@@ -1669,13 +1665,13 @@ describe('Schema', () => {
 					tracer: tracer.child(fieldId)
 				});
 
-				expect(result.errorCode()).toBe(
+				expect(result.errorCode).toBe(
 					schemaError(
 						`field_does_not_support_value_type:${valueTypeLabel(value)}`,
 						`${schema.schemaName}.${fieldId}`
 					)
 				);
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 		});
 	});
@@ -1689,8 +1685,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError('missing_schema_data', `${schema.schemaName}`, 'verify', 'init.data')
 				);
 			});
@@ -1702,8 +1698,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError('missing_schema_data', `${schema.schemaName}`, 'verify', 'init.data')
 				);
 			});
@@ -1716,8 +1712,8 @@ describe('Schema', () => {
 					tracer: tracer
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError('missing_argument:init.base', `${schema.schemaName}.verify`)
 				);
 			});
@@ -1729,8 +1725,8 @@ describe('Schema', () => {
 					base: undefined as any
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError('missing_argument:init.base', `${schema.schemaName}.verify`)
 				);
 			});
@@ -1742,8 +1738,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError('missing_schema_data', `${schema.schemaName}`, 'verify', 'init.data')
 				);
 			});
@@ -1755,8 +1751,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError('missing_schema_data', `${schema.schemaName}`, 'verify', 'init.data')
 				);
 			});
@@ -1771,8 +1767,8 @@ describe('Schema', () => {
 					}
 				});
 
-				expect(result.ok()).toBe(false);
-				expect(result.errorCode()).toBe(
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe(
 					schemaError('empty_input_object', `${schema.schemaName}`, 'verify')
 				);
 			});
@@ -1784,8 +1780,8 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(true);
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.ok).toBe(true);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 			});
 
 			it(`should return false when a schema property is missing`, async () => {
@@ -1797,7 +1793,7 @@ describe('Schema', () => {
 					base: base
 				});
 
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 			});
 		});
 	});

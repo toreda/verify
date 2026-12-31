@@ -1,4 +1,3 @@
-
 import {type SchemaFieldType} from './type';
 
 /**
@@ -15,8 +14,6 @@ export const schemaFieldTypes: SchemaFieldType[] = [
 	'boolean[]',
 	'datetime',
 	'datetime[]',
-	'dbl',
-	'dbl[]',
 	'double',
 	'double[]',
 	'float',

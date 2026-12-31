@@ -1,4 +1,4 @@
-import {Fate} from '@toreda/fate';
+import {type ReportResult, reportResult} from '../../src/result';
 import {Ruleset} from '../../src/ruleset';
 import {type VerifierResult, verifierResult} from '../../src/verifier/result';
 import {verify} from '../../src/verify';
@@ -40,9 +40,8 @@ describe('Failed matchers', () => {
 
 	it(`should not pass when a sub-verifier fails without counting an error`, async () => {
 		const item = {
-			verify: async (): Promise<Fate<VerifierResult>> => {
-				const fate = new Fate<VerifierResult>({data: verifierResult({name: 'item'})});
-				return fate.setErrorCode('executor_exception:test');
+			verify: async (): Promise<ReportResult<VerifierResult>> => {
+				return reportResult(verifierResult({name: 'item'}), false, 'executor_exception:test');
 			}
 		};
 		const result = await verify<unknown, any>({name: 'items', collection: [item], value: 1});

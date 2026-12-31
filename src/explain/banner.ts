@@ -1,11 +1,10 @@
-
 import {type ExplainBannerInit} from './banner/init';
 
 /**
  * Output banner to log with verification details.
  *
  * @param input		input value to test.
- * @param result	Fate returned by `verify(...)` call.
+ * @param result	Result returned by `verify(...)` call.
  * @param base		Base logger instance.
  *
  * @category Explain
@@ -18,8 +17,8 @@ export function explainBanner(init: ExplainBannerInit): void {
 	}
 
 	log.info('------');
-	if (init.result.errorCode()) {
-		log.error(`⚠ Verification encountered an error and stopped: ${init.result.errorCode()}`);
+	if (init.result.errorCode) {
+		log.error(`⚠ Verification encountered an error and stopped: ${init.result.errorCode}`);
 		return;
 	}
 

@@ -1,6 +1,6 @@
 import {Codes} from '../codes';
-import {Fate} from '@toreda/fate';
 import {type VerifyUrlFlags} from './url/flags';
+import {type Result, resultOk, resultFail} from '../result';
 
 /**
  * Schemes used when flag `schemes` is not set.
@@ -84,61 +84,58 @@ function allowedSchemes(flags?: VerifyUrlFlags): Set<string> | null {
  *
  * @category Verifiers
  */
-export function verifyUrl(value?: unknown, flags?: VerifyUrlFlags): Fate<string> {
-	const fate = new Fate<string>();
-
+export function verifyUrl(value?: unknown, flags?: VerifyUrlFlags): Result<string> {
 	const schemes = allowedSchemes(flags);
 	if (!schemes) {
-		return fate.setErrorCode(Codes.badArgFormat());
+		return resultFail(Codes.badArgFormat());
 	}
 
 	const maxLen = typeof flags?.length?.max === 'number' ? flags.length.max : 2048;
 	const minLen = typeof flags?.length?.min === 'number' ? flags.length.min : 1;
 
 	if (value === undefined || value === null) {
-		return fate.setErrorCode(Codes.missing());
+		return resultFail(Codes.missing());
 	}
 
 	if (typeof value !== 'string') {
-		return fate.setErrorCode(Codes.badFormat());
+		return resultFail(Codes.badFormat());
 	}
 
 	const url = flags?.notrim === true ? value : value.trim();
 
 	if (url.length > maxLen) {
-		return fate.setErrorCode(Codes.tooLong());
+		return resultFail(Codes.tooLong());
 	}
 
 	if (url.length < minLen) {
-		return fate.setErrorCode(Codes.tooShort());
+		return resultFail(Codes.tooShort());
 	}
 
 	if (badChars.test(url)) {
-		return fate.setErrorCode(Codes.badFormat());
+		return resultFail(Codes.badFormat());
 	}
 
 	let parsed: URL;
 	try {
 		parsed = new URL(url);
 	} catch {
-		return fate.setErrorCode(Codes.badFormat());
+		return resultFail(Codes.badFormat());
 	}
 
 	const scheme = parsed.protocol.slice(0, -1);
 
 	if (!schemes.has(scheme)) {
-		return fate.setErrorCode(Codes.unsupportedValue());
+		return resultFail(Codes.unsupportedValue());
 	}
 
 	// The parser adds the `//` these schemes need, so check the input has it.
 	if (specialSchemes.has(scheme) && !url.startsWith('//', parsed.protocol.length)) {
-		return fate.setErrorCode(Codes.badFormat());
+		return resultFail(Codes.badFormat());
 	}
 
 	if (hostSchemes.has(scheme) && url.charAt(parsed.protocol.length + 2) === '/') {
-		return fate.setErrorCode(Codes.badFormat());
+		return resultFail(Codes.badFormat());
 	}
 
-	fate.data = url;
-	return fate.setSuccess(true);
+	return resultOk(url);
 }

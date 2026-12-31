@@ -44,10 +44,7 @@
 		"@toreda/log": "^1.0.0",
 		"@toreda/prettier-config": "^2.0.0",
 		"@toreda/shared-types": "^3.0.1",
-		"@toreda/strong-types": "^0.28.5",
-		"@toreda/time": "^0.3.1",
 		"@types/babel__traverse": "^7.20.7",
-		"@types/big.js": "^6.2.2",
 		"@types/eslint": "^9.6.1",
 		"@types/gulp": "^4.0.17",
 		"@types/jest": "^30.0.0",
@@ -57,7 +54,6 @@
 		"@typescript-eslint/typescript-estree": "^8.67.0",
 		"@typescript-eslint/utils": "^8.67.0",
 		"@typhonjs-typedoc/typedoc-pkg": "^0.4.2",
-		"big.js": "^6.2.2",
 		"cross-env": "^10.1.0",
 		"eslint": "10.17.0",
 		"eslint-config-prettier": "^10.2.0",
@@ -79,12 +75,7 @@
 		"unrun": "^0.3.1"
 	},
 	"peerDependencies": {
-		"@toreda/fate": "^0.7.0",
-		"@toreda/log": "^1.0.0",
-		"@toreda/shared-types": "^3.0.0",
-		"@toreda/strong-types": "^0.28.5",
-		"@toreda/time": "^0.3.1",
-		"big.js": "^6.2.1"
+		"@toreda/shared-types": "^3.0.0"
 	},
 	"scripts": {
 		"build": "pnpm build:prod",

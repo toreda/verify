@@ -1,6 +1,5 @@
-
-import {Fate} from '@toreda/fate';
 import {isBigInt} from '../../is/big/int';
+import {type Result, resultOk, resultFail} from '../../result';
 
 /**
  * Deteremine if provided value is a valid BigInt.
@@ -8,17 +7,14 @@ import {isBigInt} from '../../is/big/int';
  *
  * @category Verifiers
  */
-export function verifyBigInt(value?: unknown): Fate<bigint> {
-	const fate = new Fate<bigint>();
-
+export function verifyBigInt(value?: unknown): Result<bigint> {
 	if (value === undefined || value === null) {
-		return fate.setErrorCode('missing');
+		return resultFail('missing');
 	}
 
 	if (!isBigInt(value)) {
-		return fate.setErrorCode('bad_value_type');
+		return resultFail('bad_value_type');
 	}
 
-	fate.data = value;
-	return fate.setSuccess(true);
+	return resultOk(value);
 }

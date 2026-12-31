@@ -211,10 +211,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@toreda/fate':
-        specifier: ^0.7.0
-        version: 0.7.0
     devDependencies:
       '@8hobbies/typedoc-plugin-404':
         specifier: ^3.2.1
@@ -243,18 +239,9 @@ importers:
       '@toreda/shared-types':
         specifier: ^3.0.1
         version: 3.0.1
-      '@toreda/strong-types':
-        specifier: ^0.28.5
-        version: 0.28.5
-      '@toreda/time':
-        specifier: ^0.3.1
-        version: 0.3.1
       '@types/babel__traverse':
         specifier: ^7.20.7
         version: 7.20.7
-      '@types/big.js':
-        specifier: ^6.2.2
-        version: 6.2.2
       '@types/eslint':
         specifier: ^9.6.1
         version: 9.6.1
@@ -282,9 +269,6 @@ importers:
       '@typhonjs-typedoc/typedoc-pkg':
         specifier: ^0.4.2
         version: 0.4.2(typedoc@0.28.20(typescript@6.0.3))(typescript@6.0.3)
-      big.js:
-        specifier: ^6.2.2
-        version: 6.2.2
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -1427,9 +1411,6 @@ packages:
       typescript: '>=6.0.0 <7.0.0'
       typescript-eslint: ^8.58.0
 
-  '@toreda/fate@0.7.0':
-    resolution: {integrity: sha512-EIHjLuXDnS7G4z3jgnPuDfXpLHfmU0U5QxRRyMPVblFbk6x0IAwWV6Su2stXR9uFgqtR402XNmmVy880VF2DfQ==}
-
   '@toreda/log@0.6.16':
     resolution: {integrity: sha512-H/Q5wP6PXginemsBdZFwqi6l4Ul4j3i3VO8XRj4PWq+bm89+vfy74gHCY70778R+V9WCSnZmBw7+nrh2NPeYlw==}
 
@@ -1447,12 +1428,6 @@ packages:
 
   '@toreda/shared-types@3.0.1':
     resolution: {integrity: sha512-+ZkfpZMUAGbXrH6ndIsj0LeiQaBXuUCzBdyBUnL8oS/E5+x/9EIcR22oQJmA18snvxwjguzNI+R4mqXYnqMhBQ==}
-
-  '@toreda/strong-types@0.28.5':
-    resolution: {integrity: sha512-l6yUw1kaQP/lM2z8O5qr7XNDRI3ik1X874uBdKML164H42AIyyw8i69LV9ecd0xLGeMsLzzWJ4bjUDqYcQfmvQ==}
-
-  '@toreda/time@0.3.1':
-    resolution: {integrity: sha512-+GNllALN5Etl8JJGJ93TUZL+2VwFAcaKNOJYHbsZB8Yncg0jBr8SurLS5CQzODb9qUPYL84qbcA9gSjl0PY9Fg==}
 
   '@tsconfig/node10@1.0.13':
     resolution: {integrity: sha512-gcLdvR9HO1ZJBypsOGqaP6TFEzb6vIta0KSTLt9NAQ6pXQO3cRgSVyCN6pzYqI9DlJgY71XKO0dpDhCf08b3pg==}
@@ -1486,9 +1461,6 @@ packages:
 
   '@types/babel__traverse@7.28.0':
     resolution: {integrity: sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q==}
-
-  '@types/big.js@6.2.2':
-    resolution: {integrity: sha512-e2cOW9YlVzFY2iScnGBBkplKsrn2CsObHQ2Hiw4V1sSyiGbgWL8IyqE3zFi1Pt5o1pdAtYkDAIsF3KKUPjdzaA==}
 
   '@types/eslint-scope@3.7.7':
     resolution: {integrity: sha512-MzMFlSLBqNF2gcHWO0G1vP/YQyfvrxZ0bF+u7mzUdZ1/xK4A4sru+nraZz5i3iEIk1l1uyicaDVTB4QbbEkAYg==}
@@ -2300,9 +2272,6 @@ packages:
     resolution: {integrity: sha512-le521dGVfxM7yRX0EikCoSz+rOK+hHzdDt/E7mG1jOJB/6WAAUuwVroLwaB7ApaUsz5Q0kFlDXLSA9MheUIfRQ==}
     engines: {node: '>=6.0.0'}
     hasBin: true
-
-  big.js@6.2.2:
-    resolution: {integrity: sha512-y/ie+Faknx7sZA5MfGA2xKlu0GDv8RWrXGsmlteyJQ2lvoKv9GBK/fpRMc2qlSoBAgNxrixICFCBefIq8WCQpQ==}
 
   binary-extensions@1.13.1:
     resolution: {integrity: sha512-Un7MIEDdUC5gNpcGDV97op1Ywk748MpHcFTHoYs6qnj1Z3j7I53VG3nwZhKzoBZmbdRNnb6WRdFlwl7tSDuZGw==}
@@ -6990,8 +6959,6 @@ snapshots:
       typescript: 6.0.3
       typescript-eslint: 8.70.0(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
 
-  '@toreda/fate@0.7.0': {}
-
   '@toreda/log@0.6.16': {}
 
   '@toreda/log@1.0.0':
@@ -7007,13 +6974,6 @@ snapshots:
   '@toreda/shared-types@3.0.1':
     dependencies:
       marked: 4.3.0
-
-  '@toreda/strong-types@0.28.5':
-    dependencies:
-      '@toreda/log': 0.6.16
-      big.js: 6.2.2
-
-  '@toreda/time@0.3.1': {}
 
   '@tsconfig/node10@1.0.13': {}
 
@@ -7057,8 +7017,6 @@ snapshots:
   '@types/babel__traverse@7.28.0':
     dependencies:
       '@babel/types': 7.29.8
-
-  '@types/big.js@6.2.2': {}
 
   '@types/eslint-scope@3.7.7':
     dependencies:
@@ -7955,8 +7913,6 @@ snapshots:
       pascalcase: 0.1.1
 
   baseline-browser-mapping@2.11.23: {}
-
-  big.js@6.2.2: {}
 
   binary-extensions@1.13.1: {}
 

@@ -1,17 +1,15 @@
-
-import {Fate} from '@toreda/fate';
 import {Block} from './block';
 import {MatcherCallable} from './matcher/callable';
 import {type MatcherParamId} from './matcher/param/id';
 import {type Verifier} from './verifier';
 import {type VerifierResult, verifierResult} from './verifier/result';
 import {verifyCheck} from './verify';
-import {type VerifierCheck, type VerifierCheckable, verifierCheckFate} from './verifier/check';
+import {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from './verifier/check';
 import {type MatcherData} from './matcher/data';
-import {type Int, intMake} from '@toreda/strong-types';
 import {errorMkCode} from './error/mk/code';
 import {verifierCountsPct} from './verifier/counts';
 import {type VerifierFlags} from './verifier/flags';
+import {type Result, type ReportResult, resultOk, resultFail} from './result';
 
 /**
  * Holds matcher predicates that perform custom validation code.
@@ -21,7 +19,7 @@ import {type VerifierFlags} from './verifier/flags';
  * @category Rule Blocks
  */
 export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<InputT> {
-	private readonly nextMatcherId: Int;
+	private nextMatcherId: number;
 	public readonly blocks: Block<Statement<InputT>>[];
 	public readonly matchers: MatcherCallable<InputT>[];
 	public readonly matcherParams: Map<MatcherParamId, unknown>;
@@ -31,7 +29,7 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 		this.id = [];
 		this.blocks = [];
 		this.matchers = [];
-		this.nextMatcherId = intMake(0);
+		this.nextMatcherId = 0;
 		this.matcherParams = new Map<MatcherParamId, unknown>();
 	}
 
@@ -40,55 +38,47 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 	 * the current position ID.
 	 */
 	public nextMatcherSlotId(): number {
-		const value = this.nextMatcherId();
-		this.nextMatcherId.increment();
-
-		return value;
+		return this.nextMatcherId++;
 	}
 
 	/**
 	 * Add matcher to statement that's verifyd everytime statement.verify is
-	 * invoked. Does not check for duplicates. Returns fate with boolean value
-	 * indicating whether the matcher was successfully added.
+	 * invoked. Does not check for duplicates. Returns a result that is `ok` when the matcher was
+	 * added, otherwise has an `errorCode` saying why it wasn't.
 	 * @param data		Matcher data to add
 	 */
-	public addMatcher(data: MatcherData<InputT>): Fate<boolean> {
-		const fate = new Fate<boolean>({
-			data: false
-		});
-
+	public addMatcher(data: MatcherData<InputT>): Result<true> {
 		if (!data) {
-			return fate.setErrorCode(errorMkCode('missing_argument', 'statement', 'arg:data'));
+			return resultFail(errorMkCode('missing_argument', 'statement', 'arg:data'));
 		}
 
 		if (data.name === undefined || data.name === null) {
-			return fate.setErrorCode(errorMkCode('missing_property', 'statement', 'arg:data.name'));
+			return resultFail(errorMkCode('missing_property', 'statement', 'arg:data.name'));
 		}
 
 		if (!data.fn) {
-			return fate.setErrorCode(errorMkCode('missing_argument', 'statement', 'arg:data.fn'));
+			return resultFail(errorMkCode('missing_argument', 'statement', 'arg:data.fn'));
 		}
 
 		if (typeof data.name !== 'string') {
-			return fate.setErrorCode(errorMkCode('nonstring_property', 'statement', 'arg:data.name'));
+			return resultFail(errorMkCode('nonstring_property', 'statement', 'arg:data.name'));
 		}
 
 		if (typeof data.fn !== 'function') {
-			return fate.setErrorCode(errorMkCode('nonfunction_property', 'statement', 'arg:data.fn'));
+			return resultFail(errorMkCode('nonfunction_property', 'statement', 'arg:data.fn'));
 		}
 
 		this.matchers.push(new MatcherCallable<InputT>(this.nextMatcherSlotId(), data));
 
-		fate.data = true;
-		return fate.setSuccess(true);
+		return resultOk(true);
 	}
 
 	/**
 	 * Test value against statement matchers.
 	 * @param value		Value to be tested by statement.
 	 */
-	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {
-		return verifierCheckFate(await this.check(value, flags));
+	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>> {
+		return verifierCheckReport(await this.check(value, flags));
 	}
 
 	/**
@@ -99,7 +89,7 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 	}
 
 	/**
-	 * Same as `verify`, but returns the result without a `Fate`.
+	 * Same as `verify`, but returns the result without creating a result object.
 	 * @internal
 	 */
 	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
@@ -202,7 +192,7 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 	 * in optizing unit tests.
 	 */
 	public reset(): void {
-		this.nextMatcherId.reset();
+		this.nextMatcherId = 0;
 		this.matchers.length = 0;
 		this.matcherParams.clear();
 		this.blocks.length = 0;

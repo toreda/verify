@@ -1,8 +1,9 @@
-
 import {isNumberFinite} from '../is/number/finite';
 
 /**
  * Determine if `value` arg is a power of `pow` arg.
+ * `NaN` is excluded: returns `false` when `value` or `exponent` is `NaN` or infinite.
+ * Use `is.NaN()` to check for `NaN` on purpose.
  * @param value
  *
  * @category Matcher Predicate Functions

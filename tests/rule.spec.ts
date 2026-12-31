@@ -1,4 +1,4 @@
-import {Fate} from '@toreda/fate';
+import {type ReportResult, reportResult} from '../src/result';
 import {Rule} from '../src/rule';
 import {Ruleset} from '../src/ruleset';
 import {Statement} from '../src/statement';
@@ -95,18 +95,18 @@ describe('Rule', () => {
 	});
 
 	describe('Overridden verify', () => {
-		function failFate(): Fate<VerifierResult> {
+		function failReport(): ReportResult<VerifierResult> {
 			const data = verifierResult({name: 'custom'});
 			data.outcome = 'fail';
 			data.failedMatchers.push('custom');
 
-			return new Fate<VerifierResult>({data: data}).setSuccess(true);
+			return reportResult(data, false);
 		}
 
 		it(`should call verify of a rule subclass`, async () => {
 			class CustomRule extends Rule<number> {
-				public async verify(): Promise<Fate<VerifierResult>> {
-					return failFate();
+				public async verify(): Promise<ReportResult<VerifierResult>> {
+					return failReport();
 				}
 			}
 
@@ -120,7 +120,7 @@ describe('Rule', () => {
 
 		it(`should call verify when it is replaced on an instance`, async () => {
 			const rule = new Rule<number>();
-			const spy = jest.spyOn(rule, 'verify').mockImplementation(async () => failFate());
+			const spy = jest.spyOn(rule, 'verify').mockImplementation(async () => failReport());
 			const ruleset = new Ruleset<number>();
 			ruleset.addRule(rule);
 			const result = await ruleset.verify(1);
@@ -131,8 +131,8 @@ describe('Rule', () => {
 
 		it(`should call verify of a statement subclass`, async () => {
 			class CustomStatement extends Statement<number> {
-				public async verify(): Promise<Fate<VerifierResult>> {
-					return failFate();
+				public async verify(): Promise<ReportResult<VerifierResult>> {
+					return failReport();
 				}
 			}
 

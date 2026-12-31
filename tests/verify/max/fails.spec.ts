@@ -1,4 +1,4 @@
-import {Fate} from '@toreda/fate';
+import {type ReportResult, reportResult} from '../../../src/result';
 import {Ruleset} from '../../../src/ruleset';
 import {type Verifier} from '../../../src/verifier';
 import {type VerifierResult, verifierResult} from '../../../src/verifier/result';
@@ -97,11 +97,11 @@ describe('maxFails', () => {
 
 	describe('custom verifiers', () => {
 		const failing: Verifier<number> = {
-			verify: async (): Promise<Fate<VerifierResult>> => {
+			verify: async (): Promise<ReportResult<VerifierResult>> => {
 				const data = verifierResult({name: 'custom'});
 				data.outcome = 'fail';
 
-				return new Fate<VerifierResult>({data: data}).setSuccess(true);
+				return reportResult(data, false);
 			}
 		};
 

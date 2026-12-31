@@ -1,6 +1,5 @@
-import {Log} from '@toreda/log';
+import {type LogLike, type Primitive} from '@toreda/shared-types';
 import {Schema} from '../../src/schema';
-import {type Primitive} from '@toreda/shared-types';
 import {type SchemaData} from '../../src/schema/data';
 import {type SchemaInit} from '../../src/schema/init';
 import {type SchemaOptions} from '../../src/schema/options';
@@ -11,7 +10,7 @@ export interface SampleBData extends SchemaData<string | number> {
 }
 
 export class SampleSchemaSubB extends Schema<string | number, SampleBData, SampleBData> {
-	constructor(base: Log) {
+	constructor(base: LogLike) {
 		super({
 			name: 'SubSchemaB',
 			fields: [
@@ -47,7 +46,7 @@ const sampleBData: SampleBData = {
 };
 
 export class SampleSchemaSubA extends Schema<Primitive | SampleBData, SampleAData, SampleAData> {
-	constructor(schemaB: SampleSchemaSubB, base: Log) {
+	constructor(schemaB: SampleSchemaSubB, base: LogLike) {
 		super({
 			name: 'SubSchemaA',
 			fields: [
@@ -97,7 +96,7 @@ export interface SampleData extends SchemaData<Primitive> {
 }
 
 export class SimpleSchema extends Schema<Primitive, SampleData> {
-	constructor(base: Log, options?: SchemaOptions) {
+	constructor(base: LogLike, options?: SchemaOptions) {
 		super({
 			name: 'SimpleSchema',
 			fields: [

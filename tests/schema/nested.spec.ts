@@ -1,15 +1,12 @@
-import {Levels, Log} from '@toreda/log';
+import {type LogLike} from '@toreda/shared-types';
+import {mockLog} from '../_util/log';
 import {NestedRootSchema} from '../_data/nested';
 
 describe('Schema Nested', () => {
-	let base: Log;
+	let base: LogLike;
 
 	beforeAll(async () => {
-		base = new Log({
-			groupsStartEnabled: true,
-			globalLevel: Levels.ALL,
-			consoleEnabled: true
-		});
+		base = mockLog();
 	});
 
 	describe('Constructor', () => {

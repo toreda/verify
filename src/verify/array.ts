@@ -1,6 +1,5 @@
-
-import {Fate} from '@toreda/fate';
 import type {VerifierFlags} from '../verifier/flags';
+import {type Result, resultOk, resultFail} from '../result';
 
 /**
  * Verify Value is Array
@@ -11,24 +10,21 @@ import type {VerifierFlags} from '../verifier/flags';
  *
  * @category Verifiers
  */
-export function verifyArray<ValueT>(value?: unknown | unknown[], flags?: VerifierFlags): Fate<ValueT[]> {
-	const fate = new Fate<ValueT[]>();
-
+export function verifyArray<ValueT>(value?: unknown | unknown[], flags?: VerifierFlags): Result<ValueT[]> {
 	if (value === undefined || value === null) {
-		return fate.setErrorCode('missing');
+		return resultFail('missing');
 	}
 
 	if (!Array.isArray(value)) {
-		return fate.setErrorCode('bad_format');
+		return resultFail('bad_format');
 	}
 
 	const empty = value.length === 0;
 
 	// Empty arrays are valid by default unless flags.allow.empty is explicitly true.
 	if (empty && flags?.allow?.empty === false) {
-		return fate.setErrorCode('empty');
+		return resultFail('empty');
 	}
 
-	fate.data = value;
-	return fate.setSuccess(true);
+	return resultOk(value);
 }

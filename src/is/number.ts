@@ -1,12 +1,13 @@
+import {type FiniteNumber} from '../number/brand';
 
 /**
- * Determine if value is a primitive 'number' type.
+ * Determine if value is a usable number: a `number` primitive that is finite. `NaN`,
+ * `Infinity`, and `-Infinity` return `false` because calculations can't safely use them.
+ * Type guard for `number`.
  * @param			value
- * @returns 		`true` 	`value` is a valid JavaScript number primitive including infinite and NaN.
- *					`false`	`value` is not a valid JavaScript number primitive.
  *
  * @category Matcher Predicate Functions
  */
-export function isNumber(value: unknown): boolean {
-	return typeof value === 'number';
+export function isNumber(value: unknown): value is FiniteNumber {
+	return typeof value === 'number' && Number.isFinite(value);
 }

@@ -1,15 +1,17 @@
-
 import {isIntPos} from '../int/pos';
 import {isNumberFinite} from '../number/finite';
+import {type PrimeInt} from '../../number/brand';
 
 /**
  * Determine if provided value arg is a number and a prime number.
+ * `NaN` is excluded: returns `false` for `NaN`, `Infinity`, and `-Infinity`.
+ * Use `is.NaN()` to check for `NaN` on purpose.
  * @param 			value
  * @returns
  *
  * @category Matcher Predicate Functions
  */
-export function isPrimeInt(value: unknown): value is number {
+export function isPrimeInt(value: unknown): value is PrimeInt {
 	if (!isNumberFinite(value)) {
 		return false;
 	}

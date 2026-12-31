@@ -1,5 +1,3 @@
-
-import {Fate} from '@toreda/fate';
 import {BlockHave} from './block/have';
 import {BlockIs} from './block/is';
 import {BlockMust} from './block/must';
@@ -9,13 +7,14 @@ import {BlockMatch} from './block/match';
 import {BlockContains} from './block/contains';
 import {type VerifierResult} from './verifier/result';
 import {verifyCheck} from './verify';
-import {type VerifierCheck, type VerifierCheckable, verifierCheckFate} from './verifier/check';
+import {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from './verifier/check';
 import {type Resettable} from '@toreda/shared-types';
 import {type BlockWithNot, blockWithNot} from './block/with/not';
 import {BlockDoes} from './block/does';
 import {type Verifier} from './verifier';
 import {type VerifierFlags} from './verifier/flags';
 import {Tracer} from './tracer';
+import {type ReportResult} from './result';
 
 /**
  * Base type for rule blocks.
@@ -103,8 +102,8 @@ export class Rule<InputT> implements Resettable, Verifier, VerifierCheckable<Inp
 		return this;
 	}
 
-	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<Fate<VerifierResult>> {
-		return verifierCheckFate(await this.check(value, flags));
+	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>> {
+		return verifierCheckReport(await this.check(value, flags));
 	}
 
 	/**
@@ -115,7 +114,7 @@ export class Rule<InputT> implements Resettable, Verifier, VerifierCheckable<Inp
 	}
 
 	/**
-	 * Same as `verify`, but returns the result without a `Fate`.
+	 * Same as `verify`, but returns the result without creating a result object.
 	 * @internal
 	 */
 	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {

@@ -1,5 +1,7 @@
-
-import {booleanValue, numberValue, stringNullValue, stringValue} from '@toreda/strong-types';
+import {booleanValue} from '../boolean/value';
+import {numberValue} from '../number/value';
+import {stringNullValue} from '../string/null/value';
+import {stringValue} from '../string/value';
 import {type PctLabelInit} from './label/init';
 import {pctLabelRound} from './label/round';
 
@@ -11,11 +13,11 @@ import {pctLabelRound} from './label/round';
  * @category Labels
  */
 export function pctLabel(init: PctLabelInit): string {
-	const fallback = stringValue(init?.fallbackValue, '');
-	const appendText = stringNullValue(init?.appendText, null);
-	const prependText = stringNullValue(init?.prependText, null);
-	const appendPctSign = booleanValue(init?.appendPctSign, true);
-	const mult = numberValue(init?.multiplier, 100);
+	const fallback = stringValue('', init?.fallbackValue) ?? '';
+	const appendText = stringNullValue(null, init?.appendText);
+	const prependText = stringNullValue(null, init?.prependText);
+	const appendPctSign = booleanValue(true, init?.appendPctSign) ?? true;
+	const mult = numberValue(100, init?.multiplier) ?? 100;
 
 	if (!init) {
 		return fallback;

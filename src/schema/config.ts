@@ -1,18 +1,15 @@
-
-import type {Bool} from '@toreda/strong-types';
+import {booleanValue} from '../boolean/value';
 import type {SchemaOptions} from './options';
-import {StrongMap} from '@toreda/strong-types';
-import {boolMake} from '@toreda/strong-types';
 
 /**
  *
  * @category Schemas
  */
-export class SchemaConfig extends StrongMap {
-	public readonly strict: Bool;
-	constructor(options?: SchemaOptions) {
-		super();
+export class SchemaConfig {
+	/** Fail verification for input keys without a matching schema field. */
+	public readonly strict: boolean;
 
-		this.strict = boolMake(false, options?.strict);
+	constructor(options?: SchemaOptions) {
+		this.strict = booleanValue(false, options?.strict) ?? false;
 	}
 }

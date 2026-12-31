@@ -1,4 +1,3 @@
-
 /**
  * Built-in types supported by schema fields.
  *
@@ -15,8 +14,6 @@ export type SchemaFieldType<DataT = unknown> =
 	| 'datetime[]'
 	| 'double'
 	| 'double[]'
-	| 'dbl'
-	| 'dbl[]'
 	| 'float'
 	| 'float[]'
 	| 'json'

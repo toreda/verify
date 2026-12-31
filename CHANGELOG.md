@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+* Result types `Result`, `ResultOk`, `ResultFail`, and `ReportResult`, and helpers `resultOk`, `resultFail`, `reportResult`, and `isResult`.
+* `isUrl` checks whether a value is an absolute `http` or `https` URL, using the same rules as `verifyUrl`. Type guard for `string`.
+* Branded number types `ComparableNumber`, `FiniteNumber`, `Int`, `UInt`, `NegativeInt`, and `PrimeInt`. Each is assignable to the types it's nested in and to `number`.
+* `is.NaN()` matcher checks whether a value is `NaN`. Other matchers exclude `NaN`, so this is the way to check for it on purpose. Factory `matcherMkNaN` is exported.
+* Exported helpers `typeValue` and `typeNullValue`. They return the first of `values` that passes a test function, otherwise `fallback` when it passes too, otherwise `null`, so the result is always a valid value or `null`. `typeNullValue` also accepts `null` values. Test functions have type `TypeValueTest`.
 * `verifyUrl` flag `schemes` sets the allowed URL schemes, e.g. `{schemes: ['https', 'myapp']}` to allow deep links. Letter case and a trailing `:` are ignored. URLs with schemes other than `http`, `https`, `ws`, `wss`, and `ftp` don't need a host, so `myapp:open` and `mailto:a@example.com` pass when their scheme is allowed. Flags type `VerifyUrlFlags` is exported.
 * Schema option `strict` now works. When `true`, input keys without a matching schema field fail verification with `unknown_field`.
 * Schema field `defaultValue` is used in verified output when an optional field is absent from input. The default is verified against the field's types and rules.
@@ -16,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Schema output transformers receive the schema path as an optional third argument `tracer`. The default transformer uses it to start the path in its error codes.
 * `schemaVerifiedMk` creates a map tagged as verified schema output and `isSchemaVerified` checks for the tag. Maps returned by `schema.verify` are tagged.
 * `contains` rules check `Set` and `Map` values. `Map` elements are its values.
-* `type` and `atLeastOneType` support the schema type names `float`, `double`, `dbl`, `BigInt`, `iterable`, `time`, and the `?` operator, plus `array`, `object`, `function`, and `symbol`.
+* `type` and `atLeastOneType` support the schema type names `float`, `double`, `BigInt`, `iterable`, `time`, and the `?` operator, plus `array`, `object`, `function`, and `symbol`.
 * `is.type`, `atLeastOneType`, `haveProperty`, `havePropertyWithType`, `between`, `oneOf`, `noneOf`, and `allOf` failure messages include their arguments.
 * Verifier result count `failTotal` has the number of failed matchers, whether forgiven by `maxFails` or not.
 * Matcher data option `argsValid` makes a matcher always fail, even with `not`, and option `supports` makes it fail for values it can't check.
@@ -24,6 +29,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * HTML5 tags `a`, `abbr`, `address`, `datalist`, `dd`, `math`, `search`, and `slot`, and the HTML 4 tags `acronym`, `applet`, `big`, `center`, and `isindex`. The list already had other HTML 4 tags like `font`.
 
 ### Changed
+* **Breaking:** Results are frozen plain objects instead of `Fate` objects from `@toreda/fate`. Read `ok` and `errorCode` as properties instead of calling `ok()`, `errorCode()`, or `success()`. Results can be read but not changed.
+  * Checks, schemas, transforms, and custom types return `Result<T>`: `{ok: true, data: T, errorCode: ''}` or `{ok: false, data: null, errorCode}`. Checking `ok` narrows `data`.
+  * Rulesets, rules, statements, matchers, and `verify` return `ReportResult<VerifierResult>`: `data` always has the report, `ok` is `true` only when verification passed, and `errorCode` is set only when it threw.
+  * Custom type verifiers return a `Result`, built with `resultOk` or `resultFail`. They can return it directly or in a promise.
+  * `verifierCheckFate` is renamed `verifierCheckReport`. `statement.addMatcher` returns `Result<true>`. `verifyStringId` returns `Result<string | null>`.
+* **Breaking:** Type `url`, used by schema fields and `type('url')`, matches only absolute `http` and `https` URLs, using the same rules as `verifyUrl`. It matched any string the URL parser accepted, including `javascript:`, `mailto:`, and `ftp:` URLs and values with surrounding whitespace.
+* **Breaking:** Values held in `@toreda/strong-types` wrappers are plain fields. Read them without calling them, and set them by assigning.
+  * `Tracer` properties `targetObjName`, `targetPropName`, and `targetPropValue` are `string` fields, and `value` is an `unknown` field. Use `tracer.targetObjName` instead of `tracer.targetObjName()`, and `tracer.targetObjName = 'x'` instead of `tracer.targetObjName('x')`. `reset()` sets `value` to `undefined`.
+  * `SchemaConfig.strict` is a `boolean`. `SchemaConfig` no longer extends `StrongMap`, so it has no `parse` or `jsonify` methods.
+  * `SchemaVerifyConfig` properties `failOnEmptyInputObject`, `failOnEmptySchema`, and `skipFirstTracerChild` are `boolean`, and `minFieldCount` and `maxFieldCount` are `number`. Invalid flags still fall back to defaults. Values don't change after construction, so `reset()` does nothing.
+  * `MatcherCallable.id` and `matcherMkId` return a `string`.
+* **Breaking:** Number type guards narrow to branded number types instead of `number`: `isNumber`, `isNumberFinite`, and `divisible` to `FiniteNumber`, `isNumberComparable` to `ComparableNumber`, `isInt` to `Int`, `isUInt`, `isIntPos`, and `positiveInteger` to `UInt`, `isIntNeg` and `negativeInteger` to `NegativeInt`, and `isPrimeInt` to `PrimeInt`. A `false` result no longer narrows a value typed `number` to `never`. Branded values work anywhere a `number` does.
+* **Breaking:** `collectionSize` and `collectionItems` accept any value and return `null` when it is not an array, `Set`, or `Map`. Their return types are `number | null` and `Iterable<unknown> | null`.
+* `isArray`, `isString`, `isIterable`, `isUInt`, `positiveInteger`, `negativeInteger`, and `isIpv4Quads` are type guards, so callers don't need casts after them.
+* `isIpv4Quads` accepts any value and returns `false` for values that aren't strings.
+* **Breaking:** `contains.oneOf`, `allOf`, and `noneOf` treat a list containing `NaN` as an invalid argument, so the rule always fails, even with `not`, and its message ends with `(invalid arguments)`. `NaN` elements never match, and `noneOf` fails when the value contains a `NaN` element. Use `is.NaN()` to check for `NaN`.
+* **Breaking:** `equalTo` and the `equalTo` matchers return `false` when either value is `NaN`, including `equalTo(NaN, NaN)`. Arrays with `NaN` items are never equal.
+* **Breaking:** `isNumber` returns `false` for `NaN`, `Infinity`, and `-Infinity`. `number` means a usable number, which calculations can safely use. It is now a type guard for `number`. `matchesType` and `matchesAnyType` don't match these values for type `number`.
+* **Breaking:** `positiveInteger` and the `is.positiveInteger()` matcher return `true` for `0`, matching `isIntPos`. `0` is a positive integer.
+* **Breaking:** Removed type name `dbl` and `dbl[]`. Use `double` instead. Fields and `type` rules that use `dbl` fail as unsupported types.
 * **Breaking:** `ok()` on results from `ruleset.verify`, `rule.verify`, statement and matcher `verify`, and the `verify` executor is `true` only when the outcome is `pass`. It was `true` whenever verification finished without an exception, even when rules failed, so `if (result.ok())` accepted invalid values. Check `errorCode()` to tell an exception apart from a failed rule.
 * **Breaking:** `verifyUrl` checks that the value is an absolute URL using an allowed scheme. It only checked the length of the string, so values like `'not a url'` and `'javascript:alert(1)'` passed. Only `http` and `https` are allowed by default. Values are trimmed unless flag `notrim` is `true`. Values with whitespace, control characters, or backslashes fail, and so do `http`, `https`, `ws`, `wss`, `ftp`, and `file` URLs without exactly `//` after the scheme, like `https:example.com` and `https:///example.com`. Schemes that aren't allowed fail with `unsupported_value`.
 * `verifyUrl` default max length is 2048 characters instead of 100.
@@ -64,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `ruleset.value()` returns a `Rule`. Each use of `is`, `must`, `has`, `contains`, `does`, or `matches` adds a new statement to it.
 
 ### Fixed
+* Types `double` and `float` no longer match `Infinity` or `-Infinity`, as documented. They matched any number except `NaN`.
 * `Codes.badArgFormat()` returns `bad_arg_format` instead of `missing` when no custom code is set. `verifyStringId` uses it when the `id` argument is not a string.
 * Optional type operator `?` now makes a field optional. `type[]?` is parsed as an optional array.
 * `schema.verify` returns a failed result instead of throwing when called without arguments or when a field name is empty.
@@ -99,13 +125,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `does` creates a new statement each time it is used. Rules created from one `ruleset.value()` with `does` shared one statement.
 * `or.has` and `or.have` no longer throw. `or.contain` is available along with `or.contains`.
 * `empty` returns `false` for `Map` and `Set` values with items, dates, other built-in objects, and bigints. It returns `true` for empty maps, sets, and binary data.
-* `equalTo` compares bigints, and arrays with `NaN` in the same place are equal.
+* `equalTo` compares bigints.
 * `isIterable` returns `false` for numbers, booleans, symbols, and bigints without throwing and logging an error internally.
 * `oneOf`, `noneOf`, and `allOf` check each element once instead of scanning the list, so long lists are much faster.
 * Verifying rules is 2 to 10 times faster. Results are only wrapped in a `Fate` when returned to the caller, and `and` / `or` / `not` blocks are created when first used.
 ## [0.14.0] - 2026-09-14
 
 ## Dependencies
+* Removed `@toreda/fate` and `@toreda/strong-types`. `@toreda/shared-types` is the only peer dependency.
+* Removed `big.js` and `@toreda/time` from peer dependencies. Nothing imports `big.js`, and the `time` type checks `Time` objects by shape, so `@toreda/time` isn't needed.
+* Removed `@toreda/log` from peer dependencies. It was listed by mistake: the library accepts any `LogLike` logger.
 * Removed `@toreda/types`. Types it provided now come from `@toreda/shared-types`, which replaced it. Published type declarations imported `@toreda/types`, but it was only a dev dependency, so consumers got `Cannot find module '@toreda/types'` errors or `any` types.
 * Updated typescript to `v6`. Project is not yet ready for `v7` migration even though `v7` is available.
 * Updated `@toreda/eslint` from `2.2.0` -> `3.1.0` which fixes `eslint` errors on build and cases where linting is skipped during build.

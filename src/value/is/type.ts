@@ -1,4 +1,3 @@
-
 import {schemaFieldValueType} from '../../schema/field/value/type';
 import {verifySchemaFieldContent} from '../../verify/schema/field/content';
 
@@ -8,7 +7,6 @@ const SUPPORTED_TYPES: ReadonlySet<string> = new Set<string>([
 	'bigint',
 	'BigInt',
 	'boolean',
-	'dbl',
 	'double',
 	'float',
 	'function',
@@ -45,6 +43,9 @@ export function valueTypeSupported(typeName: unknown): typeName is string {
 /**
  * Determine if value matches the named type. Uses the same type names and operators as
  * schema fields, and also supports `array`, `function`, `object`, and `symbol`.
+ * `NaN` is excluded: `number` and numeric types like `int`, `float`, and `double` don't match
+ * `NaN`, `Infinity`, or `-Infinity`.
+ * Use `is.NaN()` to check for `NaN` on purpose.
  * @param value
  * @param typeName		Type name. `type[]` requires every array item to match `type`. `type?` also
  *						matches `undefined`.

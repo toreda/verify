@@ -1,8 +1,7 @@
-
-import {Fate} from '@toreda/fate';
 import {type LogLike} from '@toreda/shared-types';
 import {type SchemaVerified} from '../verified';
 import {type Tracer} from '../../tracer';
+import {type Result} from '../../result';
 
 /**
  * Transform schema parser output.
@@ -18,4 +17,4 @@ export type SchemaOutputTransformer<DataT, TransformedT> = (
 	mapped: SchemaVerified<DataT> | null,
 	base: LogLike,
 	tracer?: Tracer
-) => Promise<Fate<TransformedT | null>>;
+) => Promise<Result<TransformedT | null>>;

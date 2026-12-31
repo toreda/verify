@@ -16,7 +16,11 @@ describe('Contains rules', () => {
 			['set with a listed element', (v) => v.contains.oneOf(['red']), new Set(['red']), 'pass'],
 			['map value', (v) => v.contains.oneOf(['red']), new Map([['k', 'red']]), 'pass'],
 			['map key', (v) => v.contains.oneOf(['red']), new Map([['red', 'k']]), 'fail'],
-			['NaN element', (v) => v.contains.oneOf([NaN]), [NaN], 'pass'],
+			['NaN in the list', (v) => v.contains.oneOf([NaN]), [NaN], 'fail'],
+			['NaN in the list with other elements', (v) => v.contains.oneOf(['red', NaN]), ['red'], 'fail'],
+			['not with NaN in the list', (v) => v.contains.not.oneOf([NaN]), [1], 'fail'],
+			['NaN element without NaN in the list', (v) => v.contains.oneOf([1]), [NaN], 'fail'],
+			['NaN element next to a listed element', (v) => v.contains.oneOf([1]), [NaN, 1], 'pass'],
 			['null element', (v) => v.contains.oneOf([null]), [null], 'pass'],
 			['string value', (v) => v.contains.oneOf(['red']), 'red', 'fail'],
 			['string value containing a listed element', (v) => v.contains.oneOf(['red']), 'xredx', 'fail'],
@@ -47,7 +51,14 @@ describe('Contains rules', () => {
 			['empty array', (v) => v.contains.noneOf(['green']), [], 'pass'],
 			['empty list', (v) => v.contains.noneOf([]), ['a'], 'pass'],
 			['string value', (v) => v.contains.noneOf(['green']), 'red', 'fail'],
-			['not with a listed element', (v) => v.contains.not.noneOf(['green']), ['green'], 'pass']
+			['not with a listed element', (v) => v.contains.not.noneOf(['green']), ['green'], 'pass'],
+			['NaN element', (v) => v.contains.noneOf(['green']), [NaN], 'fail'],
+			['NaN element next to unlisted elements', (v) => v.contains.noneOf(['green']), ['red', NaN], 'fail'],
+			['NaN element in a set', (v) => v.contains.noneOf(['green']), new Set([NaN]), 'fail'],
+			['NaN map value', (v) => v.contains.noneOf(['green']), new Map([['k', NaN]]), 'fail'],
+			['NaN in the list', (v) => v.contains.noneOf([NaN]), ['red'], 'fail'],
+			['not with NaN in the list', (v) => v.contains.not.noneOf([NaN]), ['red'], 'fail'],
+			['string NaN element', (v) => v.contains.noneOf(['green']), ['NaN'], 'pass']
 		];
 
 		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
@@ -65,7 +76,10 @@ describe('Contains rules', () => {
 			['set with every element', (v) => v.contains.allOf([1, 2]), new Set([2, 1]), 'pass'],
 			['not with every element', (v) => v.contains.not.allOf(['a', 'b']), ['a', 'b'], 'fail'],
 			['not missing an element', (v) => v.contains.not.allOf(['a', 'b']), ['a'], 'pass'],
-			['number value', (v) => v.contains.allOf([1]), 1, 'fail']
+			['number value', (v) => v.contains.allOf([1]), 1, 'fail'],
+			['NaN in the list', (v) => v.contains.allOf([1, NaN]), [1, NaN], 'fail'],
+			['not with NaN in the list', (v) => v.contains.not.allOf([NaN]), [1], 'fail'],
+			['NaN element next to every listed element', (v) => v.contains.allOf([1, 2]), [1, NaN, 2], 'pass']
 		];
 
 		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
@@ -94,6 +108,12 @@ describe('Contains rules', () => {
 		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
 			expect(await ruleOutcome(build, input)).toBe(expected);
 		});
+	});
+
+	it(`should end the message for NaN in the list with (invalid arguments)`, async () => {
+		const result = await ruleCheck((v) => v.contains.oneOf([1, NaN]), [1]);
+
+		expect(result?.failedMatchers[0]).toMatch(/\(invalid arguments\)$/);
 	});
 
 	it(`should check the README example`, async () => {

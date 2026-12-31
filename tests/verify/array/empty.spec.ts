@@ -5,26 +5,26 @@ describe('verifyArrayEmpty', () => {
 		const value: string[] = [];
 		const result = verifyArrayEmpty<string>(value);
 
-		expect(result.ok()).toBe(true);
-		expect(result.errorCode()).toBe('');
+		expect(result.ok).toBe(true);
+		expect(result.errorCode).toBe('');
 		expect(result.data).toBe(value);
 	});
 
 	it(`should fail with not_empty for an array with items`, () => {
 		const result = verifyArrayEmpty(['a']);
 
-		expect(result.ok()).toBe(false);
-		expect(result.errorCode()).toBe('not_empty');
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe('not_empty');
 		expect(result.data).toBeNull();
 	});
 
 	it(`should fail with not_empty for a sparse array with length`, () => {
-		expect(verifyArrayEmpty(new Array(3)).errorCode()).toBe('not_empty');
+		expect(verifyArrayEmpty(new Array(3)).errorCode).toBe('not_empty');
 	});
 
 	for (const value of [undefined, null]) {
 		it(`should fail with missing for ${value}`, () => {
-			expect(verifyArrayEmpty(value).errorCode()).toBe('missing');
+			expect(verifyArrayEmpty(value).errorCode).toBe('missing');
 		});
 	}
 
@@ -32,8 +32,8 @@ describe('verifyArrayEmpty', () => {
 		it(`should fail with bad_format for non-array ${JSON.stringify(value)}`, () => {
 			const result = verifyArrayEmpty(value);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe('bad_format');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('bad_format');
 		});
 	}
 });

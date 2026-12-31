@@ -10,22 +10,22 @@ describe('verifyStringId', () => {
 	it(`should fail when id arg is undefined`, () => {
 		const result = verifyStringId(undefined as any, VALUE);
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('missing_arg', 'id', ['arg']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('missing_arg', 'id', ['arg']));
 	});
 
 	it(`should fail when id arg is null`, () => {
 		const result = verifyStringId(null as any, VALUE);
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('missing_arg', 'id', ['arg']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('missing_arg', 'id', ['arg']));
 	});
 
 	it(`should fail when id arg is not a string`, () => {
 		const result = verifyStringId(10 as any, VALUE);
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('bad_arg_format', 'id', ['arg']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('bad_arg_format', 'id', ['arg']));
 	});
 
 	it(`should fail when value arg is undefined`, () => {
@@ -33,8 +33,8 @@ describe('verifyStringId', () => {
 			valueLabel: VAR_LABEL
 		});
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('missing_arg', ID, ['arg']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('missing_arg', ID, ['arg']));
 	});
 
 	it(`should fail when value arg is null and allowNull is false`, () => {
@@ -44,8 +44,8 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('bad_format', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('bad_format', ID, ['value']));
 	});
 
 	it(`should succeed when value arg is null and allowNull is true`, () => {
@@ -55,22 +55,22 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(true);
-		expect(result.errorCode()).toBe(EMPTY_STRING);
+		expect(result.ok).toBe(true);
+		expect(result.errorCode).toBe(EMPTY_STRING);
 	});
 
 	it(`should fail when value arg is truthy non-string`, () => {
 		const result = verifyStringId(ID, 10 as any);
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('bad_format', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('bad_format', ID, ['value']));
 	});
 
 	it(`should fail when value arg is falsy non-string`, () => {
 		const result = verifyStringId(ID, 0 as any);
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('bad_format', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('bad_format', ID, ['value']));
 	});
 
 	it(`should succeed when value arg is all spaces and notrim is true`, () => {
@@ -78,7 +78,7 @@ describe('verifyStringId', () => {
 			notrim: true
 		});
 
-		expect(result.success()).toBe(true);
+		expect(result.ok).toBe(true);
 	});
 
 	it(`should succeed when value arg is an empty string and empty strings are enabled`, () => {
@@ -88,7 +88,7 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(true);
+		expect(result.ok).toBe(true);
 	});
 
 	it(`should succeed when value arg is an empty string and empty strings are disabled`, () => {
@@ -98,8 +98,8 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('empty', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('empty', ID, ['value']));
 	});
 
 	it(`should fail when value exceeds max length flag`, () => {
@@ -109,8 +109,8 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('too_long', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('too_long', ID, ['value']));
 	});
 
 	it(`should fail when value is shorter than min length`, () => {
@@ -120,8 +120,8 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('too_short', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('too_short', ID, ['value']));
 	});
 
 	it(`should succeed when value is between the min and max lengths`, () => {
@@ -132,7 +132,7 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(true);
+		expect(result.ok).toBe(true);
 	});
 
 	it(`should fail when value is less than the max length but less than the min`, () => {
@@ -143,8 +143,8 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('too_short', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('too_short', ID, ['value']));
 	});
 
 	it(`should succeed when min and max lengths are the same value and value length matches them`, () => {
@@ -155,7 +155,7 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(true);
+		expect(result.ok).toBe(true);
 	});
 
 	it(`should fail when value is an empty string and allow empty is false`, () => {
@@ -169,8 +169,8 @@ describe('verifyStringId', () => {
 			}
 		});
 
-		expect(result.success()).toBe(false);
-		expect(result.errorCode()).toBe(errorMkCode('empty', ID, ['value']));
+		expect(result.ok).toBe(false);
+		expect(result.errorCode).toBe(errorMkCode('empty', ID, ['value']));
 	});
 
 	it(`should return input as fate payload when successful`, () => {
@@ -178,6 +178,6 @@ describe('verifyStringId', () => {
 		const result = verifyStringId(ID, value);
 
 		expect(result.data).toBe(value);
-		expect(result.success()).toBe(true);
+		expect(result.ok).toBe(true);
 	});
 });

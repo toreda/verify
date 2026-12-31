@@ -6,29 +6,29 @@ describe('verifyArray', () => {
 	it(`should fail when value arg is undefined`, () => {
 		const result = verifyArray();
 
-		expect(result.errorCode()).toBe('missing');
-		expect(result.success()).toBe(false);
+		expect(result.errorCode).toBe('missing');
+		expect(result.ok).toBe(false);
 	});
 
 	it(`should fail when value arg is null`, () => {
 		const result = verifyArray(null);
 
-		expect(result.errorCode()).toBe('missing');
-		expect(result.success()).toBe(false);
+		expect(result.errorCode).toBe('missing');
+		expect(result.ok).toBe(false);
 	});
 
 	it(`should fail when value is a truthy non-array`, () => {
 		const result = verifyArray(111 as any);
 
-		expect(result.errorCode()).toBe('bad_format');
-		expect(result.success()).toBe(false);
+		expect(result.errorCode).toBe('bad_format');
+		expect(result.ok).toBe(false);
 	});
 
 	it(`should succeed when value is an empty array with no flags provided`, () => {
 		const result = verifyArray(EMPTY_ARRAY);
 
-		expect(result.errorCode()).toBe(EMPTY_STRING);
-		expect(result.success()).toBe(true);
+		expect(result.errorCode).toBe(EMPTY_STRING);
+		expect(result.ok).toBe(true);
 	});
 
 	it(`should return input as fate payload when successful`, () => {
@@ -36,6 +36,6 @@ describe('verifyArray', () => {
 		const result = verifyArray<string>(value);
 
 		expect(result.data).toStrictEqual(value);
-		expect(result.success()).toBe(true);
+		expect(result.ok).toBe(true);
 	});
 });

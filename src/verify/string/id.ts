@@ -1,9 +1,8 @@
-
 import {Codes} from '../../codes';
-import {Fate} from '@toreda/fate';
 import {verifierLabel} from '../../verifier/label';
 import {errorMkCode} from '../../error/mk/code';
 import {type VerifierFlags} from '../../verifier/flags';
+import {type Result, resultOk, resultFail} from '../../result';
 
 /**
  * Verify String Id
@@ -16,9 +15,7 @@ import {type VerifierFlags} from '../../verifier/flags';
  *
  * @category Verifiers
  */
-export function verifyStringId(id: string, value: unknown, flags?: VerifierFlags): Fate<string> {
-	const fate = new Fate<string>();
-
+export function verifyStringId(id: string, value: unknown, flags?: VerifierFlags): Result<string | null> {
 	let pathAppend: string[] = [];
 	let pathPrepend: string[] = [];
 
@@ -38,58 +35,44 @@ export function verifyStringId(id: string, value: unknown, flags?: VerifierFlags
 	const label = verifierLabel(flags?.valueLabel);
 
 	if (id === null || id === undefined) {
-		return fate.setErrorCode(
-			errorMkCode(Codes.missingArg(), 'id', [...pathPrepend, 'arg', ...pathAppend])
-		);
+		return resultFail(errorMkCode(Codes.missingArg(), 'id', [...pathPrepend, 'arg', ...pathAppend]));
 	}
 
 	if (typeof id !== 'string') {
-		return fate.setErrorCode(
-			errorMkCode(Codes.badArgFormat(), 'id', [...pathPrepend, 'arg', ...pathAppend])
-		);
+		return resultFail(errorMkCode(Codes.badArgFormat(), 'id', [...pathPrepend, 'arg', ...pathAppend]));
 	}
 
 	if (value === undefined) {
-		return fate.setErrorCode(
-			errorMkCode(Codes.missingArg(), errorRoot, [...pathPrepend, label, ...pathAppend])
-		);
+		return resultFail(errorMkCode(Codes.missingArg(), errorRoot, [...pathPrepend, label, ...pathAppend]));
 	}
 
 	// Must do null check BEFORE the not a string check, otherwise the null check condition
 	// will not be executed.
 	if (value === null && flags?.allow?.null === true) {
-		fate.data = null;
-		return fate.setSuccess(true);
+		return resultOk(null);
 	}
 
 	if (typeof value !== 'string') {
-		return fate.setErrorCode(
-			errorMkCode(Codes.badFormat(), errorRoot, [...pathPrepend, label, ...pathAppend])
-		);
+		return resultFail(errorMkCode(Codes.badFormat(), errorRoot, [...pathPrepend, label, ...pathAppend]));
 	}
 
 	const trimmed = flags?.notrim !== true ? value.trim() : value;
 
 	if (!trimmed) {
 		if (flags?.allow?.empty !== true) {
-			return fate.setErrorCode(errorMkCode('empty', errorRoot, [...pathPrepend, label, ...pathAppend]));
+			return resultFail(errorMkCode('empty', errorRoot, [...pathPrepend, label, ...pathAppend]));
 		}
 	}
 
 	if (flags?.length) {
 		if (typeof flags.length.max === 'number' && trimmed.length > flags.length.max) {
-			return fate.setErrorCode(
-				errorMkCode('too_long', errorRoot, [...pathPrepend, label, ...pathAppend])
-			);
+			return resultFail(errorMkCode('too_long', errorRoot, [...pathPrepend, label, ...pathAppend]));
 		}
 
 		if (typeof flags.length.min === 'number' && trimmed.length < flags.length.min) {
-			return fate.setErrorCode(
-				errorMkCode('too_short', errorRoot, [...pathPrepend, label, ...pathAppend])
-			);
+			return resultFail(errorMkCode('too_short', errorRoot, [...pathPrepend, label, ...pathAppend]));
 		}
 	}
 
-	fate.data = value;
-	return fate.setSuccess(true);
+	return resultOk(value);
 }

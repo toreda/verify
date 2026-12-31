@@ -1,4 +1,3 @@
-
 import {type BlockInit} from '../../block/init';
 import {BlockLink} from '../../block/link';
 import {type Predicate} from '../../predicate';
@@ -20,7 +19,7 @@ export function matcherMkEqual<InputT = unknown>(
 		// will cause infinite recursion & stack overflow.
 		const link = new BlockLink<InputT>(init);
 		// Target properties like `length` are numbers, so they can only equal a number.
-		const argsValid = init.tracer.targetPropName() === '' || isNumberComparable(right);
+		const argsValid = init.tracer.targetPropName === '' || isNumberComparable(right);
 
 		const func: Predicate<InputT> = async (value?: InputT | null): Promise<boolean> => {
 			return equalTo(matcherTarget(init.tracer, value), right);

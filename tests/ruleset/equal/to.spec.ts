@@ -96,7 +96,7 @@ const MATCHER_GROUPS: MatcherGroup[] = [
 				block: value.is.equalTo(Number.NaN),
 				matcherValue: 'NaN',
 				input: Number.NaN,
-				outcome: 'pass'
+				outcome: 'fail'
 			},
 			{
 				block: value.is.equalTo(Number.NaN),

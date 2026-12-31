@@ -1,4 +1,3 @@
-
 import {matcherMkDivisible} from '../matcher/mk/divisible';
 import {matcherMkEmpty} from '../matcher/mk/empty';
 import {Statement} from '../statement';
@@ -14,6 +13,7 @@ import {matcherMkBetween} from '../matcher/mk/between';
 import {type Primitive} from '@toreda/shared-types';
 import {matcherMkIterable} from '../matcher/mk/iterable';
 import {matcherMkTruthy} from '../matcher/mk/truthy';
+import {matcherMkNaN} from '../matcher/mk/nan';
 import {BlockA} from './a';
 import {BlockAn} from './an';
 import {SchemaFieldType} from '../schema/field/type';
@@ -79,6 +79,14 @@ export class BlockIs<InputT = unknown> extends Block<Statement<InputT>> {
 	 * `fail`	`value` is not truthy.
 	 */
 	public readonly truthy: MatcherFactory<InputT, never, BlockLink<InputT>>;
+	/**
+	 * Determine if value is `NaN`. Other matchers treat `NaN` as an unusable value, so use
+	 * this to check for `NaN` on purpose.
+	 * @remarks
+	 * `pass`	`value` is `NaN`.
+	 * `fail`	`value` is not `NaN`, including values that aren't numbers.
+	 */
+	public readonly NaN: MatcherFactory<InputT, never, BlockLink<InputT>>;
 
 	constructor(init: BlockInit<InputT>) {
 		super(
@@ -179,6 +187,11 @@ export class BlockIs<InputT = unknown> extends Block<Statement<InputT>> {
 			...init,
 			tracer: this.tracer,
 			name: 'truthy'
+		});
+		this.NaN = matcherMkNaN<InputT>({
+			...init,
+			tracer: this.tracer,
+			name: 'NaN'
 		});
 	}
 }

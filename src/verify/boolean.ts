@@ -1,6 +1,5 @@
-
-import {Fate} from '@toreda/fate';
 import {isBoolean} from '../is/boolean';
+import {type Result, resultOk, resultFail} from '../result';
 
 /**
  * Verifies that `value` is a boolean without type coercion.
@@ -8,17 +7,14 @@ import {isBoolean} from '../is/boolean';
  *
  * @category Matcher Predicate Functions
  */
-export function verifyBoolean(value?: unknown): Fate<boolean> {
-	const fate = new Fate<boolean>();
-
+export function verifyBoolean(value?: unknown): Result<boolean> {
 	if (value === null || value === undefined) {
-		return fate.setErrorCode('missing');
+		return resultFail('missing');
 	}
 
 	if (!isBoolean(value)) {
-		return fate.setErrorCode('bad_value_type');
+		return resultFail('bad_value_type');
 	}
 
-	fate.data = value;
-	return fate.setSuccess(true);
+	return resultOk(value);
 }

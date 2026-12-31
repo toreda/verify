@@ -40,24 +40,24 @@ describe('Tracer state', () => {
 			const custom = new Tracer(init);
 			custom.reset();
 
-			expect(custom.targetObjName()).toBe('');
-			expect(custom.targetPropName()).toBe('');
-			expect(custom.targetPropValue()).toBe('');
-			expect(custom.value()).toBeUndefined();
+			expect(custom.targetObjName).toBe('');
+			expect(custom.targetPropName).toBe('');
+			expect(custom.targetPropValue).toBe('');
+			expect(custom.value).toBeUndefined();
 		});
 
 		it(`should clear values set at construction after they are read`, () => {
 			const custom = new Tracer(init);
-			expect(custom.targetObjName()).toBe('obj');
-			expect(custom.targetPropName()).toBe('prop');
-			expect(custom.targetPropValue()).toBe('pv');
-			expect(custom.value()).toBe(7);
+			expect(custom.targetObjName).toBe('obj');
+			expect(custom.targetPropName).toBe('prop');
+			expect(custom.targetPropValue).toBe('pv');
+			expect(custom.value).toBe(7);
 			custom.reset();
 
-			expect(custom.targetObjName()).toBe('');
-			expect(custom.targetPropName()).toBe('');
-			expect(custom.targetPropValue()).toBe('');
-			expect(custom.value()).toBeUndefined();
+			expect(custom.targetObjName).toBe('');
+			expect(custom.targetPropName).toBe('');
+			expect(custom.targetPropValue).toBe('');
+			expect(custom.value).toBeUndefined();
 		});
 
 		it(`should clear target names a child copied from its parent`, () => {
@@ -71,9 +71,9 @@ describe('Tracer state', () => {
 	describe('child', () => {
 		it(`should copy the parent's current target values`, () => {
 			const parent = new Tracer({targetObjName: 'obj', targetPropName: 'prop'});
-			parent.targetObjName('changed');
+			parent.targetObjName = 'changed';
 			const child = parent.child('c');
-			parent.targetObjName('later');
+			parent.targetObjName = 'later';
 
 			expect(child.targetLabel()).toBe('changed.prop');
 		});

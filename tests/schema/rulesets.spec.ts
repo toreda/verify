@@ -1,4 +1,5 @@
-import {Levels, Log} from '@toreda/log';
+import {type LogLike} from '@toreda/shared-types';
+import {mockLog} from '../_util/log';
 import {Ruleset} from '../../src/ruleset';
 import {SampleRulesetSchema, SampleSchema} from '../_data/schema';
 import {Rule} from '../../src/rule';
@@ -7,18 +8,14 @@ const EMPTY_STRING = '';
 
 describe('Schema Rulesets', () => {
 	let instance: SampleSchema;
-	let base: Log;
+	let base: LogLike;
 	let ruleset: Ruleset<any>;
 	let value: Rule<any>;
 
 	beforeAll(() => {
 		ruleset = new Ruleset();
 		value = ruleset.value();
-		base = new Log({
-			globalLevel: Levels.ALL,
-			groupsStartEnabled: true,
-			consoleEnabled: true
-		});
+		base = mockLog();
 
 		instance = new SampleRulesetSchema({
 			base: base,
@@ -120,8 +117,8 @@ describe('Schema Rulesets', () => {
 				}
 			});
 
-			expect(result.errorCode()).toBe(EMPTY_STRING);
-			expect(result.ok()).toBe(true);
+			expect(result.errorCode).toBe(EMPTY_STRING);
+			expect(result.ok).toBe(true);
 		});
 
 		it(`should fail ruleset validation when field value doesn't satisfy a rule`, async () => {
@@ -155,10 +152,10 @@ describe('Schema Rulesets', () => {
 				}
 			});
 
-			expect(result.errorCode()).toBe(
+			expect(result.errorCode).toBe(
 				`schemas:${custom2.schemaName}.fieldB|ruleset_fail:[${custom2.schemaName}.fieldB (aaaa) [2 items] is empty]`
 			);
-			expect(result.ok()).toBe(false);
+			expect(result.ok).toBe(false);
 		});
 	});
 

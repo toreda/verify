@@ -158,8 +158,8 @@ describe('MatcherCallable', () => {
 				});
 
 				const result = await custom.verify('aaa');
-				expect(result.success()).toBe(false);
-				expect(result.errorCode()).toBe('exception: mock fn throw');
+				expect(result.ok).toBe(false);
+				expect(result.errorCode).toBe('exception: mock fn throw');
 			});
 
 			it(`should return false when matcher fails`, async () => {
@@ -174,9 +174,9 @@ describe('MatcherCallable', () => {
 				});
 
 				const result = await custom.verify('aaa');
-				expect(result.ok()).toBe(false);
+				expect(result.ok).toBe(false);
 				expect(result.data?.outcome).toBe('fail');
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 			});
 
 			it(`should succeed when matcher returns true`, async () => {
@@ -191,8 +191,8 @@ describe('MatcherCallable', () => {
 				});
 
 				const result = await custom.verify('aaa');
-				expect(result.ok()).toBe(true);
-				expect(result.errorCode()).toBe(EMPTY_STRING);
+				expect(result.ok).toBe(true);
+				expect(result.errorCode).toBe(EMPTY_STRING);
 			});
 		});
 	});

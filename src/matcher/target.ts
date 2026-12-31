@@ -1,6 +1,5 @@
-
 import {type BaseObject} from '@toreda/shared-types';
-import {hasProperty} from '@toreda/strong-types';
+import {hasProperty} from '../has/property';
 import {Tracer} from '../tracer';
 
 /**
@@ -14,7 +13,7 @@ export function matcherTarget(tracer: Tracer, value?: unknown): unknown {
 		return value;
 	}
 
-	const propName = tracer.targetPropName();
+	const propName = tracer.targetPropName;
 	if (!propName) {
 		return value;
 	}

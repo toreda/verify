@@ -5,15 +5,15 @@ describe('verifyBigInt', () => {
 		it(`should pass for bigint ${value}n`, () => {
 			const result = verifyBigInt(value);
 
-			expect(result.ok()).toBe(true);
-			expect(result.errorCode()).toBe('');
+			expect(result.ok).toBe(true);
+			expect(result.errorCode).toBe('');
 			expect(result.data).toBe(value);
 		});
 	}
 
 	for (const value of [undefined, null]) {
 		it(`should fail with missing for ${value}`, () => {
-			expect(verifyBigInt(value).errorCode()).toBe('missing');
+			expect(verifyBigInt(value).errorCode).toBe('missing');
 		});
 	}
 
@@ -21,8 +21,8 @@ describe('verifyBigInt', () => {
 		it(`should fail with bad_value_type for ${String(value)}`, () => {
 			const result = verifyBigInt(value);
 
-			expect(result.ok()).toBe(false);
-			expect(result.errorCode()).toBe('bad_value_type');
+			expect(result.ok).toBe(false);
+			expect(result.errorCode).toBe('bad_value_type');
 			expect(result.data).toBeNull();
 		});
 	}

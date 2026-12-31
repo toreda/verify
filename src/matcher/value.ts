@@ -7,9 +7,12 @@ import {isIpv4Addr} from '../is/ipv4/addr';
 import {isIpv6Addr} from '../is/ipv6/addr';
 import {isIterable} from '../is/iterable';
 import {isNumberComparable} from '../is/number/comparable';
+import {isString} from '../is/string';
 import {isTruthy} from '../is/truthy';
+import {type Predicate} from '../predicate';
 import {type TypeSpec} from '../type/name';
 import {valueIsType, valueTypeSupported} from '../value/is/type';
+import {valueTypeLabel} from '../value/type/label';
 import {type MatcherFactory} from './factory';
 import {matcherMk} from './mk';
 import {matcherTarget} from './target';
@@ -30,6 +33,27 @@ export function matcherMkEqualTo<InputT, RightT = unknown>(
 		// Target properties like `length` are numbers, so they can only equal a number.
 		argsValid: init.tracer.targetPropName === '' || isNumberComparable(right)
 	}));
+}
+
+/**
+ * Value is one of the listed values. Values are compared like `Set` items, so objects only match
+ * themselves. A list containing `NaN` is an invalid argument, like in `contains` matchers.
+ * @category Matchers
+ */
+export function matcherMkIsOneOf<InputT, ItemT = unknown>(
+	init: BlockInit<InputT>
+): MatcherFactory<InputT, [list: readonly ItemT[]]> {
+	return matcherMk(init, (list: readonly ItemT[]) => {
+		const isList = Array.isArray(list);
+		const listed = new Set<unknown>(isList ? list : []);
+
+		return {
+			name: 'oneOf',
+			fn: (value) => listed.has(matcherTarget(init.tracer, value)),
+			params: [list],
+			argsValid: isList && !listed.has(NaN)
+		};
+	});
 }
 
 /**
@@ -74,6 +98,82 @@ export function matcherMkAtLeastOneType<InputT>(
 			params: [specs],
 			// Unknown names never match. Under `not` they would always pass, so they're invalid there.
 			argsValid: isList && (init.flags?.invertResult !== true || supported.length === specs.length)
+		};
+	});
+}
+
+/**
+ * Value is a string the regular expression matches. Like `RegExp.test`, it matches anywhere in
+ * the string unless the pattern is anchored with `^` and `$`. Values that aren't strings fail,
+ * even with `not`: they aren't converted to strings. A pattern that isn't a `RegExp` is an
+ * invalid argument.
+ * @category Matchers
+ */
+export function matcherMkPattern<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [pattern: RegExp]> {
+	return matcherMk(init, (pattern: RegExp) => {
+		const valid = pattern instanceof RegExp;
+		// A copy, so the rule and the caller don't change each other's `lastIndex`. Each check
+		// starts at index 0, so `g` and `y` flags give the same result every time.
+		const re = valid ? new RegExp(pattern) : null;
+
+		return {
+			name: 'pattern',
+			fn: (value): boolean => {
+				if (re === null || typeof value !== 'string') {
+					return false;
+				}
+
+				re.lastIndex = 0;
+				return re.test(value);
+			},
+			params: [pattern],
+			argsValid: valid,
+			supports: isString
+		};
+	});
+}
+
+/**
+ * Value passes a custom predicate. The predicate receives the value as `unknown`, because rules
+ * can verify any value, and must return a boolean. Any other result, like a promise from an
+ * async function or `undefined` from a missing `return`, is an error, so it can't pass, even
+ * with `not`. Exceptions it throws are errors too.
+ * @param predicate		Returns `true` when the value passes.
+ * @param label			(optional) Name used in failure messages. Defaults to the predicate's name.
+ * @category Matchers
+ */
+export function matcherMkSatisfy<InputT>(
+	init: BlockInit<InputT>
+): MatcherFactory<InputT, [predicate: Predicate, label?: string]> {
+	return matcherMk(init, (predicate: Predicate, label?: string) => {
+		const valid = typeof predicate === 'function';
+		let name = '';
+		if (typeof label === 'string' && label !== '') {
+			name = label;
+		} else if (valid && predicate.name !== '') {
+			name = predicate.name;
+		}
+
+		return {
+			name: 'satisfy',
+			fn: (value): boolean => {
+				if (!valid) {
+					return false;
+				}
+
+				const result: unknown = predicate(value);
+				if (typeof result === 'boolean') {
+					return result;
+				}
+
+				if (typeof (result as {then?: unknown})?.then === 'function') {
+					throw new Error('predicate returned a promise, but predicates must be synchronous');
+				}
+
+				throw new Error(`predicate returned ${valueTypeLabel(result)} instead of a boolean`);
+			},
+			params: name === '' ? [] : [name],
+			argsValid: valid
 		};
 	});
 }

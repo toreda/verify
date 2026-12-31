@@ -16,6 +16,7 @@ import {
 import {
 	matcherMkEmpty,
 	matcherMkEqualTo,
+	matcherMkIsOneOf,
 	matcherMkIterable,
 	matcherMkTruthy,
 	matcherMkType
@@ -61,6 +62,11 @@ export class BlockIs<InputT = unknown> extends Block<Statement<InputT>> {
 	public readonly NaN: ForNumber<InputT, MatcherFactory<InputT>>;
 	/** Value is strictly equal to `right`, like `===`. Arrays are equal when their items are. */
 	public readonly equalTo: MatcherFactory<InputT, [right: MatcherValue<InputT>]>;
+	/**
+	 * Value is one of the listed values, compared like `Set` items. A list containing `NaN` is an
+	 * invalid argument.
+	 */
+	public readonly oneOf: MatcherFactory<InputT, [list: readonly MatcherValue<InputT>[]]>;
 	/** Value is an empty string, array, `Map`, `Set`, binary data, or object without keys. */
 	public readonly empty: MatcherFactory<InputT>;
 	/** Value matches the type spec, e.g. `'string'`, `'int[]'`, or `'url?'`. */
@@ -95,6 +101,7 @@ export class BlockIs<InputT = unknown> extends Block<Statement<InputT>> {
 		this.odd = matcherFor(matcherMkOdd(next));
 		this.NaN = matcherFor(matcherMkNaN(next));
 		this.equalTo = matcherMkEqualTo<InputT, MatcherValue<InputT>>(next);
+		this.oneOf = matcherMkIsOneOf<InputT, MatcherValue<InputT>>(next);
 		this.empty = matcherMkEmpty(next);
 		this.type = matcherMkType(next);
 		this.iterable = matcherMkIterable(next);

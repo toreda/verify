@@ -71,6 +71,9 @@ export function verifyCheck<CollectionT extends Verifier>(
 				if (Array.isArray(subCtx?.failedMatchers)) {
 					ctx.failedMatchers.push(...subCtx.failedMatchers);
 				}
+				if (Array.isArray(subCtx?.messages)) {
+					ctx.messages.push(...subCtx.messages);
+				}
 				continue;
 			}
 
@@ -84,6 +87,9 @@ export function verifyCheck<CollectionT extends Verifier>(
 					numberValue(0, subResult.result.summary.counts.forgivenFails) ?? 0;
 				if (Array.isArray(subResult.result.failedMatchers)) {
 					ctx.failedMatchers.push(...subResult.result.failedMatchers);
+				}
+				if (Array.isArray(subResult.result.messages)) {
+					ctx.messages.push(...subResult.result.messages);
 				}
 			}
 

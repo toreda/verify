@@ -1,4 +1,6 @@
+import {MatcherCallable} from '../../src/matcher/callable';
 import {Ruleset} from '../../src/ruleset';
+import {Tracer} from '../../src/tracer';
 import {type VerifierCheck} from '../../src/verifier/check';
 import {verifierResult} from '../../src/verifier/result';
 import {verifyCheck} from '../../src/verify';
@@ -43,5 +45,72 @@ describe('Failed matchers', () => {
 
 		expect(check.result.outcome).toBe('error');
 		expect(check.result.summary.counts.error).toBe(1);
+	});
+
+	describe('matchers that throw', () => {
+		function failedFor(thrown: unknown): string[] {
+			const matcher = new MatcherCallable(1, {
+				fn: () => {
+					throw thrown;
+				},
+				name: 'check',
+				tracer: new Tracer()
+			});
+
+			return matcher.check('a').result.failedMatchers;
+		}
+
+		it(`should add the exception's message to the failure message`, () => {
+			expect(failedFor(new Error('boom'))).toEqual(['value (a) check (error: boom)']);
+		});
+
+		it(`should leave the reason out when the exception has no message`, () => {
+			expect(failedFor(new Error(''))).toEqual(['value (a) check (error)']);
+		});
+
+		it(`should use a thrown string as the reason`, () => {
+			expect(failedFor('bad input')).toEqual(['value (a) check (error: bad input)']);
+		});
+
+		it(`should name the type of other thrown values`, () => {
+			expect(failedFor(42)).toEqual(['value (a) check (error: threw a non-Error value (number))']);
+			expect(failedFor(null)).toEqual(['value (a) check (error: threw a non-Error value (null))']);
+		});
+
+		it(`should not add a reason when the matcher fails without throwing`, () => {
+			const ruleset = new Ruleset<number>();
+			ruleset.add(ruleset.value().is.greaterThan(5));
+
+			expect(ruleset.verify(1).report.failedMatchers).toEqual(['value (1) is > 5']);
+		});
+	});
+
+	describe('omitValues', () => {
+		it(`should leave values out of failed matcher descriptions`, () => {
+			const ruleset = new Ruleset<string>();
+			ruleset.add(ruleset.value().has.length.greaterThan(20), ruleset.value().is.oneOf(['a']));
+			const result = ruleset.verify('hunter2', {omitValues: true});
+
+			expect(result.report.failedMatchers).toEqual(['value.length has > 20', 'value is oneOf a']);
+		});
+
+		it(`should keep values by default`, () => {
+			const ruleset = new Ruleset<string>();
+			ruleset.add(ruleset.value().is.oneOf(['a']));
+
+			expect(ruleset.verify('hunter2').report.failedMatchers).toEqual(['value (hunter2) is oneOf a']);
+		});
+
+		it(`should keep labels and error reasons`, () => {
+			const ruleset = new Ruleset<string>();
+			ruleset.add(
+				ruleset.value().must.satisfy(() => {
+					throw new Error('boom');
+				}, 'check')
+			);
+			const result = ruleset.verify('hunter2', {omitValues: true, valueLabel: 'pw'});
+
+			expect(result.report.failedMatchers).toEqual(['pw must satisfy check (error: boom)']);
+		});
 	});
 });

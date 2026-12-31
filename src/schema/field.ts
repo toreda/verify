@@ -17,6 +17,12 @@ export class SchemaField {
 	public readonly ruleset: Ruleset<unknown>;
 	/** `true` when the field can be absent from input. */
 	public readonly optional: boolean;
+	/** Message for this field's errors in place of the default messages. `null` when not set. */
+	public readonly message: string | null;
+	/** Inline fields of the field's `object` type, as written. `undefined` when not set. */
+	public readonly nestedFields: unknown;
+	/** Schema of the field's `object` type, as written. `undefined` when not set. */
+	public readonly nestedSchema: unknown;
 
 	constructor(name: string, spec: SchemaFieldSpec<string>) {
 		this.name = name;
@@ -41,6 +47,9 @@ export class SchemaField {
 			return type !== null && (type.optional || (type.name === 'undefined' && !type.array));
 		});
 		this.defaultValue = 'defaultValue' in config ? config.defaultValue : undefined;
+		this.message = typeof config.message === 'string' && config.message !== '' ? config.message : null;
+		this.nestedFields = config.fields;
+		this.nestedSchema = config.schema;
 
 		if (Array.isArray(config.rules)) {
 			this.ruleset.add(...config.rules);

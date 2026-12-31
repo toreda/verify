@@ -24,6 +24,13 @@ export interface SchemaInit<FieldsT extends SchemaFields<string>, CustomT extend
 	 * @default false
 	 */
 	strict?: boolean;
+	/**
+	 * When `true`, verification checks every field, array item, and nested object and returns
+	 * every error in `errors`. When `false`, it stops at the first error. `verify` flag
+	 * `allErrors` overrides it for one call. Nested schemas use the root schema's setting.
+	 * @default true
+	 */
+	allErrors?: boolean;
 	/** Logger for exceptions thrown by custom verifiers and `transform`. */
 	log?: LogLike | null;
 	/**

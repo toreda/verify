@@ -164,6 +164,17 @@ export class Statement<InputT = unknown> implements Verifier {
 
 		counts.failTotal = Math.min(...checks.map(({result}) => result.summary.counts.failTotal));
 
+		// One message for the statement, because only one group needs to pass:
+		// `Must be 0, or must be greater than 10`.
+		const parts = checks.map(({result}) => result.messages.join(', and ')).filter((part) => part !== '');
+		if (parts.length > 0) {
+			merged.messages.push(
+				parts
+					.map((part, i) => (i === 0 ? part : `${part[0].toLowerCase()}${part.slice(1)}`))
+					.join(', or ')
+			);
+		}
+
 		counts.maxErrors = last.result.summary.counts.maxErrors;
 		counts.maxFails = last.result.summary.counts.maxFails;
 		verifierCountsPct(counts);

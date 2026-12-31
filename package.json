@@ -18,6 +18,8 @@
 		"./package.json": "./package.json"
 	},
 	"repository": "https://github.com/toreda/verify",
+	"homepage": "https://github.com/toreda/verify#readme",
+	"bugs": "https://github.com/toreda/verify/issues",
 	"author": "Toreda, Inc.",
 	"sideEffects": false,
 	"files": [

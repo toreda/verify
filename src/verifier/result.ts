@@ -12,7 +12,13 @@ export interface VerifierResult {
 	name: string;
 	results: VerifierResult[];
 	outcome: Outcome;
+	/** Description of each matcher that failed, with the value, like `value (150) is < 100`. */
 	failedMatchers: string[];
+	/**
+	 * Readable message for each matcher that failed, like `Must be less than 100`. Messages
+	 * don't include the value, so they're safe to show to users and to log.
+	 */
+	messages: string[];
 }
 
 /**
@@ -44,6 +50,7 @@ export function verifierResult(params?: Partial<VerifierParams>): VerifierResult
 				maxFails: 0
 			}
 		},
-		failedMatchers: []
+		failedMatchers: [],
+		messages: []
 	};
 }

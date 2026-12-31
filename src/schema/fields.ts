@@ -1,6 +1,7 @@
 import {type Block} from '../block';
 import {type Statement} from '../statement';
 import {type TypeName, type TypeSpec} from '../type/name';
+import {type CustomSchema} from './custom';
 
 /**
  * Field type specs: one spec, or a list where the value must match at least one.
@@ -28,6 +29,22 @@ export interface SchemaFieldConfig<NameT extends string = TypeName> {
 	 * `null` values the field's types accept.
 	 */
 	rules?: readonly Block<Statement<unknown>>[];
+	/**
+	 * Message for every error of this field and its array items, in place of the default
+	 * messages, like `'Enter an email address'`. Errors inside nested schemas keep their own.
+	 */
+	message?: string;
+	/**
+	 * Fields of the nested object, for a field with an `object` type, like
+	 * `{types: 'object?', fields: {street: 'string', zip: 'string'}}`. Verified and inferred like
+	 * a nested schema, with the same custom types and `strict` setting as this schema.
+	 */
+	fields?: SchemaFields<NameT>;
+	/**
+	 * Schema that verifies the nested object, for a field with an `object` type, like
+	 * `{types: 'object[]', schema: addressSchema}`. Any `Schema` works, without registering it.
+	 */
+	schema?: CustomSchema;
 }
 
 /**

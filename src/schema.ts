@@ -2,13 +2,28 @@ import {type LogLike} from '@toreda/shared-types';
 import {CustomTypes} from './custom/types';
 import {isDataObject} from './is/data/object';
 import {objectSet} from './object/set';
-import {isResult, type Result, resultFail, resultOk} from './result';
-import {type CustomSchema, type SchemaAt, type SchemaCustom, type SchemaCustomName} from './schema/custom';
+import Defaults from './defaults';
+import {isResult, resultOk} from './result';
+import {
+	type CustomSchema,
+	type SchemaAt,
+	type SchemaCustom,
+	type SchemaCustomName,
+	type SchemaEnumValue
+} from './schema/custom';
 import {schemaError} from './schema/error';
 import {SchemaField} from './schema/field';
 import {type SchemaFields} from './schema/fields';
 import {type SchemaFieldsInput, type SchemaFieldsOutput} from './schema/infer';
 import {type SchemaInit} from './schema/init';
+import {
+	schemaJoinMessages,
+	schemaJoinOr,
+	schemaLiteral,
+	schemaReceivedLabel,
+	schemaTypeLabels
+} from './schema/message';
+import {type SchemaError, schemaErrorMk, type SchemaResult, schemaResultFail} from './schema/result';
 import {type SchemaVerifyFlags} from './schema/verify/flags';
 import {type StandardSchemaV1, standardVendor} from './standard/schema';
 import {typeCheck} from './type/check';
@@ -18,6 +33,14 @@ import {valueTypeLabel} from './value/type/label';
 import {SchemaVerifyConfig} from './verify/config';
 
 type SchemaPath = (string | number)[];
+
+/**
+ * Outcome of one verification step: the verified value, or the errors found. `typeMismatch`
+ * marks a value that doesn't match a type, so the field can describe all of its types instead.
+ */
+type Checked = {ok: true; data: unknown} | {ok: false; errors: SchemaError[]; typeMismatch?: boolean};
+
+const UNVERIFIABLE = 'Could not be verified';
 
 /**
  * Verifies objects field by field. Field types are checked when the schema is created, and the
@@ -60,9 +83,13 @@ export class Schema<
 	public readonly name: string;
 	public readonly fields: ReadonlyMap<string, SchemaField>;
 	public readonly strict: boolean;
+	/** `true` when verification collects every error instead of stopping at the first. */
+	public readonly allErrors: boolean;
 	public readonly log: LogLike | null;
 	public readonly '~standard': StandardSchemaV1.Props<SchemaFieldsInput<FieldsT, CustomT>, OutputT>;
 	private readonly custom: CustomTypes;
+	/** Schemas that verify the `object` type of fields with `fields` or `schema`, by field name. */
+	private readonly objectSchemas: Map<string, CustomSchema>;
 	private readonly transform: ((data: SchemaFieldsOutput<FieldsT, CustomT>) => OutputT) | null;
 
 	/**
@@ -72,10 +99,12 @@ export class Schema<
 	constructor(init: SchemaInit<FieldsT, CustomT, OutputT>) {
 		this.name = typeof init?.name === 'string' ? init.name : '';
 		this.strict = init?.strict === true;
+		this.allErrors = typeof init?.allErrors === 'boolean' ? init.allErrors : Defaults.Schema.AllErrors;
 		this.log = init?.log ?? null;
 		this.transform = typeof init?.transform === 'function' ? init.transform : null;
 		this.custom = new CustomTypes(this.name, init?.custom);
-		this.fields = this.mkFields(init?.fields);
+		this.objectSchemas = new Map<string, CustomSchema>();
+		this.fields = this.mkFields(init?.fields, init?.custom);
 
 		this.verify = this.verify.bind(this);
 		this.verifyAt = this.verifyAt.bind(this);
@@ -88,13 +117,17 @@ export class Schema<
 					return {value: result.data};
 				}
 
-				const path = result.path && result.path.length > 0 ? result.path : undefined;
-				return {issues: [{message: result.errorCode, path: path}]};
+				return {
+					issues: result.errors.map((error) => ({
+						message: error.message,
+						path: error.path.length > 0 ? error.path : undefined
+					}))
+				};
 			}
 		};
 	}
 
-	private mkFields(fields: unknown): Map<string, SchemaField> {
+	private mkFields(fields: unknown, custom: SchemaCustom | undefined): Map<string, SchemaField> {
 		if (!isDataObject(fields)) {
 			throw new Error(`Schema '${this.name}' fields must be an object keyed by field name.`);
 		}
@@ -122,10 +155,56 @@ export class Schema<
 				}
 			});
 
+			const objectSchema = this.mkObjectSchema(prefix, field, custom);
+			if (objectSchema) {
+				this.objectSchemas.set(name, objectSchema);
+			}
+
 			result.set(name, field);
 		}
 
 		return result;
+	}
+
+	/**
+	 * Create the schema for a field's `object` type from its `fields`, or check its `schema`.
+	 * Inline fields share this schema's custom types, `strict` setting, and logger.
+	 */
+	private mkObjectSchema(
+		prefix: string,
+		field: SchemaField,
+		custom: SchemaCustom | undefined
+	): CustomSchema | null {
+		const hasFields = field.nestedFields !== undefined;
+		const hasSchema = field.nestedSchema !== undefined;
+		if (!hasFields && !hasSchema) {
+			return null;
+		}
+
+		if (hasFields && hasSchema) {
+			throw new Error(`${prefix} has both fields and a schema. Use one.`);
+		}
+
+		if (!field.parsed.some((type) => type?.name === 'object')) {
+			throw new Error(`${prefix} has ${hasFields ? 'fields' : 'a schema'} but no 'object' type.`);
+		}
+
+		if (hasSchema) {
+			const schema = field.nestedSchema as CustomSchema | null;
+			if (typeof schema?.verifyAt !== 'function') {
+				throw new Error(`${prefix} schema is not a schema.`);
+			}
+
+			return schema;
+		}
+
+		return new Schema<SchemaFields<string>, SchemaCustom, unknown>({
+			name: `${this.name}.${field.name}`,
+			fields: field.nestedFields as SchemaFields<string>,
+			custom: custom,
+			strict: this.strict,
+			log: this.log
+		});
 	}
 
 	private supportsType(name: string): boolean {
@@ -134,40 +213,79 @@ export class Schema<
 
 	/**
 	 * Verify `data` against the schema. When it passes, `data` is the verified output, a new
-	 * object with the schema's fields. When it fails, `errorCode` says why and `path` says
-	 * where.
+	 * object with the schema's fields. When it fails, `errors` lists what failed, each with an
+	 * `errorCode` saying why and a `path` saying where, and `errorCode` and `path` are the first
+	 * error's.
+	 *
+	 * Every field, array item, and nested object is checked, so `errors` has every error, unless
+	 * `allErrors` is `false`. Problems with the input as a whole, like a value that isn't an
+	 * object or a failed field count, stop verification at once with one error.
 	 * @param data		Value to verify.
-	 * @param flags		(optional) Flags like `minFieldCount`.
+	 * @param flags		(optional) Flags like `allErrors` and `minFieldCount`.
 	 */
-	public verify(data: unknown, flags?: SchemaVerifyFlags): Result<OutputT> {
-		return this.verifyAt(data, {root: this.name, path: [], flags: flags});
+	public verify(data: unknown, flags?: SchemaVerifyFlags): SchemaResult<OutputT> {
+		const allErrors = typeof flags?.allErrors === 'boolean' ? flags.allErrors : this.allErrors;
+		return this.verifyAt(data, {root: this.name, path: [], flags: {...flags, allErrors: allErrors}});
 	}
 
 	/**
 	 * Verify `data` as a nested object at `at`.
 	 * @internal
 	 */
-	public verifyAt(data: unknown, at: SchemaAt): Result<OutputT> {
+	public verifyAt(data: unknown, at: SchemaAt): SchemaResult<OutputT> {
+		const checked = this.check(data, at);
+		if (!checked.ok) {
+			return schemaResultFail(checked.errors);
+		}
+
+		if (!this.transform) {
+			return resultOk(checked.data as OutputT);
+		}
+
+		try {
+			return resultOk(this.transform(checked.data as SchemaFieldsOutput<FieldsT, CustomT>));
+		} catch (e: unknown) {
+			this.logException('transform', e);
+			return schemaResultFail([this.error(at, 'exception', at.path, UNVERIFIABLE, 'transform')]);
+		}
+	}
+
+	/**
+	 * Verify the object's keys and fields. Checks on the object as a whole return at once.
+	 * Field errors are collected, unless `allErrors` is `false`.
+	 */
+	private check(data: unknown, at: SchemaAt): Checked {
 		const path = at.path;
+		const all = this.collectsAll(at);
 
 		try {
 			const cfg = new SchemaVerifyConfig(at.flags);
 
 			if (data === undefined || data === null) {
-				return this.fail(at, 'missing_schema_data', path);
+				return this.failed(
+					at,
+					'missing_schema_data',
+					path,
+					`Expected an object, received ${schemaReceivedLabel(data)}`
+				);
 			}
 
 			if (!isDataObject(data)) {
-				return this.fail(at, 'data_not_schema_data_object', path);
+				return this.failed(
+					at,
+					'data_not_schema_data_object',
+					path,
+					`Expected an object, received ${schemaReceivedLabel(data)}`
+				);
 			}
 
 			const dataKeys = Object.keys(data);
 			if (cfg.failOnEmptyInputObject && dataKeys.length === 0) {
-				return this.fail(at, 'empty_input_object', path);
+				return this.failed(at, 'empty_input_object', path, 'Expected at least one field');
 			}
 
 			if (this.fields.size === 0 && cfg.failOnEmptySchema) {
-				return this.fail(at, 'empty_schema_object', path);
+				return this.failed(at, 'empty_schema_object', path, 'Schema has no fields');
 			}
 
 			// Input keys without a matching schema field don't count toward the minimum.
@@ -179,17 +297,34 @@ export class Schema<
 			}
 
 			if (cfg.minFieldCount > 0 && matchedFieldCount < cfg.minFieldCount) {
-				return this.fail(at, `field_count_${matchedFieldCount}_below_min_${cfg.minFieldCount}`, path);
+				return this.failed(
+					at,
+					`field_count_${matchedFieldCount}_below_min_${cfg.minFieldCount}`,
+					path,
+					`Expected at least ${cfg.minFieldCount} ${cfg.minFieldCount === 1 ? 'field' : 'fields'}, received ${matchedFieldCount}`
+				);
 			}
 
 			if (cfg.maxFieldCount > 0 && dataKeys.length > cfg.maxFieldCount) {
-				return this.fail(at, `field_count_${dataKeys.length}_exceeds_max_${cfg.maxFieldCount}`, path);
+				return this.failed(
+					at,
+					`field_count_${dataKeys.length}_exceeds_max_${cfg.maxFieldCount}`,
+					path,
+					`Expected at most ${cfg.maxFieldCount} ${cfg.maxFieldCount === 1 ? 'key' : 'keys'}, received ${dataKeys.length}`
+				);
 			}
+
+			const errors: SchemaError[] = [];
 
 			if (this.strict) {
 				for (const key of dataKeys) {
-					if (!this.fields.has(key)) {
-						return this.fail(at, 'unknown_field', [...path, key]);
+					if (this.fields.has(key)) {
+						continue;
+					}
+
+					errors.push(this.error(at, 'unknown_field', [...path, key], 'Unknown field'));
+					if (!all) {
+						return {ok: false, errors: errors};
 					}
 				}
 			}
@@ -203,9 +338,15 @@ export class Schema<
 					name in Object.prototype && !Object.prototype.hasOwnProperty.call(data, name);
 				const value = inherited ? undefined : data[name];
 
-				const verified = this.verifyField(field, value, [...path, name], at);
+				const fieldPath = [...path, name];
+				const verified = this.verifyField(field, value, fieldPath, at);
 				if (!verified.ok) {
-					return verified;
+					errors.push(...this.withFieldMessage(field, fieldPath, verified.errors));
+					if (!all) {
+						return {ok: false, errors: errors};
+					}
+
+					continue;
 				}
 
 				// Fields absent from input (allowed by an optional field type) are left out of
@@ -215,19 +356,10 @@ export class Schema<
 				}
 			}
 
-			if (!this.transform) {
-				return resultOk(output as OutputT);
-			}
-
-			try {
-				return resultOk(this.transform(output as SchemaFieldsOutput<FieldsT, CustomT>));
-			} catch (e: unknown) {
-				this.logException('transform', e);
-				return this.fail(at, 'exception', path, 'transform');
-			}
+			return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: output};
 		} catch (e: unknown) {
 			this.logException('verify', e);
-			return this.fail(at, 'exception', path);
+			return this.failed(at, 'exception', path, UNVERIFIABLE);
 		}
 	}
 
@@ -241,16 +373,16 @@ export class Schema<
 	 * passes when a field type is `undefined` or ends with `?`, and is replaced by
 	 * the field's `defaultValue` when one is set.
 	 */
-	private verifyField(field: SchemaField, value: unknown, path: SchemaPath, at: SchemaAt): Result<unknown> {
+	private verifyField(field: SchemaField, value: unknown, path: SchemaPath, at: SchemaAt): Checked {
 		let input = value;
 
 		if (input === undefined) {
 			if (!field.optional) {
-				return this.fail(at, 'missing_field_value', path);
+				return this.failed(at, 'missing_field_value', path, 'Required');
 			}
 
 			if (field.defaultValue === undefined) {
-				return resultOk(undefined);
+				return {ok: true, data: undefined};
 			}
 
 			// Default values are verified the same way as input values.
@@ -260,7 +392,7 @@ export class Schema<
 		const hasItemType = field.parsed.some((type) => type?.array === true);
 		const hasWholeType = field.parsed.some((type) => type?.array === false);
 		let perItem = Array.isArray(input) && hasItemType;
-		let verified: Result<unknown>;
+		let verified: Checked;
 
 		if (Array.isArray(input) && hasItemType) {
 			verified = this.verifyFieldValues(field, input, path, at);
@@ -284,6 +416,8 @@ export class Schema<
 
 		// Rules describe the field's element type, so arrays verified per item have their rules
 		// checked per item too.
+		const all = this.collectsAll(at);
+		const errors: SchemaError[] = [];
 		const items: unknown[] = perItem && Array.isArray(input) ? input : [input];
 		for (let i = 0; i < items.length; i++) {
 			const item = items[i];
@@ -294,21 +428,29 @@ export class Schema<
 				continue;
 			}
 
-			const result = field.ruleset.verify(item, {valueLabel: this.pathLabel(at, itemPath)});
+			// Error codes are logged and stored, so they leave out the value.
+			const result = field.ruleset.verify(item, {
+				valueLabel: this.pathLabel(at, itemPath),
+				omitValues: true
+			});
 			if (result.ok) {
 				continue;
 			}
 
 			// `rules_` codes mean a rule failed. Other codes are exceptions.
-			if (!result.errorCode.startsWith('rules_')) {
-				return this.fail(at, result.errorCode, itemPath);
-			}
+			const failed = result.errorCode.startsWith('rules_');
+			const code = failed
+				? `ruleset_fail:[${result.report.failedMatchers.join(',')}]`
+				: result.errorCode;
+			const message = failed ? schemaJoinMessages(result.report.messages, ', and ') : '';
+			errors.push(this.error(at, code, itemPath, message !== '' ? message : UNVERIFIABLE));
 
-			const matchers = result.report.failedMatchers.join(',');
-			return this.fail(at, `ruleset_fail:[${matchers}]`, itemPath);
+			if (!all) {
+				break;
+			}
 		}
 
-		return verified;
+		return errors.length > 0 ? {ok: false, errors: errors} : verified;
 	}
 
 	/**
@@ -320,19 +462,26 @@ export class Schema<
 		values: unknown[],
 		path: SchemaPath,
 		at: SchemaAt
-	): Result<unknown> {
+	): Checked {
+		const all = this.collectsAll(at);
 		const items: unknown[] = [];
+		const errors: SchemaError[] = [];
 
 		for (let i = 0; i < values.length; i++) {
 			const result = this.verifyFieldValue(field, values[i], [...path, i], true, at);
 			if (!result.ok) {
-				return result;
+				errors.push(...result.errors);
+				if (!all) {
+					break;
+				}
+
+				continue;
 			}
 
 			items.push(result.data);
 		}
 
-		return resultOk(items);
+		return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: items};
 	}
 
 	/**
@@ -346,23 +495,23 @@ export class Schema<
 		path: SchemaPath,
 		arrayItem: boolean,
 		at: SchemaAt
-	): Result<unknown> {
+	): Checked {
 		const types = field.parsed.filter((type): type is TypeSpecParsed => type?.array === arrayItem);
 
 		if (value === null) {
 			if (types.some((type) => type.name === 'null')) {
 				// Accepted null values pass through to verified output as null.
-				return resultOk(null);
+				return {ok: true, data: null};
 			}
 
-			return this.fail(at, 'field_does_not_support_type:null', path);
+			return this.failed(at, 'field_does_not_support_type:null', path, this.typeMessage(types, null));
 		}
 
-		let firstFail: Result<unknown> | null = null;
-		let schemaFail: Result<unknown> | null = null;
+		let firstFail: Checked | null = null;
+		let schemaFail: Checked | null = null;
 
 		for (const type of types) {
-			const result = this.verifyValue(type.name, value, path, at);
+			const result = this.verifyValue(type.name, value, path, at, this.objectSchemas.get(field.name));
 
 			// Greedy: use the result from the first type that passes.
 			if (result.ok) {
@@ -373,46 +522,73 @@ export class Schema<
 
 			// An object that fails a child schema failed inside that schema. That error says more
 			// than a type mismatch from another type in the union.
-			if (!schemaFail && isDataObject(value) && this.custom.schemas.has(type.name)) {
+			const isSchemaType =
+				this.custom.schemas.has(type.name) ||
+				(type.name === 'object' && this.objectSchemas.has(field.name));
+			if (!schemaFail && isDataObject(value) && isSchemaType) {
 				schemaFail = result;
 			}
 		}
 
-		const fail = schemaFail ?? firstFail;
-		if (fail) {
-			return fail;
+		if (schemaFail) {
+			return schemaFail;
 		}
 
-		// No field type applies to this kind of value, e.g. an array value for a field with no
-		// array types.
-		return this.fail(at, `field_does_not_support_type:${valueTypeLabel(value)}`, path);
+		if (firstFail && !firstFail.ok) {
+			// Describe every type the field accepts, not only the first one that failed.
+			if (!firstFail.typeMismatch) {
+				return firstFail;
+			}
+
+			const first = firstFail.errors[0];
+			return {
+				ok: false,
+				errors: [schemaErrorMk(first.errorCode, first.path, this.typeMessage(types, value))]
+			};
+		}
+
+		// No field type applies to this kind of value, e.g. a string for a field with only array
+		// types.
+		return this.failed(
+			at,
+			`field_does_not_support_type:${valueTypeLabel(value)}`,
+			path,
+			this.typeMessage(types, value)
+		);
 	}
 
 	/**
 	 * Verify `value` against one built-in or custom type.
+	 * @param objectSchema		(optional) Schema for the `object` type, from the field's `fields` or
+	 *							`schema`.
 	 */
-	private verifyValue(name: string, value: unknown, path: SchemaPath, at: SchemaAt): Result<unknown> {
+	private verifyValue(
+		name: string,
+		value: unknown,
+		path: SchemaPath,
+		at: SchemaAt,
+		objectSchema?: CustomSchema
+	): Checked {
+		if (name === 'object' && objectSchema) {
+			return this.verifyNested(objectSchema, value, path, at);
+		}
+
 		if (isTypeName(name)) {
 			return typeCheck(name, value)
-				? resultOk(value)
-				: this.fail(at, `field_does_not_support_value_type:${valueTypeLabel(value)}`, path);
+				? {ok: true, data: value}
+				: this.mismatch(at, `field_does_not_support_value_type:${valueTypeLabel(value)}`, path);
 		}
 
 		const schema = this.custom.schemas.get(name);
 		if (schema) {
-			if (!isDataObject(value)) {
-				return this.fail(at, 'value_does_not_contain_schema_data', path, valueTypeLabel(value));
-			}
+			return this.verifyNested(schema, value, path, at);
+		}
 
-			return schema.verifyAt(value, {
-				root: at.root,
-				path: path,
-				// Field counts describe one object and stay with the schema they were given to.
-				flags: {
-					failOnEmptyInputObject: at.flags?.failOnEmptyInputObject,
-					failOnEmptySchema: at.flags?.failOnEmptySchema
-				}
-			});
+		const values = this.custom.enums.get(name);
+		if (values) {
+			return values.has(value as SchemaEnumValue)
+				? {ok: true, data: value}
+				: this.mismatch(at, `value_not_in_enum:${name}`, path);
 		}
 
 		const verifier = this.custom.verifiers.get(name);
@@ -420,7 +596,30 @@ export class Schema<
 			return this.verifyCustomValue(name, verifier, value, path, at);
 		}
 
-		return this.fail(at, `field_does_not_support_type:${name}`, path);
+		return this.failed(at, `field_does_not_support_type:${name}`, path, UNVERIFIABLE);
+	}
+
+	/**
+	 * Verify a nested object with a child schema.
+	 */
+	private verifyNested(schema: CustomSchema, value: unknown, path: SchemaPath, at: SchemaAt): Checked {
+		if (!isDataObject(value)) {
+			return this.mismatch(at, 'value_does_not_contain_schema_data', path, valueTypeLabel(value));
+		}
+
+		const result = schema.verifyAt(value, {
+			root: at.root,
+			path: path,
+			// Field counts describe one object and stay with the schema they were given to.
+			// Whether to collect every error is the root schema's choice.
+			flags: {
+				failOnEmptyInputObject: at.flags?.failOnEmptyInputObject,
+				failOnEmptySchema: at.flags?.failOnEmptySchema,
+				allErrors: this.collectsAll(at)
+			}
+		});
+
+		return result.ok ? {ok: true, data: result.data} : {ok: false, errors: [...result.errors]};
 	}
 
 	private verifyCustomValue(
@@ -429,30 +628,61 @@ export class Schema<
 		value: unknown,
 		path: SchemaPath,
 		at: SchemaAt
-	): Result<unknown> {
+	): Checked {
 		try {
 			const result = verifier(value);
 
 			if (typeof (result as {then?: unknown})?.then === 'function') {
-				return this.fail(at, `custom_type_verifier_async:${name}`, path);
+				return this.failed(at, `custom_type_verifier_async:${name}`, path, UNVERIFIABLE);
 			}
 
 			// Verifiers are caller code. Their result can't be trusted to be a `Result`.
 			if (!isResult(result)) {
-				return this.fail(at, `custom_type_verifier_bad_result:${name}`, path);
+				return this.failed(at, `custom_type_verifier_bad_result:${name}`, path, UNVERIFIABLE);
 			}
 
 			if (!result.ok) {
 				return result.errorCode
-					? resultFail(result.errorCode, path)
-					: this.fail(at, `custom_type_verifier_failed:${name}`, path);
+					? {ok: false, errors: [schemaErrorMk(result.errorCode, path, `Invalid ${name}`)]}
+					: this.failed(at, `custom_type_verifier_failed:${name}`, path, `Invalid ${name}`);
 			}
 
-			return resultOk(result.data);
+			return {ok: true, data: result.data};
 		} catch (e: unknown) {
 			this.logException(`custom type verifier '${name}'`, e);
-			return this.fail(at, 'exception', path, `verifier:${name}`);
+			return this.failed(at, 'exception', path, UNVERIFIABLE, `verifier:${name}`);
 		}
+	}
+
+	/**
+	 * Use the field's `message` for its own errors and its array items' errors. Errors from
+	 * nested schemas keep their messages.
+	 */
+	private withFieldMessage(
+		field: SchemaField,
+		fieldPath: SchemaPath,
+		errors: SchemaError[]
+	): SchemaError[] {
+		const message = field.message;
+		if (message === null) {
+			return errors;
+		}
+
+		return errors.map((error) => {
+			const own =
+				error.path.length === fieldPath.length ||
+				(error.path.length === fieldPath.length + 1 &&
+					typeof error.path[fieldPath.length] === 'number');
+
+			return own ? schemaErrorMk(error.errorCode, error.path, message) : error;
+		});
+	}
+
+	/**
+	 * `true` unless this verification stops at the first error. The root schema sets it.
+	 */
+	private collectsAll(at: SchemaAt): boolean {
+		return at.flags?.allErrors !== false;
 	}
 
 	/**
@@ -462,8 +692,68 @@ export class Schema<
 		return [at.root, ...path.map((part) => (typeof part === 'number' ? `[${part}]` : part))].join('.');
 	}
 
-	private fail(at: SchemaAt, code: string, path: SchemaPath, ...extra: string[]): Result<never> {
-		return resultFail(schemaError(code, this.pathLabel(at, path), ...extra), path);
+	private error(
+		at: SchemaAt,
+		code: string,
+		path: SchemaPath,
+		message: string,
+		...extra: string[]
+	): SchemaError {
+		return schemaErrorMk(schemaError(code, this.pathLabel(at, path), ...extra), path, message);
+	}
+
+	private failed(
+		at: SchemaAt,
+		code: string,
+		path: SchemaPath,
+		message: string,
+		...extra: string[]
+	): Checked {
+		return {ok: false, errors: [this.error(at, code, path, message, ...extra)]};
+	}
+
+	/**
+	 * A value that doesn't match one type. Its message is replaced by one describing all of the
+	 * field's types.
+	 */
+	private mismatch(at: SchemaAt, code: string, path: SchemaPath, ...extra: string[]): Checked {
+		return {ok: false, errors: [this.error(at, code, path, '', ...extra)], typeMismatch: true};
+	}
+
+	/**
+	 * Message for a value that matches none of `types`, like
+	 * `Expected a string or null, received an integer`. Leaves out what was received when an enum
+	 * lists values of the same kind, like `Expected one of 'admin', 'member'`.
+	 */
+	private typeMessage(types: readonly TypeSpecParsed[], value: unknown): string {
+		const expected: string[] = [];
+		let sameKindAsEnum = false;
+
+		for (const type of types) {
+			let label: string;
+			const values = this.custom.enums.get(type.name);
+
+			if (isTypeName(type.name)) {
+				label = schemaTypeLabels[type.name];
+			} else if (values) {
+				label = `one of ${[...values].map((item) => schemaLiteral(item)).join(', ')}`;
+				sameKindAsEnum ||= [...values].some((item) => typeof item === typeof value);
+			} else if (this.custom.schemas.has(type.name)) {
+				label = 'an object';
+			} else {
+				label = `a valid ${type.name}`;
+			}
+
+			if (!expected.includes(label)) {
+				expected.push(label);
+			}
+		}
+
+		// Fields with only array types expect an array in place of other values.
+		const expectedText = schemaJoinOr(expected.length > 0 ? expected : ['an array']);
+		return sameKindAsEnum
+			? `Expected ${expectedText}`
+			: `Expected ${expectedText}, received ${schemaReceivedLabel(value)}`;
 	}
 
 	private logException(where: string, e: unknown): void {

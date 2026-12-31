@@ -6,6 +6,11 @@
  */
 export interface SchemaVerifyFlags {
 	/**
+	 * Whether to collect every error instead of stopping at the first. Overrides the schema's
+	 * `allErrors` for this call. Also applies to nested objects verified by child schemas.
+	 */
+	allErrors?: boolean;
+	/**
 	 * Maximum number of keys input data may contain before verification fails.
 	 * All input keys count toward the maximum, including keys without a matching
 	 * schema field. `0` disables the check.

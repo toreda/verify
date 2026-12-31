@@ -72,6 +72,15 @@ Number types are brands: a `PositiveInt` works anywhere a `number` does, and eac
 
 `equalTo(left, right)` is like `===`, with no coercion. Arrays are equal when their items are, including nested arrays. `NaN` is never equal, even to `NaN`. Other objects are only equal to themselves.
 
+`isOneOf(value, list)` returns `true` when `value` is one of the listed values, compared like `Set` items. `NaN` never matches. It narrows to the listed values, so a list of literals narrows to their union:
+
+```typescript
+const role: unknown = input.role;
+if (isOneOf(role, ['admin', 'member'])) {
+	role; // 'admin' | 'member'
+}
+```
+
 ### Strings
 | Predicate | Returns `true` when `value` is |
 | --- | --- |

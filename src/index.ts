@@ -24,7 +24,12 @@ export {type VerifierSummary} from './verifier/summary';
 
 // Schemas
 export {Schema} from './schema';
-export {type CustomSchema, type CustomTypeVerifier, type SchemaCustom} from './schema/custom';
+export {
+	type CustomSchema,
+	type CustomTypeVerifier,
+	type SchemaCustom,
+	type SchemaEnumValue
+} from './schema/custom';
 export {
 	type SchemaFieldConfig,
 	type SchemaFields,
@@ -40,6 +45,7 @@ export {
 	type TypeNameTypes
 } from './schema/infer';
 export {type SchemaInit} from './schema/init';
+export {type SchemaError, type SchemaResult, type SchemaResultFail} from './schema/result';
 export {type SchemaVerifyFlags} from './schema/verify/flags';
 
 // Types
@@ -89,6 +95,7 @@ export {isIpv6Addr} from './is/ipv6/addr';
 export {isIterable} from './is/iterable';
 export {isNegativeInt} from './is/negative/int';
 export {isNumber} from './is/number';
+export {isOneOf} from './is/one/of';
 export {isOdd} from './is/odd';
 export {isPositiveInt} from './is/positive/int';
 export {isPowerOf} from './is/power/of';

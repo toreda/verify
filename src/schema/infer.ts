@@ -40,22 +40,29 @@ type Simplify<T> = {[K in keyof T]: T[K]} & {};
 type VerifierData<V> =
 	V extends CustomTypeVerifier<infer DataT> ? Extract<ReturnType<V>, ResultOk<DataT>>['data'] : never;
 
+type EnumValues<ListT> = ListT extends readonly (infer ValueT)[] ? ValueT : never;
+
 type SchemaIo<S, ModeT extends 'input' | 'output'> = S extends StandardSchemaV1
 	? NonNullable<S['~standard']['types']>[ModeT]
 	: never;
 
-/** TypeScript type of a type name without operators. */
+/** TypeScript type of a type name without operators. `ObjectT` is the type of `object`. */
 type NameType<
 	NameT,
 	CustomT extends SchemaCustom,
-	ModeT extends 'input' | 'output'
-> = NameT extends keyof TypeNameTypes
-	? TypeNameTypes[NameT]
-	: NameT extends keyof NonNullable<CustomT['schemas']>
-		? SchemaIo<NonNullable<CustomT['schemas']>[NameT], ModeT>
-		: NameT extends keyof NonNullable<CustomT['verifiers']>
-			? VerifierData<NonNullable<CustomT['verifiers']>[NameT]>
-			: never;
+	ModeT extends 'input' | 'output',
+	ObjectT
+> = NameT extends 'object'
+	? ObjectT
+	: NameT extends keyof TypeNameTypes
+		? TypeNameTypes[NameT]
+		: NameT extends keyof NonNullable<CustomT['schemas']>
+			? SchemaIo<NonNullable<CustomT['schemas']>[NameT], ModeT>
+			: NameT extends keyof NonNullable<CustomT['verifiers']>
+				? VerifierData<NonNullable<CustomT['verifiers']>[NameT]>
+				: NameT extends keyof NonNullable<CustomT['enums']>
+					? EnumValues<NonNullable<CustomT['enums']>[NameT]>
+					: never;
 
 /** Name in an array spec like `string[]` or `string[]?`. */
 type ArraySpecName<SpecT> = SpecT extends `${infer NameT}[]?`
@@ -76,10 +83,24 @@ type WholeSpecName<SpecT> = SpecT extends `${string}[]` | `${string}[]?`
  * checked against every array spec, so array specs add one array of all their item types.
  * Specs ending with `?` add `undefined`.
  */
-type SpecsType<SpecT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> =
-	| NameType<WholeSpecName<SpecT>, CustomT, ModeT>
-	| ([ArraySpecName<SpecT>] extends [never] ? never : NameType<ArraySpecName<SpecT>, CustomT, ModeT>[])
+type SpecsType<SpecT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output', ObjectT> =
+	| NameType<WholeSpecName<SpecT>, CustomT, ModeT, ObjectT>
+	| ([ArraySpecName<SpecT>] extends [never]
+			? never
+			: NameType<ArraySpecName<SpecT>, CustomT, ModeT, ObjectT>[])
 	| (SpecT extends `${string}?` ? undefined : never);
+
+/**
+ * TypeScript type of a field's `object` type: the shape of its `fields` or `schema`, or any
+ * object when it has neither.
+ */
+type ObjectType<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> = FieldT extends {
+	fields: infer NestedT;
+}
+	? FieldsType<NestedT, CustomT, ModeT>
+	: FieldT extends {schema: infer SchemaT}
+		? SchemaIo<SchemaT, ModeT>
+		: TypeNameTypes['object'];
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 
@@ -96,7 +117,8 @@ type FieldSpecs<FieldT> =
 type FieldValue<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> = SpecsType<
 	FieldSpecs<FieldT>,
 	CustomT,
-	ModeT
+	ModeT,
+	ObjectType<FieldT, CustomT, ModeT>
 >;
 
 type HasDefault<FieldT> = FieldT extends {defaultValue: infer DefaultT}

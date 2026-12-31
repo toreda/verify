@@ -121,7 +121,8 @@ export class Tracer {
 	 */
 	public explain(target?: TracerExplain): string {
 		const label = this.targetLabel(target?.objName);
-		const content = this.valueContent(target ? target.value : this.value);
+		const content =
+			target?.omitValue === true ? '' : this.valueContent(target ? target.value : this.value);
 		// Joining an array which contains a symbol throws.
 		const params = this.params
 			.map((param) => (typeof param === 'symbol' ? String(param) : param))

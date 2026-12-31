@@ -1,9 +1,12 @@
 import {
 	type Infer,
 	type InferInput,
+	isOneOf,
 	resultFail,
+	type Result,
 	resultOk,
 	Ruleset,
+	type SchemaError,
 	Schema,
 	type StandardSchemaV1
 } from '../src';
@@ -111,6 +114,83 @@ describe('Types', () => {
 		>();
 
 		expect(schema.verify({mixed: ['a', null], either: 1}).ok).toBe(true);
+	});
+
+	it(`should infer enum fields as the union of their values`, () => {
+		const schema = new Schema({
+			name: 'E',
+			fields: {
+				role: 'role',
+				backup: ['role', 'null'],
+				roles: 'role[]?',
+				level: {types: 'level?', defaultValue: 1}
+			},
+			custom: {enums: {role: ['admin', 'member'], level: [1, 2, 3]}}
+		});
+		assertType<
+			Equal<
+				Infer<typeof schema>,
+				{
+					role: 'admin' | 'member';
+					backup: 'admin' | 'member' | null;
+					level: 1 | 2 | 3;
+					roles?: ('admin' | 'member')[] | undefined;
+				}
+			>
+		>();
+		assertType<Equal<InferInput<typeof schema>['level'], 1 | 2 | 3 | undefined>>();
+		// @ts-expect-error - enum that isn't registered.
+		expect(() => new Schema({name: 'X', fields: {a: 'size'}, custom: {enums: {role: ['a']}}})).toThrow();
+
+		expect(schema.verify({role: 'admin', backup: null}).ok).toBe(true);
+	});
+
+	it(`should type is.oneOf lists and patterns, and narrow with isOneOf`, () => {
+		const str = new Ruleset<string>();
+		str.add(str.value().is.oneOf(['a', 'b']), str.value().must.be.oneOf(['c']));
+		// @ts-expect-error - list items must be the ruleset's value type.
+		void (() => str.value().is.oneOf([1]));
+		// @ts-expect-error - oneOf takes a list.
+		void (() => str.value().is.oneOf('a'));
+
+		str.add(str.value().matches.pattern(/^a/), str.value().must.match.pattern(/b$/));
+		// @ts-expect-error - pattern needs a string value.
+		void (() => new Ruleset<number>().value().matches.pattern(/1/));
+		// @ts-expect-error - pattern takes a RegExp.
+		void (() => str.value().matches.pattern('a'));
+		str.add(str.value().is.oneOf(['a']).and.matches.pattern(/a/).or.not.matches.pattern(/b/));
+		// @ts-expect-error - pattern after and needs a string value too.
+		void (() => new Ruleset<number>().value().is.greaterThan(1).and.matches.pattern(/1/));
+
+		const isShort = (value: unknown): boolean => typeof value === 'string' && value.length < 5;
+		str.add(
+			str.value().must.satisfy(isShort),
+			str.value().is.oneOf(['a']).and.must.not.satisfy(isShort, 'short')
+		);
+		// @ts-expect-error - predicates take unknown, because rules can verify any value.
+		void (() => str.value().must.satisfy((value: string) => value.length < 5));
+		// @ts-expect-error - predicates return a boolean.
+		void (() => str.value().must.satisfy((value: unknown) => String(value)));
+		// @ts-expect-error - the label is a string.
+		void (() => str.value().must.satisfy(isShort, 5));
+
+		const value: unknown = 'admin';
+		if (isOneOf(value, ['admin', 'member'])) {
+			assertType<Equal<typeof value, 'admin' | 'member'>>();
+		}
+		expect(isOneOf(value, ['admin', 'member'])).toBe(true);
+	});
+
+	it(`should type schema errors`, () => {
+		const schema = new Schema({name: 'S', fields: {a: 'string'}});
+		const result = schema.verify({});
+		if (!result.ok) {
+			assertType<Equal<typeof result.errors, readonly SchemaError[]>>();
+			assertType<Equal<typeof result.path, readonly (string | number)[]>>();
+		}
+		const asResult: Result<{a: string}> = result;
+
+		expect(asResult.ok).toBe(false);
 	});
 
 	it(`should reject unknown field types`, () => {

@@ -8,4 +8,6 @@ export interface TracerExplain {
 	objName?: string;
 	/** Value being described. */
 	value: unknown;
+	/** Leave the value out of the description. */
+	omitValue?: boolean;
 }

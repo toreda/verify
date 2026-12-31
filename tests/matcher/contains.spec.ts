@@ -44,6 +44,34 @@ describe('Contains rules', () => {
 		});
 	});
 
+	describe('is.oneOf', () => {
+		const obj = {};
+		const cases: Case[] = [
+			['a listed value', (v) => v.is.oneOf(['red', 'blue']), 'blue', 'pass'],
+			['a value that is not listed', (v) => v.is.oneOf(['red', 'blue']), 'green', 'fail'],
+			['an empty list', (v) => v.is.oneOf([]), 'red', 'fail'],
+			['a string that is not strictly equal', (v) => v.is.oneOf([1]), '1', 'fail'],
+			['-0 against 0', (v) => v.is.oneOf([0]), -0, 'pass'],
+			['the same object', (v) => v.is.oneOf([obj]), obj, 'pass'],
+			['an equal but different object', (v) => v.is.oneOf([{}]), {}, 'fail'],
+			['a listed null', (v) => v.is.oneOf([null]), null, 'pass'],
+			['an array value against its items', (v) => v.is.oneOf(['red']), ['red'], 'fail'],
+			['NaN in the list', (v) => v.is.oneOf([NaN]), NaN, 'fail'],
+			['NaN in the list with other values', (v) => v.is.oneOf(['red', NaN]), 'red', 'fail'],
+			['not with NaN in the list', (v) => v.is.not.oneOf([NaN]), 1, 'fail'],
+			['not with a listed value', (v) => v.is.not.oneOf(['red']), 'red', 'fail'],
+			['not with a value that is not listed', (v) => v.is.not.oneOf(['red']), 'blue', 'pass'],
+			['a list that is not an array', (v) => v.is.oneOf('red' as any), 'red', 'fail'],
+			['not with a list that is not an array', (v) => v.is.not.oneOf('red' as any), 'blue', 'fail'],
+			['must.be', (v) => v.must.be.oneOf(['a']), 'a', 'pass'],
+			['and.is', (v) => v.is.type('string').and.is.oneOf(['a']), 'a', 'pass']
+		];
+
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
+		});
+	});
+
 	describe('noneOf', () => {
 		const cases: Case[] = [
 			['array with a listed element', (v) => v.contains.noneOf(['green']), ['green'], 'fail'],

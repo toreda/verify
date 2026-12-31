@@ -47,7 +47,7 @@ export class Ruleset<InputT = unknown> implements StandardSchemaV1<InputT, Input
 					return {value: result.data};
 				}
 
-				const messages = result.report.failedMatchers;
+				const messages = result.report.messages;
 				return {
 					issues: (messages.length > 0 ? messages : [result.errorCode]).map((message) => ({
 						message: message

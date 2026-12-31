@@ -56,4 +56,11 @@ export interface VerifierFlags {
 		null?: boolean;
 	};
 	valueLabel?: VerifierLabel | string;
+	/**
+	 * Leave values out of `failedMatchers`, so `value (150) is < 100` reads `value is < 100`. Use
+	 * it when values can be sensitive and descriptions are logged or stored. Schemas set it for
+	 * field rules, so their error codes don't include values.
+	 * @default false
+	 */
+	omitValues?: boolean;
 }

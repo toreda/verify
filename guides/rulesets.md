@@ -30,7 +30,7 @@ new Ruleset<number>().value().is.equalTo('5');
 `new Ruleset()` without a type checks `unknown` values, and every matcher is available.
 
 ## Results
-`verify` returns a frozen result. When every rule passes, `ok` is `true` and `data` is the value, typed as the ruleset's type. Otherwise `data` is `null` and `errorCode` is `rules_fail`, or the exception's code when a rule threw. `report` describes the outcome either way:
+`verify` returns a frozen result. When every rule passes, `ok` is `true` and `data` is the value, typed as the ruleset's type. Otherwise `data` is `null` and `errorCode` is `rules_fail` when rules fail, `rules_error` when a matcher throws, or the exception's code when verification itself throws. `report` describes the outcome either way:
 
 ```typescript
 const result = ruleset.verify(150);
@@ -38,13 +38,16 @@ const result = ruleset.verify(150);
 result.ok; // false
 result.errorCode; // 'rules_fail'
 result.report.outcome; // 'fail'. Also 'pass', 'error', or 'skip'.
+result.report.messages; // ['Must be less than 100']
 result.report.failedMatchers; // ['value (150) is < 100']
 result.report.summary.counts; // {pass, fail, error, skip, total, failTotal, forgivenFails, ...}
 ```
 
+`messages` describes each failed matcher in words, for users. `failedMatchers` describes the same matchers with the value, for debugging. When values can be sensitive and descriptions are logged or stored, set flag `omitValues` to leave values out of them (see [Labels in messages](#labels-in-messages)). A matcher that throws has the reason at the end of its description in `failedMatchers`, like `value (1) must satisfy isSlug (error: table missing)`.
+
 Rules decide what passes, so `data` is only an `InputT` if the rules make sure of it. Number matchers fail for values that aren't finite numbers, and `is.type(...)` checks any type.
 
-Rulesets also implement [Standard Schema](https://standardschema.dev). Failed results have one issue for each failed matcher.
+Rulesets also implement [Standard Schema](https://standardschema.dev). Failed results have one issue for each failed matcher, with its readable message.
 
 ## Chaining
 Combine matchers in a statement with `and` and `or`:
@@ -56,7 +59,7 @@ ruleset.add(value.is.greaterThan(0).and.is.not.equalTo(13));
 ruleset.add(value.is.equalTo(0).or.is.greaterThanOrEqualTo(10).and.is.lessThanOrEqualTo(20));
 ```
 
-`and` is evaluated before `or`, so `a.or.b.and.c` passes when `a` passes, or when both `b` and `c` pass. After `and` or `or`, a chain continues with `is`, `has`, `have`, `contains`, or `contain`.
+`and` is evaluated before `or`, so `a.or.b.and.c` passes when `a` passes, or when both `b` and `c` pass. After `and` or `or`, a chain continues with `is`, `has`, `have`, `contains`, `contain`, `matches`, or `must`.
 
 ## Inverting with `not`
 `not` inverts the next matcher only: `value.is.not.empty()`, `value.must.not.be.lessThan(5)`, `value.has.not.length.equalTo(3)`, `value.contains.not.oneOf(['a'])`, and `value.does.not.contain.oneOf(['a'])`. After a link, use `and.is.not` or `and.not.is`.
@@ -124,12 +127,31 @@ Available when the value type can be a string.
 | `is.an.ipv4Addr()` | is an IPv4 address: 4 numbers from 0 to 255 without leading zeros, not starting with `0.` |
 | `is.an.ipv6Addr()` | is an IPv6 address. Supports `::` and a trailing IPv4 address like `::ffff:192.168.1.1`. Zone IDs like `%eth0` don't match. |
 | `is.an.html5Tag()` | is an HTML5 tag name. Letter case is ignored. |
+| `matches.pattern(regex)` / `must.match.pattern(regex)` | is a string the regular expression matches |
+
+`pattern` works like `RegExp.test`, so it matches anywhere in the string unless the pattern is anchored with `^` and `$`:
+
+```typescript
+const zip = new Ruleset<string>();
+zip.add(zip.value().must.match.pattern(/^\d{5}$/));
+zip.add(zip.value().matches.not.pattern(/^0{5}$/));
+
+zip.verify('02139').ok; // true
+zip.verify('2139').ok; // false
+zip.verify('a 02139 b').ok; // false. Without ^ and $, /\d{5}/ would match it.
+```
+
+* Values that aren't strings fail, even with `not`. They aren't converted to strings, so `pattern(/\d/)` fails for the number `5`.
+* Flags work as usual, like `i` for case-insensitive matching. Each check starts at the beginning of the string, so `g` and `y` patterns give the same result every time, and the rule doesn't change the pattern's `lastIndex`.
+* A pattern that isn't a `RegExp` is an invalid argument.
+* `pattern` can follow `and` and `or`, like `value.has.length.lessThan(50).and.matches.pattern(/^[a-z]+$/)`.
 
 ### Any value
 
 | Matcher | Passes when the value |
 | --- | --- |
 | `is.equalTo(x)` | is strictly equal to `x`, like `===`. Arrays are equal when their items are. `NaN` is never equal. |
+| `is.oneOf(list)` | is one of the listed values, compared like `Set` items. A list containing `NaN` is an invalid argument. |
 | `is.type(spec)` | matches the [type spec](types.md), like `'string'`, `'int[]'`, or `'url?'` |
 | `must.match.type(spec)` | same as `is.type` |
 | `must.match.atLeastOneType(specs)` | matches at least one type spec |
@@ -137,6 +159,28 @@ Available when the value type can be a string.
 | `is.iterable()` | supports iteration, like a string, array, `Map`, or `Set` |
 | `is.an.array()` | is an array |
 | `is.truthy()` | is truthy |
+
+### Custom predicates
+`must.satisfy(predicate, label?)` passes when the predicate returns `true`. Use it for checks no built-in matcher covers:
+
+```typescript
+function isSlug(value: unknown): boolean {
+	return typeof value === 'string' && /^[a-z]+(-[a-z]+)*$/.test(value);
+}
+
+const slug = new Ruleset<string>();
+slug.add(slug.value().must.satisfy(isSlug));
+slug.add(slug.value().must.not.satisfy((value) => value === 'admin', 'reserved'));
+
+slug.verify('my-post').ok; // true
+slug.verify('My Post').report.failedMatchers; // ['value (My Post) must satisfy isSlug']
+slug.verify('admin').report.failedMatchers; // ['value (admin) must not satisfy reserved']
+```
+
+* The predicate receives the value as `unknown`, because a ruleset can verify any value, and matchers joined by `and` all run even when an earlier one fails. Check the value's type in the predicate. Predicates like `isEven` and `isUrl` work as they are.
+* It must return a boolean. Any other result is an error, never a pass, even with `not`. That includes a promise from an async function and `undefined` from a missing `return`. Exceptions it throws are errors too. Errors fail the ruleset with `rules_error`, and the failure message says why, like `value (1) must satisfy isSlug (error: predicate returned a promise, but predicates must be synchronous)`.
+* `label` names the predicate in failure messages. It defaults to the function's name, and anonymous functions have no name.
+* `must.satisfy` can follow `and` and `or`, like `value.is.type('string').and.must.satisfy(isSlug)`.
 
 ## Failure threshold
 Flag `maxFails` sets how many failed matchers are forgiven. It counts every failed matcher in the ruleset, across all of its rules and statements. When matchers are joined by `or`, only the fails of one side count. The default is `0`.
@@ -154,3 +198,11 @@ Failure messages start with `value`. Set flag `valueLabel` to name the value ins
 ```typescript
 ruleset.verify(150, {valueLabel: 'age'}).report.failedMatchers; // ['age (150) is < 100']
 ```
+
+Set flag `omitValues` to leave values out of `failedMatchers`:
+
+```typescript
+ruleset.verify(150, {valueLabel: 'age', omitValues: true}).report.failedMatchers; // ['age is < 100']
+```
+
+Schemas set it for field rules, so schema error codes never include values.

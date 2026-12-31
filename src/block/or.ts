@@ -5,6 +5,8 @@ import {BlockContains} from './contains';
 import {BlockHave} from './have';
 import {type BlockInit} from './init';
 import {BlockIs} from './is';
+import {BlockMatch} from './match';
+import {BlockMust} from './must';
 import {type BlockWithNot, blockWithNot} from './with/not';
 
 /**
@@ -19,6 +21,9 @@ export class BlockOr<InputT = unknown> extends Block<Statement<InputT>> {
 	public readonly have: BlockWithNot<BlockHave<InputT>>;
 	public readonly contains: ForCollection<InputT, BlockWithNot<BlockContains<InputT>>>;
 	public readonly contain: ForCollection<InputT, BlockWithNot<BlockContains<InputT>>>;
+	public readonly matches: BlockWithNot<BlockMatch<InputT>>;
+	private readonly next: BlockInit<InputT>;
+	private mustBlock?: BlockWithNot<BlockMust<InputT>>;
 
 	constructor(init: BlockInit<InputT>) {
 		super(
@@ -31,6 +36,7 @@ export class BlockOr<InputT = unknown> extends Block<Statement<InputT>> {
 		);
 
 		const next: BlockInit<InputT> = {...init, tracer: this.tracer};
+		this.next = next;
 		this.is = blockWithNot<InputT, BlockIs<InputT>>(BlockIs<InputT>, {...next, name: 'is'});
 		this.has = blockWithNot<InputT, BlockHave<InputT>>(BlockHave<InputT>, {...next, name: 'has'});
 		this.have = blockWithNot<InputT, BlockHave<InputT>>(BlockHave<InputT>, {...next, name: 'have'});
@@ -40,5 +46,18 @@ export class BlockOr<InputT = unknown> extends Block<Statement<InputT>> {
 		this.contain = matcherFor(
 			blockWithNot<InputT, BlockContains<InputT>>(BlockContains<InputT>, {...next, name: 'contain'})
 		);
+		this.matches = blockWithNot<InputT, BlockMatch<InputT>>(BlockMatch<InputT>, {
+			...next,
+			name: 'matches'
+		});
+	}
+
+	/** `must` blocks and matchers, like `must.satisfy(fn)`. Created on first use. */
+	public get must(): BlockWithNot<BlockMust<InputT>> {
+		this.mustBlock ??= blockWithNot<InputT, BlockMust<InputT>>(BlockMust<InputT>, {
+			...this.next,
+			name: 'must'
+		});
+		return this.mustBlock;
 	}
 }

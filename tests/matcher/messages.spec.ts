@@ -16,6 +16,8 @@ describe('Failed matcher messages', () => {
 		['be.between', (v) => v.must.be.between(0, 10), 20, 'value (20) must be between 0, 10'],
 		['oneOf', (v) => v.contains.oneOf(['a', 'b']), ['c'], 'value contains oneOf a,b'],
 		['noneOf', (v) => v.contains.noneOf(['a', 'b']), ['a'], 'value contains noneOf a,b'],
+		['is.oneOf', (v) => v.is.oneOf(['a', 'b']), 'c', 'value (c) is oneOf a,b'],
+		['be.oneOf', (v) => v.must.be.oneOf(['a']), 'c', 'value (c) must be oneOf a'],
 		['>=', (v) => v.is.greaterThanOrEqualTo(5), 4, 'value (4) is >= 5'],
 		['<=', (v) => v.is.lessThanOrEqualTo(5), 6, 'value (6) is <= 5']
 	];

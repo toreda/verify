@@ -251,6 +251,96 @@ describe('Schema', () => {
 		});
 	});
 
+	describe('enums', () => {
+		const schema = new Schema({
+			name: 'User',
+			fields: {
+				role: 'role',
+				backup: ['role', 'null'],
+				roles: 'role[]?',
+				level: {types: 'level?', defaultValue: 1},
+				flag: {types: 'toggle?', defaultValue: 'yes'}
+			},
+			custom: {enums: {role: ['admin', 'member'], level: [1, 2, 3], toggle: [true]}}
+		});
+
+		it(`should pass listed values`, () => {
+			const result = schema.verify({
+				role: 'admin',
+				backup: null,
+				roles: ['member', 'admin'],
+				flag: true
+			});
+
+			expect(result.data).toStrictEqual({
+				role: 'admin',
+				backup: null,
+				roles: ['member', 'admin'],
+				level: 1,
+				flag: true
+			});
+		});
+
+		it(`should fail values that aren't listed, with the enum name and path`, () => {
+			const result = schema.verify({role: 'guest', backup: null, flag: true});
+
+			expect(result.errorCode).toBe(schemaError('value_not_in_enum:role', 'User.role'));
+			expect(result.ok ? null : result.path).toStrictEqual(['role']);
+		});
+
+		it(`should check array items one at a time`, () => {
+			const result = schema.verify({
+				role: 'admin',
+				backup: null,
+				roles: ['admin', 'guest'],
+				flag: true
+			});
+
+			expect(result.errorCode).toBe(schemaError('value_not_in_enum:role', 'User.roles.[1]'));
+		});
+
+		it(`should compare values strictly`, () => {
+			expect(schema.verify({role: 'Admin', backup: null, flag: true}).ok).toBe(false);
+			expect(schema.verify({role: 'admin', backup: null, level: '1', flag: true}).ok).toBe(false);
+			expect(schema.verify({role: 'admin', backup: null, flag: 1}).ok).toBe(false);
+		});
+
+		it(`should fail null unless the field accepts null`, () => {
+			expect(schema.verify({role: null, backup: null, flag: true}).errorCode).toBe(
+				schemaError('field_does_not_support_type:null', 'User.role')
+			);
+		});
+
+		it(`should verify default values against the enum`, () => {
+			expect(schema.verify({role: 'admin', backup: null}).errorCode).toBe(
+				schemaError('value_not_in_enum:toggle', 'User.flag')
+			);
+		});
+
+		it(`should apply rules to enum values`, () => {
+			const value = new Ruleset<string>().value();
+			const ruled = new Schema({
+				name: 'S',
+				fields: {size: {types: 'size', rules: [value.is.not.equalTo('xl')]}},
+				custom: {enums: {size: ['s', 'm', 'xl']}}
+			});
+
+			expect(ruled.verify({size: 'm'}).ok).toBe(true);
+			expect(ruled.verify({size: 'xl'}).ok).toBe(false);
+		});
+
+		it(`should accept bigints and match -0 to 0`, () => {
+			const nums = new Schema({
+				name: 'N',
+				fields: {big: 'big', zero: 'zero'},
+				custom: {enums: {big: [1n], zero: [0]}}
+			});
+
+			expect(nums.verify({big: 1n, zero: -0}).ok).toBe(true);
+			expect(nums.verify({big: 1, zero: 0}).ok).toBe(false);
+		});
+	});
+
 	describe('custom type registration', () => {
 		const child = new Schema({name: 'C', fields: {}});
 		const ok = (): ReturnType<typeof resultOk> => resultOk(1);
@@ -273,7 +363,18 @@ describe('Schema', () => {
 				'a verifier that is not a function',
 				{verifiers: {c: 5}},
 				`custom type 'c' is not a verifier function`
-			]
+			],
+			[
+				'an enum name used by a verifier',
+				{verifiers: {c: ok}, enums: {c: ['a']}},
+				`custom type 'c' is registered more than once`
+			],
+			['an enum name used by a built-in type', {enums: {int: [1]}}, `has the name of a built-in type`],
+			['an enum that is not a list', {enums: {c: 'a'}}, `custom type 'c' is not a list of enum values`],
+			['an empty enum', {enums: {c: []}}, `custom type 'c' has no enum values`],
+			['an enum with NaN', {enums: {c: [1, NaN]}}, `custom type 'c' has an invalid enum value`],
+			['an enum with null', {enums: {c: ['a', null]}}, `custom type 'c' has an invalid enum value`],
+			['an enum with an object', {enums: {c: [{}]}}, `custom type 'c' has an invalid enum value`]
 		];
 
 		for (const [label, custom, message] of cases) {
@@ -306,9 +407,7 @@ describe('Schema', () => {
 		it(`should fail with the failed matchers and the field path`, () => {
 			const result = schema.verify({name: 'abcd', tags: []});
 
-			expect(result.errorCode).toBe(
-				schemaError('ruleset_fail:[S.name.length (abcd) has < 4]', 'S.name')
-			);
+			expect(result.errorCode).toBe(schemaError('ruleset_fail:[S.name.length has < 4]', 'S.name'));
 			expect(result.ok ? null : result.path).toStrictEqual(['name']);
 		});
 
@@ -316,6 +415,150 @@ describe('Schema', () => {
 			const result = schema.verify({name: 'a', tags: ['a', ' ']});
 
 			expect(result.ok ? null : result.path).toStrictEqual(['tags', 1]);
+		});
+	});
+
+	describe('all errors', () => {
+		const address = new Schema({name: 'Address', fields: {zip: 'string', unit: 'int?'}});
+		const value = new Ruleset<string>().value();
+		const mk = (init: {strict?: boolean; allErrors?: boolean} = {}): Schema<any, any, any> =>
+			new Schema<any, any, any>({
+				name: 'User',
+				...init,
+				fields: {
+					id: 'string',
+					age: 'uint?',
+					tags: {types: 'string[]', rules: [value.has.length.lessThan(4)]},
+					home: 'address?'
+				},
+				custom: {schemas: {address}}
+			});
+		const bad = {id: 1, age: -1, tags: ['ok', 2, 'toolong', 3], home: {zip: 5, unit: 'x'}};
+		const errorsOf = (result: {errors?: readonly {errorCode: string; path: readonly unknown[]}[]}) =>
+			result.errors?.map((error) => [error.errorCode, error.path]);
+
+		it(`should collect every field, item, and nested error, in schema order`, () => {
+			const result = mk().verify(bad);
+
+			expect(result.ok).toBe(false);
+			expect(errorsOf(result as any)).toEqual([
+				[schemaError('field_does_not_support_value_type:number', 'User.id'), ['id']],
+				[schemaError('field_does_not_support_value_type:number', 'User.age'), ['age']],
+				[schemaError('field_does_not_support_value_type:number', 'User.tags.[1]'), ['tags', 1]],
+				[schemaError('field_does_not_support_value_type:number', 'User.tags.[3]'), ['tags', 3]],
+				[schemaError('field_does_not_support_value_type:number', 'User.home.zip'), ['home', 'zip']],
+				[schemaError('field_does_not_support_value_type:string', 'User.home.unit'), ['home', 'unit']]
+			]);
+		});
+
+		it(`should set errorCode and path to the first error`, () => {
+			const result = mk().verify(bad);
+
+			expect(result.errorCode).toBe(schemaError('field_does_not_support_value_type:number', 'User.id'));
+			expect(result.ok ? null : result.path).toStrictEqual(['id']);
+		});
+
+		it(`should collect rule failures for each array item`, () => {
+			const result = mk().verify({id: 'a', tags: ['toolong', 'ok', 'alsolong']});
+
+			expect(errorsOf(result as any)?.map(([, path]) => path)).toEqual([
+				['tags', 0],
+				['tags', 2]
+			]);
+		});
+
+		it(`should collect missing fields`, () => {
+			const result = mk().verify({});
+
+			expect(errorsOf(result as any)).toEqual([
+				[schemaError('missing_field_value', 'User.id'), ['id']],
+				[schemaError('missing_field_value', 'User.tags'), ['tags']]
+			]);
+		});
+
+		it(`should collect unknown keys before field errors when strict`, () => {
+			const result = mk({strict: true}).verify({id: 1, tags: [], x: 1, y: 2});
+
+			expect(errorsOf(result as any)?.map(([, path]) => path)).toEqual([['x'], ['y'], ['id']]);
+		});
+
+		it(`should stop at once with one error for problems with the input as a whole`, () => {
+			for (const input of [null, undefined, 'x', [1], new Date()]) {
+				expect((mk().verify(input) as any).errors).toHaveLength(1);
+			}
+
+			const counted = mk().verify({id: 1, age: -1}, {minFieldCount: 3});
+			expect(errorsOf(counted as any)).toEqual([
+				[schemaError('field_count_2_below_min_3', 'User'), []]
+			]);
+		});
+
+		it(`should stop at the first error with allErrors false`, () => {
+			const result = mk({allErrors: false}).verify(bad);
+
+			expect(errorsOf(result as any)).toEqual([
+				[schemaError('field_does_not_support_value_type:number', 'User.id'), ['id']]
+			]);
+		});
+
+		it(`should stop at the first array item and rule failure with allErrors false`, () => {
+			const items = mk({allErrors: false}).verify({id: 'a', tags: ['ok', 2, 3]});
+			expect((items as any).errors).toHaveLength(1);
+
+			const rules = mk({allErrors: false}).verify({id: 'a', tags: ['toolong', 'alsolong']});
+			expect((rules as any).errors).toHaveLength(1);
+		});
+
+		it(`should stop at the first unknown key with allErrors false`, () => {
+			const result = mk({strict: true, allErrors: false}).verify({id: 1, tags: [], x: 1, y: 2});
+
+			expect(errorsOf(result as any)).toEqual([[schemaError('unknown_field', 'User.x'), ['x']]]);
+		});
+
+		it(`should let the verify flag override the schema setting`, () => {
+			expect((mk({allErrors: false}).verify(bad, {allErrors: true}) as any).errors).toHaveLength(6);
+			expect((mk().verify(bad, {allErrors: false}) as any).errors).toHaveLength(1);
+		});
+
+		it(`should use the root schema's setting for nested schemas`, () => {
+			const strictChild = new Schema({name: 'C', allErrors: false, fields: {a: 'string', b: 'string'}});
+			const root = new Schema({
+				name: 'R',
+				fields: {c: 'child'},
+				custom: {schemas: {child: strictChild}}
+			});
+
+			expect(root.verify({c: {a: 1, b: 2}})).toMatchObject({
+				errors: [{path: ['c', 'a']}, {path: ['c', 'b']}]
+			});
+			expect(strictChild.verify({a: 1, b: 2})).toMatchObject({errors: [{path: ['a']}]});
+		});
+
+		it(`should not run transform when there are errors`, () => {
+			const transform = jest.fn((data: {a: string}) => data);
+			const schema = new Schema({name: 'T', fields: {a: 'string', b: 'int'}, transform: transform});
+
+			expect(schema.verify({a: 1, b: 'x'}).ok).toBe(false);
+			expect(transform).not.toHaveBeenCalled();
+		});
+
+		it(`should freeze errors`, () => {
+			const result = mk().verify(bad) as any;
+
+			expect(Object.isFrozen(result.errors)).toBe(true);
+			expect(Object.isFrozen(result.errors[0])).toBe(true);
+			expect(Object.isFrozen(result.errors[0].path)).toBe(true);
+		});
+
+		it(`should have one Standard Schema issue for each error`, () => {
+			const result = mk()['~standard'].validate(bad) as any;
+
+			expect(result.issues).toHaveLength(6);
+			expect(result.issues[0]).toEqual({
+				message: 'Expected a string, received an integer',
+				path: ['id']
+			});
+			expect(result.issues[4].path).toEqual(['home', 'zip']);
 		});
 	});
 
@@ -337,7 +580,7 @@ describe('Schema', () => {
 			expect(schema['~standard'].validate({a: 1, b: ['x', 2]})).toStrictEqual({
 				issues: [
 					{
-						message: schemaError('field_does_not_support_value_type:number', 'S.b.[1]'),
+						message: 'Expected a string, received an integer',
 						path: ['b', 1]
 					}
 				]
@@ -346,7 +589,7 @@ describe('Schema', () => {
 
 		it(`should leave out the path when the input itself is invalid`, () => {
 			expect(schema['~standard'].validate(null)).toStrictEqual({
-				issues: [{message: schemaError('missing_schema_data', 'S'), path: undefined}]
+				issues: [{message: 'Expected an object, received null', path: undefined}]
 			});
 		});
 
@@ -357,7 +600,7 @@ describe('Schema', () => {
 			expect(ruleset['~standard'].vendor).toBe('@toreda/verify');
 			expect(ruleset['~standard'].validate(5)).toStrictEqual({value: 5});
 			expect(ruleset['~standard'].validate(50)).toStrictEqual({
-				issues: [{message: 'value (50) is < 10'}]
+				issues: [{message: 'Must be less than 10'}]
 			});
 		});
 	});

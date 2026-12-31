@@ -1,4 +1,3 @@
-
 /**
  * Entity names used in schema error codes.
  *

@@ -1,4 +1,3 @@
-
 /**
  * Determine if value has the named property, even when the property's value is `undefined`.
  * Includes properties inherited from a class, like getters. Ignores the ones every object

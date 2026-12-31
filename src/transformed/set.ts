@@ -1,4 +1,3 @@
-
 import {type Transformed} from '../transformed';
 
 /**

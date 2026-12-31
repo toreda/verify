@@ -1,4 +1,3 @@
-
 import {type SchemaData} from '../../../schema/data';
 
 /**

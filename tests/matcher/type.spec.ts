@@ -80,7 +80,7 @@ describe('Type rules', () => {
 		it(`should describe failures with the type name`, async () => {
 			const result = await ruleCheck((v) => v.is.type('string'), 5);
 
-			expect(result?.failedMatchers).toEqual(['value (5) [2 items] is type string']);
+			expect(result?.failedMatchers).toEqual(['value (5) is type string']);
 		});
 	});
 
@@ -122,9 +122,7 @@ describe('Type rules', () => {
 		it(`should describe failures with the type names`, async () => {
 			const result = await ruleCheck((v) => v.must.match.atLeastOneType(['string', 'number']), true);
 
-			expect(result?.failedMatchers).toEqual([
-				'value (true) [3 items] must match atLeastOneType string,number'
-			]);
+			expect(result?.failedMatchers).toEqual(['value (true) must match atLeastOneType string,number']);
 		});
 	});
 
@@ -146,7 +144,6 @@ describe('Type rules', () => {
 
 	describe('valueIsType', () => {
 		it(`should check every item of sparse arrays`, () => {
-			// eslint-disable-next-line no-sparse-arrays
 			expect(valueIsType(['a', , 'b'], 'string[]')).toBe(false);
 		});
 

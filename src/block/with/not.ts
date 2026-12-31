@@ -1,4 +1,3 @@
-
 import {Constructor} from '@toreda/shared-types';
 import {Block} from '../../block';
 import {Statement} from '../../statement';

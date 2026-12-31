@@ -1,4 +1,3 @@
-
 /**
  * Contains the root entity responsible for error and path to origin involved in error.
  *

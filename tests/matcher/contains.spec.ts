@@ -53,7 +53,12 @@ describe('Contains rules', () => {
 			['string value', (v) => v.contains.noneOf(['green']), 'red', 'fail'],
 			['not with a listed element', (v) => v.contains.not.noneOf(['green']), ['green'], 'pass'],
 			['NaN element', (v) => v.contains.noneOf(['green']), [NaN], 'fail'],
-			['NaN element next to unlisted elements', (v) => v.contains.noneOf(['green']), ['red', NaN], 'fail'],
+			[
+				'NaN element next to unlisted elements',
+				(v) => v.contains.noneOf(['green']),
+				['red', NaN],
+				'fail'
+			],
 			['NaN element in a set', (v) => v.contains.noneOf(['green']), new Set([NaN]), 'fail'],
 			['NaN map value', (v) => v.contains.noneOf(['green']), new Map([['k', NaN]]), 'fail'],
 			['NaN in the list', (v) => v.contains.noneOf([NaN]), ['red'], 'fail'],
@@ -126,6 +131,6 @@ describe('Contains rules', () => {
 	it(`should describe failures with the matcher name and list`, async () => {
 		const result = await ruleCheck((v) => v.contains.allOf(['a', 'b']), ['a']);
 
-		expect(result?.failedMatchers).toEqual(['value [2 items] contains allOf a,b']);
+		expect(result?.failedMatchers).toEqual(['value contains allOf a,b']);
 	});
 });

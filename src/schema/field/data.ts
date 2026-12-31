@@ -1,4 +1,3 @@
-
 import {Block} from '../../block';
 import {Statement} from '../../statement';
 import {type SchemaFieldType} from './type';

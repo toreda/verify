@@ -1,4 +1,3 @@
-
 /**
  * Determine if `value` both an array and is empty.
  * @param			value

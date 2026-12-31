@@ -62,10 +62,7 @@ describe('Or', () => {
 	it(`should report matchers from every side when no side passes`, async () => {
 		const result = await ruleCheck((v) => v.is.lessThan(0).or.is.greaterThan(10), 5);
 
-		expect(result?.failedMatchers).toEqual([
-			'value (5) [2 items] is < 0',
-			'value (5) [4 items] is < is > 10'
-		]);
+		expect(result?.failedMatchers).toEqual(['value (5) is < 0', 'value (5) is > 10']);
 	});
 
 	it(`should not report failed matchers when a side passes`, async () => {

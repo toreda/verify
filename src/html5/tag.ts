@@ -1,4 +1,3 @@
-
 /**
  * @category		Validators – Html5
  */

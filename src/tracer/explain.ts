@@ -1,4 +1,3 @@
-
 /**
  * Object name and value described by `tracer.explain`.
  *

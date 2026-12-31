@@ -1,4 +1,3 @@
-
 import {type BlockInit} from '../../block/init';
 import {BlockLink} from '../../block/link';
 

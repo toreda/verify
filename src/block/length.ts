@@ -1,4 +1,3 @@
-
 import {Block} from '../block';
 import {matcherMkEqual} from '../matcher/mk/equal';
 import {matcherMkGreaterThan} from '../matcher/mk/greater/than';

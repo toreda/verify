@@ -126,21 +126,21 @@ describe('pctLabelRound', () => {
 		it(`should ceil positive value -0.00 -> 0.0 with digits 1`, () => {
 			init.mode = 'ceil';
 			init.digits = 1;
-			const result = pctLabelRound(-0.00, init);
+			const result = pctLabelRound(-0.0, init);
 			expect(result).toBe('0.0');
 		});
 
 		it(`should ceil positive value -0.00 -> 0.00 with digits 2`, () => {
 			init.mode = 'ceil';
 			init.digits = 2;
-			const result = pctLabelRound(-0.00, init);
+			const result = pctLabelRound(-0.0, init);
 			expect(result).toBe('0.00');
 		});
 
 		it(`should ceil positive value -0.00 -> 0.000 with digits 3`, () => {
 			init.mode = 'ceil';
 			init.digits = 3;
-			const result = pctLabelRound(-0.00, init);
+			const result = pctLabelRound(-0.0, init);
 			expect(result).toBe('0.000');
 		});
 

@@ -1,4 +1,3 @@
-
 import {type SchemaVerified} from '../../schema/verified';
 
 /**

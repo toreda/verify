@@ -1,4 +1,3 @@
-
 /**
  * Common error codes.
  *

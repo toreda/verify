@@ -1,4 +1,3 @@
-
 /**
  * Identifies supported custom configuration keys.
  *

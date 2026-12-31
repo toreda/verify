@@ -90,8 +90,8 @@ describe('Tracer state', () => {
 		it(`should use provided target without storing it`, () => {
 			const custom = new Tracer({targetObjName: 'obj', value: 1, path: 'p'});
 
-			expect(custom.explain({objName: 'other', value: null})).toBe('other (null) [1 items] p');
-			expect(custom.explain()).toBe('obj (1) [1 items] p');
+			expect(custom.explain({objName: 'other', value: null})).toBe('other (null) p');
+			expect(custom.explain()).toBe('obj (1) p');
 		});
 	});
 

@@ -1,4 +1,3 @@
-
 /**
  * Global default values used when optional arguments are not provided.
  *

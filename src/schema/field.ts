@@ -1,4 +1,3 @@
-
 import {Ruleset} from '../ruleset';
 import {type SchemaFieldData} from './field/data';
 import {type SchemaFieldType} from './field/type';

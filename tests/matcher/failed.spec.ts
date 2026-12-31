@@ -10,7 +10,7 @@ describe('Failed matchers', () => {
 		const result = await ruleset.verify(Symbol('s'));
 
 		expect(result.data?.outcome).toBe('fail');
-		expect(result.data?.failedMatchers).toEqual(['value (Symbol(s)) [3 items] must be > 5']);
+		expect(result.data?.failedMatchers).toEqual(['value (Symbol(s)) must be > 5']);
 	});
 
 	it(`should describe each value when verify calls overlap`, async () => {
@@ -21,9 +21,9 @@ describe('Failed matchers', () => {
 		);
 
 		expect(results.map((result) => result.data?.failedMatchers)).toEqual([
-			['v1 (1) [3 items] must be > 5'],
-			['v2 (2) [3 items] must be > 5'],
-			['v3 (3) [3 items] must be > 5']
+			['v1 (1) must be > 5'],
+			['v2 (2) must be > 5'],
+			['v3 (3) must be > 5']
 		]);
 	});
 
@@ -32,10 +32,7 @@ describe('Failed matchers', () => {
 		ruleset.add(ruleset.value().is.greaterThan(5).and.is.lessThan(1));
 		const result = await ruleset.verify(3);
 
-		expect(result.data?.failedMatchers).toEqual([
-			'value (3) [2 items] is > 5',
-			'value (3) [4 items] is > is < 1'
-		]);
+		expect(result.data?.failedMatchers).toEqual(['value (3) is > 5', 'value (3) is < 1']);
 	});
 
 	it(`should not pass when a sub-verifier fails without counting an error`, async () => {

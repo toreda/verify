@@ -1,4 +1,3 @@
-
 /**
  * Determine if value is a strict boolean type. Does not return true for
  * otherwise truthy non-boolean values.

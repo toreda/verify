@@ -1,4 +1,3 @@
-
 import Defaults from '../defaults';
 
 /**

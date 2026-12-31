@@ -1,4 +1,3 @@
-
 import type {SchemaErrorEntity} from './entity';
 
 /**

@@ -1,4 +1,3 @@
-
 import {ErrorConfig} from '../config';
 import type {ErrorContextData} from '../context/data';
 

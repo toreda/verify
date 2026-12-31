@@ -1,4 +1,3 @@
-
 import {type SchemaData} from '../schema/data';
 import {type CustomSchemaType} from './schema/type';
 import {type CustomTypeVerifier} from './type/verifier';
@@ -9,5 +8,4 @@ import {type CustomTypeVerifier} from './type/verifier';
  * @category Schema Custom Types
  */
 export type CustomType<DataT, InputT extends SchemaData<DataT>> =
-	| CustomSchemaType<DataT, InputT>
-	| CustomTypeVerifier<DataT>;
+	CustomSchemaType<DataT, InputT> | CustomTypeVerifier<DataT>;

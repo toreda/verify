@@ -1,4 +1,3 @@
-
 import {type LogLike} from '@toreda/shared-types';
 import {Tracer} from '../../tracer';
 import {type SchemaData} from '../data';

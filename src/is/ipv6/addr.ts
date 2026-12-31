@@ -1,4 +1,3 @@
-
 import {isIpv4Quads} from '../ipv4/quads';
 
 const GROUP = /^[0-9a-f]{1,4}$/i;

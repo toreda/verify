@@ -57,8 +57,8 @@ describe('Rule', () => {
 			const result = await rule.verify(999);
 
 			expect(result.data?.failedMatchers).toEqual([
-				'value (999) [3 items] does contains oneOf 1',
-				'value (999) [2 items] is === 5'
+				'value (999) does contain oneOf 1',
+				'value (999) is === 5'
 			]);
 		});
 	});
@@ -81,7 +81,7 @@ describe('Rule', () => {
 			ruleset.add(value.does.contain.oneOf(['b']));
 			const result = await ruleset.verify(['a']);
 
-			expect(result.data?.failedMatchers).toEqual(['value [3 items] does contains oneOf b']);
+			expect(result.data?.failedMatchers).toEqual(['value does contain oneOf b']);
 		});
 
 		it(`should not add the same statement twice`, () => {

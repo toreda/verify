@@ -1,4 +1,3 @@
-
 import {schemaVerifiedTag} from '../../is/schema/verified';
 
 /**

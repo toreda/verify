@@ -1,4 +1,3 @@
-
 import type {ErrorCodeFlags} from '../code/flags';
 import {errorCodePathDelimiter} from '../code/path/delimiter';
 import {errorCodeToken} from '../code/token';

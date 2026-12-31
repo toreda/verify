@@ -465,7 +465,7 @@ Rule validators check for a single condition using one or more function argument
 
 ## Maths
 ### `powOf`
-Determine if `value` is a power of `exponent`.
+Determine if `value` is a power of `base`: `base` raised to a whole number exponent, 0 or greater. `1` is a power of every base, and negative bases work, so `-8` is a power of `-2`. Returns `false` when `value` or `base` is `NaN` or infinite.
 
 &nbsp;
 
@@ -477,12 +477,12 @@ Determine if `value` is a power of `exponent`.
 
 &nbsp;
 ```typescript
-// Determine if 0 is a power of 1.
-const result = powOf(0, 1);
+// Result is TRUE - 1000 is 10^3.
+const result = powOf(1000, 10);
 ```
 ```typescript
-// Determine if 100 is a power of 10.
-const result = powOf(100, 10);
+// Result is FALSE - 0.5 is 2^-1, and negative exponents don't count.
+const result = powOf(0.5, 2);
 ```
 
 ### `between`

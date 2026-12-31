@@ -1,4 +1,3 @@
-
 import {Block} from '../block';
 import {type MatcherFactory} from '../matcher/factory';
 import {matcherMkArray} from '../matcher/mk/array';

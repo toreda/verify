@@ -1,4 +1,3 @@
-
 import {Rule} from '../rule';
 
 /**

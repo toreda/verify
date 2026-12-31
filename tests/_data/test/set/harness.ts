@@ -5,7 +5,5 @@ export class TestSetHarness<ValueT, ResultT> {
 		if (!set) {
 			return;
 		}
-
-
 	}
 }

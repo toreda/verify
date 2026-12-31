@@ -1,4 +1,3 @@
-
 /**
  * Base type required to verify any data object using a schema.
  *

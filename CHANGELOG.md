@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * HTML5 tags `a`, `abbr`, `address`, `datalist`, `dd`, `math`, `search`, and `slot`, and the HTML 4 tags `acronym`, `applet`, `big`, `center`, and `isindex`. The list already had other HTML 4 tags like `font`.
 
 ### Changed
+* **Breaking:** Failed matcher messages describe the matcher as written. They include `not`, so `is.not.lessThan(5)` reads `value (1) is not < 5` instead of `value (1) is < 5`. Matchers after `and` or `or` describe only their own part, so `is.greaterThan(0).and.is.lessThan(100)` reads `value (150) is < 100` instead of `value (150) is > is < 100`. Messages no longer include the `[N items]` path count, and `does.contain` reads `does contain` instead of `does contains`.
+* **Breaking:** `powOf(value, base)` checks whether `value` is `base` raised to a whole number exponent, 0 or greater. Results no longer depend on rounding errors, so `powOf(1000, 10)` and `powOf(125, 5)` return `true`. `1` is a power of every base, negative bases work, and negative exponents don't count, so `powOf(0.5, 2)` returns `false`. The second argument is renamed `base` from `exponent`.
+* The published package only has `dist`, the README, the license, the changelog, and the copyright notice. It included build, test, and editor config files and a test report.
 * **Breaking:** Results are frozen plain objects instead of `Fate` objects from `@toreda/fate`. Read `ok` and `errorCode` as properties instead of calling `ok()`, `errorCode()`, or `success()`. Results can be read but not changed.
   * Checks, schemas, transforms, and custom types return `Result<T>`: `{ok: true, data: T, errorCode: ''}` or `{ok: false, data: null, errorCode}`. Checking `ok` narrows `data`.
   * Rulesets, rules, statements, matchers, and `verify` return `ReportResult<VerifierResult>`: `data` always has the report, `ok` is `true` only when verification passed, and `errorCode` is set only when it threw.

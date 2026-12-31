@@ -1,4 +1,3 @@
-
 import {type SchemaFieldData} from './field/data';
 import type {SchemaOptions} from './options';
 import {type SchemaOutputTransformer} from './output/transformer';

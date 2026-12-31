@@ -1,4 +1,3 @@
-
 import {type PctLabelWrap} from './wrap';
 
 /**

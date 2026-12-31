@@ -1,4 +1,3 @@
-
 import {Block} from '../block';
 import {matcherMkType} from '../matcher/mk/type';
 import {matcherMkTypes} from '../matcher/mk/types';

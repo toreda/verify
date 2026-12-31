@@ -1,4 +1,3 @@
-
 import {type BlockBaseInit} from './block/base/init';
 import {type BlockModType} from './block/mod/type';
 import type {BlockType} from './block/type';

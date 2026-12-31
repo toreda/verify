@@ -1705,7 +1705,6 @@ describe('Schema', () => {
 			});
 
 			it(`should fail with code when base arg is undefined`, async () => {
-
 				const result = await schema.verifyAndTransform({
 					data: sampleData,
 					base: undefined as any,

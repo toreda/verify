@@ -27,9 +27,7 @@ describe('Matcher arguments', () => {
 		it(`should say when arguments are invalid`, async () => {
 			const result = await ruleCheck((v) => v.is.not.divisibleBy(0), 5);
 
-			expect(result?.failedMatchers).toEqual([
-				'value (5) [2 items] is divisible by 0 (invalid arguments)'
-			]);
+			expect(result?.failedMatchers).toEqual(['value (5) is not divisible by 0 (invalid arguments)']);
 		});
 	});
 

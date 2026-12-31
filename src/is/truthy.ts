@@ -1,4 +1,3 @@
-
 /**
  * Determine if value is non-false.
  * @param value

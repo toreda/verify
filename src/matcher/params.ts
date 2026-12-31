@@ -1,4 +1,3 @@
-
 import {type Primitive} from '@toreda/shared-types';
 
 /**

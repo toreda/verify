@@ -1,4 +1,3 @@
-
 /**
  * Type signature for predicate functions for matchers.
  * @typeParam		InputT - Expected argument type.

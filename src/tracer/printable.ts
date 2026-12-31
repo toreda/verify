@@ -1,4 +1,3 @@
-
 /**
  * Values added to tracer paths or params should support
  * this type.

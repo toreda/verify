@@ -1,4 +1,3 @@
-
 import {type Transformed} from '../../transformed';
 import {isSchemaVerified} from '../../is/schema/verified';
 import {schemaError} from '../../schema/error';

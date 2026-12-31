@@ -1,4 +1,3 @@
-
 import {BlockLink} from '../../block/link';
 import {empty} from '../../empty';
 import {type MatcherFactory} from '../factory';

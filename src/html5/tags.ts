@@ -1,4 +1,3 @@
-
 import {type Html5Tag} from './tag';
 
 /**

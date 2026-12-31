@@ -1,4 +1,3 @@
-
 import type {BlockFlags} from '../block/flags';
 import {type Predicate} from '../predicate';
 import {Tracer} from '../tracer';

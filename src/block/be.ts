@@ -1,4 +1,3 @@
-
 import {Block} from '../block';
 import {matcherMkEqual} from '../matcher/mk/equal';
 import {matcherMkGreaterThan} from '../matcher/mk/greater/than';
@@ -82,7 +81,7 @@ export class BlockBe<InputT = unknown> extends Block<Statement<InputT>> {
 			{
 				blockType: 'be',
 				tracer: init.tracer,
-				name: 'be'
+				name: init.name
 			},
 			init.stmt
 		);

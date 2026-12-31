@@ -1,4 +1,3 @@
-
 /**
  * Arguments needed for schema verification.
  *

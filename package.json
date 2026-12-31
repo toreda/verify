@@ -20,6 +20,11 @@
 	"repository": "https://github.com/toreda/verify",
 	"author": "Toreda, Inc.",
 	"sideEffects": false,
+	"files": [
+		"dist",
+		"CHANGELOG.md",
+		"COPYRIGHT"
+	],
 	"keywords": [
 		"schema-validator",
 		"schema-validation",
@@ -81,6 +86,7 @@
 		"build": "pnpm build:prod",
 		"build:prod": "tsdown",
 		"build:dev": "tsdown --no-clean --no-dts",
+		"lint": "eslint .",
 		"test": "cross-env COVERAGE=full jest --coverage",
 		"test:ci": "cross-env COVERAGE=full jest --ci --coverage --maxWorkers=50% --reporters=default --reporters=jest-junit",
 		"test:fast": "cross-env COVERAGE=summary jest --bail --coverage",

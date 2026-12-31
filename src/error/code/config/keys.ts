@@ -1,4 +1,3 @@
-
 /**
  * Use to check determine if target string is a supported config key.
  *

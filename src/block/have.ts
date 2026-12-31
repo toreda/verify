@@ -1,4 +1,3 @@
-
 import {Block} from '../block';
 import {Statement} from '../statement';
 import {type BlockInit} from './init';
@@ -23,7 +22,9 @@ export class BlockHave<InputT = unknown> extends Block<Statement<InputT>> {
 		this.length = new BlockLength<InputT>({
 			...init,
 			name: 'length',
-			tracer: init.tracer
+			// The target label already names `length`, so matchers use this block's path
+			// (`has` or `has not`) without adding `length`.
+			tracer: this.tracer
 		});
 	}
 }

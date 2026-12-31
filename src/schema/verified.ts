@@ -1,4 +1,3 @@
-
 import {type VerifiedSchemaField} from '../verified/schema/field';
 
 /**

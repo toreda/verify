@@ -1,4 +1,3 @@
-
 /**
  * Summary counts for each sub-verification.
  *

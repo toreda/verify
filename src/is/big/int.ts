@@ -1,4 +1,3 @@
-
 /**
  * Determine if value is a built-in JavaScript bigint type.
  *

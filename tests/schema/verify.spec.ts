@@ -71,9 +71,7 @@ describe('Schema verification', () => {
 		it(`should fail with the item path when an array item doesn't match`, async () => {
 			const result = await run([{name: 'a', types: ['string[]']}], {a: ['x', 5]});
 
-			expect(result.errorCode).toBe(
-				schemaError('field_does_not_support_value_type:number', 'S.a.[1]')
-			);
+			expect(result.errorCode).toBe(schemaError('field_does_not_support_value_type:number', 'S.a.[1]'));
 			expect(result.ok).toBe(false);
 		});
 
@@ -96,9 +94,7 @@ describe('Schema verification', () => {
 			const withNullField = await run([{name: 'a', types: ['string[]', 'null']}], {a: ['x', null]});
 
 			expect(withNullItems.ok).toBe(true);
-			expect(withNullField.errorCode).toBe(
-				schemaError('field_does_not_support_type:null', 'S.a.[1]')
-			);
+			expect(withNullField.errorCode).toBe(schemaError('field_does_not_support_type:null', 'S.a.[1]'));
 		});
 
 		it(`should accept a whole array for the non-array type 'iterable'`, async () => {
@@ -231,7 +227,9 @@ describe('Schema verification', () => {
 
 		it(`should register custom verifiers provided in init`, async () => {
 			const even = async (value?: unknown): Promise<Result<any>> => {
-				return typeof value === 'number' && value % 2 === 0 ? resultOk(value) : resultFail('not_even');
+				return typeof value === 'number' && value % 2 === 0
+					? resultOk(value)
+					: resultFail('not_even');
 			};
 			const init: Partial<AnySchemaInit> = {custom: {verifiers: {even: even}}};
 			const fields: SchemaFieldData<any>[] = [{name: 'a', types: ['even']}];

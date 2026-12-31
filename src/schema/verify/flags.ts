@@ -1,4 +1,3 @@
-
 /**
  * Optional flags that change verification rules. Default values are used when
  * no flag is set.

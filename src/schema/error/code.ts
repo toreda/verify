@@ -1,4 +1,3 @@
-
 /**
  * Error & failure codes returned by schema functions.
  *

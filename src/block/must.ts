@@ -1,4 +1,3 @@
-
 import {type Primitive} from '@toreda/shared-types';
 import {Block} from '../block';
 import {type MatcherFactory} from '../matcher/factory';

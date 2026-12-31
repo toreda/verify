@@ -2,22 +2,22 @@ import {type RuleBuild, ruleCheck} from '../_util/rule/check';
 
 describe('Failed matcher messages', () => {
 	const cases: [string, RuleBuild, unknown, string][] = [
-		['uint', (v) => v.is.a.uint(), -1, 'value (-1) [2 items] is uint'],
-		['truthy', (v) => v.is.truthy(), 0, 'value (0) [2 items] is truthy'],
-		['atMost', (v) => v.contains.atMost(1), [1, 2], 'value [2 items] contains atMost 1'],
-		['atLeast', (v) => v.contains.atLeast(3), [1, 2], 'value [2 items] contains atLeast 3'],
-		['exactly', (v) => v.contains.exactly(3), [1, 2], 'value [2 items] contains exactly 3'],
-		['integer', (v) => v.is.integer(), 1.5, 'value (1.5) [2 items] is isInt()'],
-		['odd', (v) => v.is.odd(), 2, 'value (2) [2 items] is %2!==0'],
-		['even', (v) => v.is.even(), 3, 'value (3) [2 items] is %2===0'],
-		['positiveInteger', (v) => v.is.positiveInteger(), -1, 'value (-1) [2 items] is posInt()'],
-		['negativeInteger', (v) => v.is.negativeInteger(), 1, 'value (1) [2 items] is negInt()'],
-		['between', (v) => v.is.between(0, 10), 20, 'value (20) [2 items] is between 0, 10'],
-		['be.between', (v) => v.must.be.between(0, 10), 20, 'value (20) [3 items] must be between 0, 10'],
-		['oneOf', (v) => v.contains.oneOf(['a', 'b']), ['c'], 'value [2 items] contains oneOf a,b'],
-		['noneOf', (v) => v.contains.noneOf(['a', 'b']), ['a'], 'value [2 items] contains noneOf a,b'],
-		['>=', (v) => v.is.greaterThanOrEqualTo(5), 4, 'value (4) [2 items] is >= 5'],
-		['<=', (v) => v.is.lessThanOrEqualTo(5), 6, 'value (6) [2 items] is <= 5']
+		['uint', (v) => v.is.a.uint(), -1, 'value (-1) is uint'],
+		['truthy', (v) => v.is.truthy(), 0, 'value (0) is truthy'],
+		['atMost', (v) => v.contains.atMost(1), [1, 2], 'value contains atMost 1'],
+		['atLeast', (v) => v.contains.atLeast(3), [1, 2], 'value contains atLeast 3'],
+		['exactly', (v) => v.contains.exactly(3), [1, 2], 'value contains exactly 3'],
+		['integer', (v) => v.is.integer(), 1.5, 'value (1.5) is isInt()'],
+		['odd', (v) => v.is.odd(), 2, 'value (2) is %2!==0'],
+		['even', (v) => v.is.even(), 3, 'value (3) is %2===0'],
+		['positiveInteger', (v) => v.is.positiveInteger(), -1, 'value (-1) is posInt()'],
+		['negativeInteger', (v) => v.is.negativeInteger(), 1, 'value (1) is negInt()'],
+		['between', (v) => v.is.between(0, 10), 20, 'value (20) is between 0, 10'],
+		['be.between', (v) => v.must.be.between(0, 10), 20, 'value (20) must be between 0, 10'],
+		['oneOf', (v) => v.contains.oneOf(['a', 'b']), ['c'], 'value contains oneOf a,b'],
+		['noneOf', (v) => v.contains.noneOf(['a', 'b']), ['a'], 'value contains noneOf a,b'],
+		['>=', (v) => v.is.greaterThanOrEqualTo(5), 4, 'value (4) is >= 5'],
+		['<=', (v) => v.is.lessThanOrEqualTo(5), 6, 'value (6) is <= 5']
 	];
 
 	it.each(cases)(
@@ -26,6 +26,37 @@ describe('Failed matcher messages', () => {
 			const result = await ruleCheck(build, input);
 
 			expect(result?.failedMatchers).toEqual([expected]);
+		}
+	);
+
+	const notCases: [string, RuleBuild, unknown, string][] = [
+		['is.not', (v) => v.is.not.lessThan(5), 1, 'value (1) is not < 5'],
+		['must.not.be', (v) => v.must.not.be.greaterThan(0), 5, 'value (5) must not be > 0'],
+		['does.not.contain', (v) => v.does.not.contain.oneOf(['a']), ['a'], 'value does not contain oneOf a'],
+		['has.not.length', (v) => v.has.not.length.equalTo(3), 'abc', 'value.length (abc) has not === 3'],
+		['contains.not', (v) => v.contains.not.oneOf(['a']), ['a'], 'value contains not oneOf a']
+	];
+
+	it.each(notCases)(`should include 'not' for %s`, async (_name, build, input, expected) => {
+		const result = await ruleCheck(build, input);
+
+		expect(result?.failedMatchers).toEqual([expected]);
+	});
+
+	const chainCases: [string, RuleBuild, unknown, string[]][] = [
+		['and', (v) => v.is.greaterThan(0).and.is.lessThan(100), 150, ['value (150) is < 100']],
+		['and.not', (v) => v.is.greaterThan(0).and.not.is.equalTo(5), 5, ['value (5) not is === 5']],
+		['not before and', (v) => v.is.not.equalTo(1).and.is.greaterThan(10), 5, ['value (5) is > 10']],
+		['must.be and', (v) => v.must.be.greaterThan(0).and.is.lessThan(5), -1, ['value (-1) must be > 0']],
+		['or', (v) => v.is.equalTo(1).or.is.equalTo(2), 3, ['value (3) is === 1', 'value (3) is === 2']]
+	];
+
+	it.each(chainCases)(
+		`should describe only the failed matcher's own segment after %s`,
+		async (_name, build, input, expected) => {
+			const result = await ruleCheck(build, input);
+
+			expect(result?.failedMatchers).toEqual(expected);
 		}
 	);
 
@@ -44,13 +75,13 @@ describe('Failed matcher messages', () => {
 		const message = result?.failedMatchers[0] ?? '';
 
 		expect(message.length).toBeLessThan(400);
-		expect(message.startsWith('value [2 items] contains oneOf 0,1,2,')).toBe(true);
+		expect(message.startsWith('value contains oneOf 0,1,2,')).toBe(true);
 		expect(message.endsWith('... 10000 items')).toBe(true);
 	});
 
 	it(`should not shorten short array arguments`, async () => {
 		const result = await ruleCheck((v) => v.contains.allOf([1, 2, 3]), []);
 
-		expect(result?.failedMatchers).toEqual(['value [2 items] contains allOf 1,2,3']);
+		expect(result?.failedMatchers).toEqual(['value contains allOf 1,2,3']);
 	});
 });

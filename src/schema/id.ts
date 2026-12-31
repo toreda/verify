@@ -1,4 +1,3 @@
-
 /**
  * Expressive alias for key type needed to lookup mapped schema registrations.
  *

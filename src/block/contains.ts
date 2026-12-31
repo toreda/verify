@@ -1,4 +1,3 @@
-
 import {type Primitive} from '@toreda/shared-types';
 import {Block} from '../block';
 import {matcherMkAllOf} from '../matcher/mk/all/of';
@@ -42,7 +41,7 @@ export class BlockContains<InputT = unknown> extends Block<Statement<InputT>> {
 			{
 				blockType: 'contains',
 				tracer: init.tracer,
-				name: 'contains'
+				name: init.name
 			},
 			init.stmt
 		);

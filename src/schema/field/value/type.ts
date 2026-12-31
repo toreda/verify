@@ -1,4 +1,3 @@
-
 import {type SchemaFieldType} from '../type';
 
 /**

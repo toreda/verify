@@ -128,7 +128,10 @@ export class Tracer {
 			.join(', ');
 		const paramsText = params !== '' ? ` ${params}` : '';
 
-		return `${label}${content} [${this.path.length} items] ${this.path.join(' ')}${paramsText}`;
+		const path = this.path.join(' ');
+		const pathText = path !== '' ? ` ${path}` : '';
+
+		return `${label}${content}${pathText}${paramsText}`;
 	}
 
 	private mkPath(parts?: string | string[]): string[] {

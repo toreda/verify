@@ -1,4 +1,3 @@
-
 import {type Constructor} from '@toreda/shared-types';
 import {Block} from '../../block';
 import {Statement} from '../../statement';
@@ -29,9 +28,12 @@ export function blockWithMod<InputT, BlockT extends Block<Statement<InputT>>, Mo
 ): BlockWithMod<BlockT, ModKeyT> {
 	const o = new CTOR(init);
 
+	// The modifier follows the block name in the path, so `is.not.lessThan(5)` reads `is not < 5`.
 	const initMod: BlockInit<InputT> = {
 		...init,
-		flags: modFlags
+		flags: modFlags,
+		tracer: init.tracer.child(init.name),
+		name: modKey
 	};
 
 	// Created on first use because most statements never use the modifier.

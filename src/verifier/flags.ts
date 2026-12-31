@@ -1,4 +1,3 @@
-
 import {type VerifierLabel} from './label';
 
 /**

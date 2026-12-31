@@ -151,11 +151,15 @@ describe('valueTypeLabel', () => {
 		});
 
 		it(`should return 'object' when value is an object`, () => {
-			expect(valueTypeLabel({
-				a: 'vvv',
-				sample: () => { return 10 },
-				b: 1014
-			})).toBe('object');
+			expect(
+				valueTypeLabel({
+					a: 'vvv',
+					sample: () => {
+						return 10;
+					},
+					b: 1014
+				})
+			).toBe('object');
 		});
 
 		it(`should return 'FOURV' for empty object when id.object is 'FOURV'`, () => {

@@ -58,7 +58,11 @@ describe('isUrl', () => {
 		});
 
 		it(`should apply isUrl rules to schema url fields`, async () => {
-			const schema = new Schema<any, any, any>({name: 'S', base, fields: [{name: 'a', types: ['url']}]});
+			const schema = new Schema<any, any, any>({
+				name: 'S',
+				base,
+				fields: [{name: 'a', types: ['url']}]
+			});
 
 			expect((await schema.verify({data: {a: 'https://a.com'}, base})).ok).toBe(true);
 			expect((await schema.verify({data: {a: 'javascript:alert(1)'}, base})).ok).toBe(false);

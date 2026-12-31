@@ -135,7 +135,11 @@ describe('Narrow number types reject non-finite values', () => {
 		for (const type of ['number', 'int', 'uint', 'float', 'double']) {
 			for (const [label, value] of NON_FINITE) {
 				it(`'${type}' should fail for ${label}`, async () => {
-					const schema = new Schema<any, any, any>({name: 'S', base, fields: [{name: 'a', types: [type]}]});
+					const schema = new Schema<any, any, any>({
+						name: 'S',
+						base,
+						fields: [{name: 'a', types: [type]}]
+					});
 
 					expect((await schema.verify({data: {a: value}, base})).ok).toBe(false);
 				});

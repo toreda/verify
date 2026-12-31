@@ -1,4 +1,3 @@
-
 import {type SchemaData} from '../../schema/data';
 import {type CustomSchemaType} from './type';
 import {type SchemaId} from '../../schema/id';

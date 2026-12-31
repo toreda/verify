@@ -1,4 +1,3 @@
-
 import {type SchemaData} from '../../schema/data';
 import {type CustomSchemaTypes} from '../schema/types';
 import {type CustomTypeVerifier} from '../type/verifier';

@@ -1,4 +1,3 @@
-
 import {empty} from '../../../empty';
 
 /**

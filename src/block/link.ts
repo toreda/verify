@@ -1,6 +1,6 @@
-
 import {Block} from '../block';
 import {Statement} from '../statement';
+import {Tracer} from '../tracer';
 import {BlockAnd} from './and';
 import {type BlockInit} from './init';
 import {BlockOr} from './or';
@@ -60,10 +60,14 @@ export class BlockLink<InputT = unknown> extends Block<Statement<InputT>> {
 
 	private mkNext(op: 'and' | 'or'): BlockInit<InputT> {
 		// `not` and target properties like `length` only apply to the matcher before the link.
+		// The path starts over so failure messages describe only the matcher after the link,
+		// e.g. `is < 100` and not `is > is < 100`.
+		const tracer = this.init.tracer;
 		return {
 			...this.init,
+			name: '',
 			flags: {...this.init.flags, invertResult: false, op: op},
-			tracer: this.init.tracer.withTargetProp('')
+			tracer: new Tracer({targetObjName: tracer.targetObjName, pathSeparator: tracer.pathSeparator})
 		};
 	}
 }

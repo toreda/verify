@@ -1,4 +1,3 @@
-
 /**
  * Optional configuration values that override built-in defaults.
  *

@@ -1,4 +1,3 @@
-
 import type {SchemaErrorCode} from './error/code';
 import type {SchemaErrorEntity} from './error/entity';
 import type {SchemaErrorPath} from './error/path';

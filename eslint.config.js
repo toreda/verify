@@ -1,16 +1,8 @@
+const toreda = require('@toreda/eslint-config');
 
-module.exports = {
-	extends: ['@toreda/eslint-config'],
-	rules: {
-		'@typescript-eslint/no-namespace': 'off',
-		'@typescript-eslint/prefer-namespace-keyword': 'error'
+module.exports = [
+	{
+		ignores: ['dist/', 'coverage/', 'docs/']
 	},
-	overrides: [
-		{
-			files: ['*.spec.ts'],
-			rules: {
-				'max-len': 'off'
-			}
-		}
-	]
-};
+	...toreda
+];

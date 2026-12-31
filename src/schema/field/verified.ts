@@ -1,4 +1,3 @@
-
 import {type SchemaVerified} from '../verified';
 
 /**
@@ -7,8 +6,4 @@ import {type SchemaVerified} from '../verified';
  * @category Schema Fields
  */
 export type SchemaFieldVerified<DataT = unknown> =
-	| DataT
-	| SchemaVerified<DataT>
-	| DataT[]
-	| SchemaVerified<DataT>[]
-	| null;
+	DataT | SchemaVerified<DataT> | DataT[] | SchemaVerified<DataT>[] | null;

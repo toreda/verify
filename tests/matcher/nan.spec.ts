@@ -32,6 +32,6 @@ describe('is.NaN()', () => {
 	it(`should describe failures`, async () => {
 		const result = await ruleCheck((v) => v.is.NaN(), 5);
 
-		expect(result?.failedMatchers).toEqual(['value (5) [2 items] is NaN']);
+		expect(result?.failedMatchers).toEqual(['value (5) is NaN']);
 	});
 });

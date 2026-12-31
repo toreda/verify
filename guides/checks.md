@@ -86,7 +86,7 @@ if (isOneOf(role, ['admin', 'member'])) {
 | --- | --- |
 | `isString(value)` | a string |
 | `isStringNotEmpty(value)` | a string with at least one non-whitespace character |
-| `isUrl(value)` | an absolute `http` or `https` URL, checked as-is like `verifyUrl(value, {notrim: true})` |
+| `isUrl(value)` | an absolute `http` or `https` URL, checked as-is like `verifyUrl(value, {notrim: true})`. Narrows to `Url`. |
 | `isIpv4Addr(value)` | an IPv4 address |
 | `isIpv6Addr(value)` | an IPv6 address |
 | `isHtml5Tag(value)` | an HTML5 tag name. Letter case is ignored, surrounding whitespace is not. Narrows to `Html5Tag`. |

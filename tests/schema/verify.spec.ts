@@ -120,11 +120,10 @@ describe('Schema verification', () => {
 			expect(result.data).toStrictEqual({a: [1, 'x']});
 		});
 
-		it(`should fall back to 'iterable' when array items don't match the array type`, () => {
-			const result = run([{name: 'a', types: ['string[]', 'iterable']}], {a: [1, 2]});
-
-			expect(result.errorCode).toBe(EMPTY_STRING);
-			expect(result.ok).toBe(true);
+		it(`should reject 'iterable' next to array item types, which it would make pointless`, () => {
+			expect(() => run([{name: 'a', types: ['string[]', 'iterable']}], {a: [1, 2]})).toThrow(
+				`lists 'iterable' and 'string[]'`
+			);
 		});
 	});
 

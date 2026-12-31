@@ -1,4 +1,7 @@
+import {type Block} from '../block';
 import {type Result} from '../result';
+import {type Statement} from '../statement';
+import {type TypeName} from '../type/name';
 import {type StandardSchemaV1} from '../standard/schema';
 import {type SchemaResult} from './result';
 import {type SchemaVerifyFlags} from './verify/flags';
@@ -38,6 +41,30 @@ export interface SchemaCustom {
 	 * listed values, and the field's type is their union, like `'admin' | 'member'`.
 	 */
 	readonly enums?: {readonly [name: string]: readonly SchemaEnumValue[]};
+	/**
+	 * Types that narrow a built-in type, like `{phone: {base: 'string', rules: [...]}}`. Every
+	 * `phone` is a `string`, but only strings that pass its rules are a `phone`. Fields infer them
+	 * as brands, like `Branded<string, 'phone'>`, so a plain `string` isn't a `phone`.
+	 */
+	readonly types?: {readonly [name: string]: SchemaCustomType};
+}
+
+/**
+ * Custom type that narrows a built-in type. A value must match `base`, then pass `rules`, then
+ * pass `verify` when it's set.
+ *
+ * @category Schemas
+ */
+export interface SchemaCustomType {
+	/** Built-in type every value of this type also has, like `'string'` for a phone number. */
+	readonly base: TypeName;
+	/** Rules a value of the base type must pass, written with a ruleset value. */
+	readonly rules?: readonly Block<Statement<unknown>>[];
+	/**
+	 * Verifies a value that passed `base` and `rules`, and returns a `Result`. The data it returns
+	 * is the verified value, so it can normalize values, like formatting a phone number.
+	 */
+	readonly verify?: CustomTypeVerifier;
 }
 
 /**
@@ -55,7 +82,8 @@ export type SchemaEnumValue = string | number | boolean | bigint;
 export type SchemaCustomName<CustomT extends SchemaCustom> =
 	| Extract<keyof NonNullable<CustomT['schemas']>, string>
 	| Extract<keyof NonNullable<CustomT['verifiers']>, string>
-	| Extract<keyof NonNullable<CustomT['enums']>, string>;
+	| Extract<keyof NonNullable<CustomT['enums']>, string>
+	| Extract<keyof NonNullable<CustomT['types']>, string>;
 
 /**
  * Where a schema is verifying: the root schema's name, the path from it, and the flags.

@@ -1,3 +1,5 @@
+import {type Branded, type Url} from '../brand';
+import {type FiniteNumber, type Int, type UInt} from '../number/brand';
 import {type ResultOk} from '../result';
 import {type StandardSchemaV1} from '../standard/schema';
 import {type CustomTypeVerifier, type SchemaCustom} from './custom';
@@ -13,7 +15,8 @@ export interface TimeLike {
 }
 
 /**
- * TypeScript type of each built-in type name.
+ * TypeScript type of each built-in type name in verified output. Types narrower than a
+ * TypeScript type are brands, like `Int` for `int`, so a plain `number` isn't an `Int`.
  *
  * @category Types
  */
@@ -22,18 +25,50 @@ export interface TypeNameTypes {
 	bigint: bigint;
 	boolean: boolean;
 	function: (...args: never[]) => unknown;
-	int: number;
+	int: Int;
 	iterable: Iterable<unknown>;
 	null: null;
-	number: number;
+	number: FiniteNumber;
 	object: Record<string, unknown>;
 	string: string;
 	symbol: symbol;
 	time: TimeLike;
-	uint: number;
+	uint: UInt;
 	undefined: undefined;
-	url: string;
+	url: Url;
 }
+
+/**
+ * TypeScript type of each built-in type name in input: the plain type, without brands.
+ *
+ * @category Types
+ */
+export type TypeNameInputTypes = {
+	[NameT in keyof TypeNameTypes]: NameT extends 'int' | 'uint' | 'number'
+		? number
+		: NameT extends 'url'
+			? string
+			: TypeNameTypes[NameT];
+};
+
+type BuiltinType<NameT extends keyof TypeNameTypes, ModeT extends 'input' | 'output'> = ModeT extends 'output'
+	? TypeNameTypes[NameT]
+	: TypeNameInputTypes[NameT];
+
+/**
+ * TypeScript type of a custom type: its base type in input, and in output, the data its
+ * `verify` returns or its base type, branded with its name.
+ */
+type CustomTypeType<TypeT, NameT, ModeT extends 'input' | 'output'> = TypeT extends {
+	base: infer BaseT extends keyof TypeNameTypes;
+}
+	? ModeT extends 'input'
+		? TypeNameInputTypes[BaseT]
+		: Branded<
+				TypeT extends {verify: infer VerifyT} ? VerifierData<VerifyT> : TypeNameTypes[BaseT],
+				NameT & string
+			>
+	: never;
 
 type Simplify<T> = {[K in keyof T]: T[K]} & {};
 
@@ -46,23 +81,31 @@ type SchemaIo<S, ModeT extends 'input' | 'output'> = S extends StandardSchemaV1
 	? NonNullable<S['~standard']['types']>[ModeT]
 	: never;
 
-/** TypeScript type of a type name without operators. `ObjectT` is the type of `object`. */
+/**
+ * TypeScript type of a type name without operators. `ObjectT` and `ArrayT` are the types of
+ * `object` and `array`, which a field's options can describe.
+ */
 type NameType<
 	NameT,
 	CustomT extends SchemaCustom,
 	ModeT extends 'input' | 'output',
-	ObjectT
+	ObjectT,
+	ArrayT
 > = NameT extends 'object'
 	? ObjectT
-	: NameT extends keyof TypeNameTypes
-		? TypeNameTypes[NameT]
-		: NameT extends keyof NonNullable<CustomT['schemas']>
-			? SchemaIo<NonNullable<CustomT['schemas']>[NameT], ModeT>
-			: NameT extends keyof NonNullable<CustomT['verifiers']>
-				? VerifierData<NonNullable<CustomT['verifiers']>[NameT]>
-				: NameT extends keyof NonNullable<CustomT['enums']>
-					? EnumValues<NonNullable<CustomT['enums']>[NameT]>
-					: never;
+	: NameT extends 'array'
+		? ArrayT
+		: NameT extends keyof TypeNameTypes
+			? BuiltinType<NameT, ModeT>
+			: NameT extends keyof NonNullable<CustomT['schemas']>
+				? SchemaIo<NonNullable<CustomT['schemas']>[NameT], ModeT>
+				: NameT extends keyof NonNullable<CustomT['verifiers']>
+					? VerifierData<NonNullable<CustomT['verifiers']>[NameT]>
+					: NameT extends keyof NonNullable<CustomT['enums']>
+						? EnumValues<NonNullable<CustomT['enums']>[NameT]>
+						: NameT extends keyof NonNullable<CustomT['types']>
+							? CustomTypeType<NonNullable<CustomT['types']>[NameT], NameT, ModeT>
+							: never;
 
 /** Name in an array spec like `string[]` or `string[]?`. */
 type ArraySpecName<SpecT> = SpecT extends `${infer NameT}[]?`
@@ -83,16 +126,16 @@ type WholeSpecName<SpecT> = SpecT extends `${string}[]` | `${string}[]?`
  * checked against every array spec, so array specs add one array of all their item types.
  * Specs ending with `?` add `undefined`.
  */
-type SpecsType<SpecT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output', ObjectT> =
-	| NameType<WholeSpecName<SpecT>, CustomT, ModeT, ObjectT>
+type SpecsType<SpecT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output', ObjectT, ArrayT> =
+	| NameType<WholeSpecName<SpecT>, CustomT, ModeT, ObjectT, ArrayT>
 	| ([ArraySpecName<SpecT>] extends [never]
 			? never
-			: NameType<ArraySpecName<SpecT>, CustomT, ModeT, ObjectT>[])
+			: NameType<ArraySpecName<SpecT>, CustomT, ModeT, ObjectT, ArrayT>[])
 	| (SpecT extends `${string}?` ? undefined : never);
 
 /**
- * TypeScript type of a field's `object` type: the shape of its `fields` or `schema`, or any
- * object when it has neither.
+ * TypeScript type of a field's `object` type: the shape of its `fields` or `schema`, a record of
+ * its `values`, or any object when it has none of them.
  */
 type ObjectType<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> = FieldT extends {
 	fields: infer NestedT;
@@ -100,7 +143,9 @@ type ObjectType<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'o
 	? FieldsType<NestedT, CustomT, ModeT>
 	: FieldT extends {schema: infer SchemaT}
 		? SchemaIo<SchemaT, ModeT>
-		: TypeNameTypes['object'];
+		: FieldT extends {values: infer ValueT}
+			? Record<string, FieldValue<ValueT, CustomT, ModeT>>
+			: TypeNameTypes['object'];
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 
@@ -118,8 +163,27 @@ type FieldValue<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'o
 	FieldSpecs<FieldT>,
 	CustomT,
 	ModeT,
-	ObjectType<FieldT, CustomT, ModeT>
+	ObjectType<FieldT, CustomT, ModeT>,
+	ArrayType<FieldT, CustomT, ModeT>
 >;
+
+/** TypeScript type of a field's `array` type: a tuple of its `items`, or any array. */
+type ArrayType<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> = FieldT extends {
+	items: infer ItemsT;
+}
+	? TupleType<ItemsT, CustomT, ModeT>
+	: TypeNameTypes['array'];
+
+/** Tuple of item specs. Items whose type accepts `undefined` are optional. */
+type TupleType<
+	ItemsT,
+	CustomT extends SchemaCustom,
+	ModeT extends 'input' | 'output'
+> = ItemsT extends readonly [infer ItemT, ...infer RestT]
+	? undefined extends FieldValue<ItemT, CustomT, ModeT>
+		? [FieldValue<ItemT, CustomT, ModeT>?, ...TupleType<RestT, CustomT, ModeT>]
+		: [FieldValue<ItemT, CustomT, ModeT>, ...TupleType<RestT, CustomT, ModeT>]
+	: [];
 
 type HasDefault<FieldT> = FieldT extends {defaultValue: infer DefaultT}
 	? undefined extends DefaultT

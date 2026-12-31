@@ -68,6 +68,10 @@ const result = userSchema.verify(input);
 * Field `type` is gone. Use `types`.
 * Failed results have `path`, like `['tags', 1]`. Error codes no longer have `verify` or `init.data` in their paths: `schemas:User:verify|empty_schema_object` is now `schemas:User|empty_schema_object`.
 * The constructor throws for unsupported field types and invalid custom types. They used to fail each time `verify` ran.
+* The constructor throws when a field lists a type and a wider type that contains it, like `['string', 'email']` where `email` is a string type, or `['number', 'int']`. The first matching type wins, so the wider type skipped the narrower type's checks. Keep the narrower type.
+* Failed results have `errors`, with every error by default, each with a readable `message`. Set `allErrors: false` to stop at the first error, like before.
+* Verified output uses branded types for narrow types: `int` is `Int`, `uint` is `UInt`, `number` is `FiniteNumber`, and `url` is `Url`. They work anywhere a `number` or `string` does. Code that assigns a plain `number` to a variable typed with them needs a check like `isInt` first.
+* Define format-checked types like phone numbers in `custom.types` with a `base` type and `rules`, in place of verifier functions that check the base type themselves.
 
 ## Type names
 `BigInt`, `float`, and `double` are removed. Use `bigint` and `number`. `datetime`, `json`, `serialized`, and `none` are removed: they had no check and failed for every value. Nested arrays like `int[][]` are not type specs. See [type names](types.md).

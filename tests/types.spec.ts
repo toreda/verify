@@ -1,5 +1,10 @@
 import {
+	type Branded,
+	type FiniteNumber,
 	type Infer,
+	type Int,
+	type UInt,
+	type Url,
 	type InferInput,
 	isOneOf,
 	resultFail,
@@ -87,8 +92,8 @@ describe('Types', () => {
 					tags: string[];
 					role: string;
 					emails: string[];
-					age?: number | undefined;
-					home?: {street: string; zip: string | number} | undefined;
+					age?: UInt | undefined;
+					home?: {street: string; zip: string | Int} | undefined;
 				}
 			>
 		>();
@@ -109,7 +114,7 @@ describe('Types', () => {
 		assertType<
 			Equal<
 				Infer<typeof schema>,
-				{mixed: (string | null)[]; either?: number | string[] | undefined; opt?: string[] | undefined}
+				{mixed: (string | null)[]; either?: Int | string[] | undefined; opt?: string[] | undefined}
 			>
 		>();
 
@@ -191,6 +196,188 @@ describe('Types', () => {
 		const asResult: Result<{a: string}> = result;
 
 		expect(asResult.ok).toBe(false);
+	});
+
+	it(`should infer inline nested objects`, () => {
+		const address = new Schema({
+			name: 'A',
+			fields: {zip: 'string'},
+			transform: (data) => ({postcode: data.zip})
+		});
+		const schema = new Schema({
+			name: 'N',
+			fields: {
+				home: {
+					types: 'object',
+					fields: {
+						street: 'string',
+						unit: 'int?',
+						geo: {types: ['object', 'null'], fields: {lat: 'number'}},
+						kind: {types: 'kind?', defaultValue: 'house'}
+					}
+				},
+				previous: {types: 'object[]?', fields: {zip: 'string'}},
+				work: {types: 'object?', schema: address},
+				loose: 'object'
+			},
+			custom: {enums: {kind: ['house', 'flat']}}
+		});
+		assertType<
+			Equal<
+				Infer<typeof schema>,
+				{
+					home: {
+						street: string;
+						geo: {lat: FiniteNumber} | null;
+						kind: 'house' | 'flat';
+						unit?: Int | undefined;
+					};
+					loose: Record<string, unknown>;
+					previous?: {zip: string}[] | undefined;
+					work?: {postcode: string} | undefined;
+				}
+			>
+		>();
+		assertType<Equal<InferInput<typeof schema>['home']['kind'], 'house' | 'flat' | undefined>>();
+		assertType<Equal<NonNullable<InferInput<typeof schema>['work']>, {zip: string}>>();
+
+		const typo = (): unknown =>
+			// @ts-expect-error - typo in a nested field type.
+			new Schema({name: 'X', fields: {a: {types: 'object', fields: {b: 'strnig'}}}});
+		const unregistered = (): unknown =>
+			// @ts-expect-error - nested fields can only use registered custom types.
+			new Schema({name: 'X', fields: {a: {types: 'object', fields: {b: 'kind'}}}});
+		expect(typo).toThrow();
+		expect(unregistered).toThrow();
+
+		expect(schema.verify({home: {street: 'x', geo: null}, loose: {}}).ok).toBe(true);
+	});
+
+	it(`should infer records`, () => {
+		const schema = new Schema({
+			name: 'R',
+			fields: {
+				scores: {types: 'object', values: 'int'},
+				labels: {types: 'object?', values: ['string', 'null']},
+				notes: {types: 'object', values: 'string?'},
+				roles: {types: 'object', values: 'role'},
+				players: {types: 'object[]', values: {types: 'object', fields: {name: 'string'}}}
+			},
+			custom: {enums: {role: ['admin', 'member']}}
+		});
+		assertType<
+			Equal<
+				Infer<typeof schema>,
+				{
+					scores: Record<string, Int>;
+					notes: Record<string, string | undefined>;
+					roles: Record<string, 'admin' | 'member'>;
+					players: Record<string, {name: string}>[];
+					labels?: Record<string, string | null> | undefined;
+				}
+			>
+		>();
+
+		const typo = (): unknown =>
+			// @ts-expect-error - typo in a record value type.
+			new Schema({name: 'X', fields: {a: {types: 'object', values: 'strnig'}}});
+		expect(typo).toThrow();
+
+		expect(schema.verify({scores: {a: 1}, notes: {}, roles: {}, players: []}).ok).toBe(true);
+	});
+
+	it(`should infer tuples`, () => {
+		const schema = new Schema({
+			name: 'T',
+			fields: {
+				point: {types: 'array', items: ['number', 'number']},
+				range: {types: 'array?', items: ['int', ['int', 'null']]},
+				entry: {types: 'array', items: ['string', 'int?']},
+				path: {types: 'array[]', items: ['number', 'number']},
+				pin: {types: 'array', items: [{types: 'object', fields: {label: 'string'}}, 'kind']},
+				loose: 'array'
+			},
+			custom: {enums: {kind: ['home', 'work']}}
+		});
+		type Out = Infer<typeof schema>;
+		assertType<Equal<Out['point'], [FiniteNumber, FiniteNumber]>>();
+		assertType<Equal<Out['range'], [Int, Int | null] | undefined>>();
+		assertType<Equal<Out['entry'], [string, (Int | undefined)?]>>();
+		assertType<Equal<Out['path'], [FiniteNumber, FiniteNumber][]>>();
+		assertType<Equal<Out['pin'], [{label: string}, 'home' | 'work']>>();
+		assertType<Equal<Out['loose'], unknown[]>>();
+
+		const typo = (): unknown =>
+			// @ts-expect-error - typo in a tuple item type.
+			new Schema({name: 'X', fields: {a: {types: 'array', items: ['int', 'strnig']}}});
+		expect(typo).toThrow();
+
+		expect(
+			schema.verify({point: [1, 2], entry: ['a'], path: [], pin: [{label: 'x'}, 'home'], loose: []}).ok
+		).toBe(true);
+	});
+
+	it(`should infer narrow built-in types as brands in output, and plain types in input`, () => {
+		const schema = new Schema({
+			name: 'B',
+			fields: {n: 'number', i: 'int', u: 'uint?', link: 'url', ids: 'int[]', s: 'string'}
+		});
+		type Out = Infer<typeof schema>;
+		type In = InferInput<typeof schema>;
+		assertType<Equal<Out['n'], FiniteNumber>>();
+		assertType<Equal<Out['i'], Int>>();
+		assertType<Equal<Out['u'], UInt | undefined>>();
+		assertType<Equal<Out['link'], Url>>();
+		assertType<Equal<Out['ids'], Int[]>>();
+		assertType<Equal<Out['s'], string>>();
+		assertType<
+			Equal<In, {n: number; i: number; link: string; ids: number[]; s: string; u?: number | undefined}>
+		>();
+
+		const result = schema.verify({n: 1, i: 2, link: 'https://a.b', ids: [], s: ''});
+		if (result.ok) {
+			const sum: number = result.data.i + result.data.n;
+			// @ts-expect-error - a plain number isn't an Int.
+			const notInt: Int = 5;
+			// @ts-expect-error - a plain string isn't a Url.
+			const notUrl: Url = 'https://a.b';
+			void [sum, notInt, notUrl];
+		}
+		expect(result.ok).toBe(true);
+	});
+
+	it(`should infer custom types as brands named after the type`, () => {
+		const value = new Ruleset<string>().value();
+		const schema = new Schema({
+			name: 'C',
+			fields: {mobile: 'phone', backup: ['phone', 'null'], ports: 'port[]?', zip: 'zip'},
+			custom: {
+				types: {
+					phone: {base: 'string', rules: [value.matches.pattern(/^\+?[0-9]{7,15}$/)]},
+					port: {base: 'uint'},
+					zip: {base: 'string', verify: (v: unknown) => resultOk(String(v).toUpperCase())}
+				}
+			}
+		});
+		type Phone = Branded<string, 'phone'>;
+		type Out = Infer<typeof schema>;
+		assertType<Equal<Out['mobile'], Phone>>();
+		assertType<Equal<Out['backup'], Phone | null>>();
+		assertType<Equal<Out['ports'], Branded<UInt, 'port'>[] | undefined>>();
+		assertType<Equal<Out['zip'], Branded<string, 'zip'>>>();
+		assertType<Equal<InferInput<typeof schema>['mobile'], string>>();
+		assertType<Equal<InferInput<typeof schema>['ports'], number[] | undefined>>();
+
+		const result = schema.verify({mobile: '5551234567', backup: null, zip: 'ab1'});
+		if (result.ok) {
+			const text: string = result.data.mobile;
+			// @ts-expect-error - a plain string isn't a phone.
+			const phone: Phone = 'x';
+			// @ts-expect-error - one brand isn't another.
+			const zip: Branded<string, 'zip'> = result.data.mobile;
+			void [text, phone, zip];
+		}
+		expect(result.ok).toBe(true);
 	});
 
 	it(`should reject unknown field types`, () => {

@@ -45,6 +45,19 @@ export interface SchemaFieldConfig<NameT extends string = TypeName> {
 	 * `{types: 'object[]', schema: addressSchema}`. Any `Schema` works, without registering it.
 	 */
 	schema?: CustomSchema;
+	/**
+	 * Spec every value must match, for a field with an `object` type used as a record: an object
+	 * with any keys, like `{types: 'object', values: 'int'}` for `Record<string, number>`. Values
+	 * are verified like fields, so this can be any field spec except one with a default value.
+	 */
+	values?: SchemaFieldSpec<NameT>;
+	/**
+	 * Spec of each item, for a field with an `array` type used as a tuple, like
+	 * `{types: 'array', items: ['string', 'int?']}` for `[string, number?]`. Items are verified like
+	 * fields. Items with a `?` type are optional, and only the last items can be. Arrays with more
+	 * items fail.
+	 */
+	items?: readonly SchemaFieldSpec<NameT>[];
 }
 
 /**

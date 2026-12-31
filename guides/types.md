@@ -1,23 +1,25 @@
 # Type names
 One list of type names is used everywhere types are named: schema fields, `is.type`, `must.match.type`, `must.match.atLeastOneType`, and `must.havePropertyWithType`. It's exported as `typeNames`, and `TypeName` is its type.
 
+TypeScript types narrower than a TypeScript primitive are brands in verified output, like `Int` for `int`. Brands work anywhere their base type does, but a plain `number` isn't an `Int`, so values must be verified first. Input types use the plain type, like `number`.
+
 | Name | Matches | TypeScript type |
 | --- | --- | --- |
-| `array` | any array | `unknown[]` |
+| `array` | any array. With schema field `items`, an array with those items. | `unknown[]`, or a tuple of the items' types |
 | `bigint` | a `bigint` | `bigint` |
 | `boolean` | `true` or `false`. No coercion. | `boolean` |
 | `function` | a function | `(...args: never[]) => unknown` |
-| `int` | a finite integer | `number` |
+| `int` | a finite integer | `Int` |
 | `iterable` | a string, array, `Map`, `Set`, or other iterable value | `Iterable<unknown>` |
 | `null` | `null` | `null` |
-| `number` | a finite number. Never `NaN`, `Infinity`, or `-Infinity`. | `number` |
-| `object` | an object that isn't `null` or an array | `Record<string, unknown>` |
+| `number` | a finite number. Never `NaN`, `Infinity`, or `-Infinity`. | `FiniteNumber` |
+| `object` | an object that isn't `null` or an array. With schema field `fields` or `schema`, a plain object with those fields. With `values`, a plain object whose values all match. | `Record<string, unknown>`, the nested fields' type, or `Record<string, V>` |
 | `string` | a string | `string` |
 | `symbol` | a symbol | `symbol` |
 | `time` | a `Time` object from `@toreda/time` | `TimeLike` |
-| `uint` | a finite integer, `0` or greater | `number` |
+| `uint` | a finite integer, `0` or greater | `UInt` |
 | `undefined` | `undefined` | `undefined` |
-| `url` | an absolute `http` or `https` URL, with the same rules as `verifyUrl`. Surrounding whitespace fails. | `string` |
+| `url` | an absolute `http` or `https` URL, with the same rules as `verifyUrl`. Surrounding whitespace fails. | `Url` |
 
 ## Operators
 A type spec is a type name with optional operators:

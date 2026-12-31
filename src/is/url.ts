@@ -1,3 +1,4 @@
+import {type Url} from '../brand';
 import {verifyUrl} from '../verify/url';
 
 /**
@@ -8,6 +9,6 @@ import {verifyUrl} from '../verify/url';
  *
  * @category Matcher Predicate Functions
  */
-export function isUrl(value: unknown): value is string {
+export function isUrl(value: unknown): value is Url {
 	return verifyUrl(value, {notrim: true}).ok;
 }

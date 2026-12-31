@@ -5,7 +5,7 @@
 # `@toreda/verify`
 Type-safe validation for TypeScript. Define object schemas and get their types inferred, write rules that read like plain English, and use standalone checks that get the edge cases right.
 
-* **Inferred types.** A schema's output type comes from its fields, including enums like `'admin' | 'member'`. Typos in field types are compile errors.
+* **Inferred types that stay narrow.** A schema's output type comes from its fields. A `uint` field is a `UInt`, an enum is `'admin' | 'member'`, and a custom type like `phone` is its own type, so a plain `string` can't be passed where a verified `phone` is expected. Typos in field types are compile errors.
 * **Typed rules.** `value.is.greaterThan(0).and.is.lessThan(100)`. Matchers a value type can't use, like `greaterThan` on a `string`, are compile errors.
 * **Standard Schema.** Schemas and rulesets work with libraries that accept [Standard Schema](https://standardschema.dev), like tRPC, TanStack Form, react-hook-form, and Hono.
 * **Every error at once, in words.** Schemas check every field, array item, and nested object, and return each error with its path and a readable message like `Expected a string, received an integer`.
@@ -38,7 +38,7 @@ const userSchema = new Schema({
 });
 
 type User = Infer<typeof userSchema>;
-// {id: string; email: string | null; tags: string[]; role: 'admin' | 'member'; age?: number}
+// {id: string; email: string | null; tags: string[]; role: 'admin' | 'member'; age?: UInt}
 
 const result = userSchema.verify(input);
 if (result.ok) {
@@ -85,7 +85,7 @@ Schemas, rulesets, and checks all return a frozen `Result`. Checking `ok` narrow
 Use `@toreda/verify` for synchronous validation with strict defaults and readable rules, in projects that want few dependencies. Schemas verify JSON-like data: plain objects, arrays, and the built-in [type names](guides/types.md). If you need async validation, value coercion, or a large ecosystem of plugins, a library like Zod or Valibot is a better fit. Both work alongside this one through Standard Schema.
 
 ## Guides
-* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested schemas, custom types, and rules.
+* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, custom types, and rules.
 * [Rulesets](guides/rulesets.md): writing rules, chaining with `and` / `or`, every matcher, and reports.
 * [Type names](guides/types.md): the built-in type names used by schemas and type rules.
 * [Checks and predicates](guides/checks.md): `verify*` checks and `is*` type guards.

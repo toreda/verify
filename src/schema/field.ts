@@ -23,6 +23,10 @@ export class SchemaField {
 	public readonly nestedFields: unknown;
 	/** Schema of the field's `object` type, as written. `undefined` when not set. */
 	public readonly nestedSchema: unknown;
+	/** Spec of each value when the field's `object` type is a record, as written. */
+	public readonly recordValues: unknown;
+	/** Spec of each item when the field's `array` type is a tuple, as written. */
+	public readonly tupleItems: unknown;
 
 	constructor(name: string, spec: SchemaFieldSpec<string>) {
 		this.name = name;
@@ -50,6 +54,8 @@ export class SchemaField {
 		this.message = typeof config.message === 'string' && config.message !== '' ? config.message : null;
 		this.nestedFields = config.fields;
 		this.nestedSchema = config.schema;
+		this.recordValues = config.values;
+		this.tupleItems = config.items;
 
 		if (Array.isArray(config.rules)) {
 			this.ruleset.add(...config.rules);

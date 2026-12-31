@@ -1,5 +1,5 @@
 import {type LogLike} from '@toreda/shared-types';
-import {CustomTypes} from './custom/types';
+import {type CustomTypeDef, CustomTypes} from './custom/types';
 import {isDataObject} from './is/data/object';
 import {objectSet} from './object/set';
 import Defaults from './defaults';
@@ -13,7 +13,7 @@ import {
 } from './schema/custom';
 import {schemaError} from './schema/error';
 import {SchemaField} from './schema/field';
-import {type SchemaFields} from './schema/fields';
+import {type SchemaFields, type SchemaFieldSpec} from './schema/fields';
 import {type SchemaFieldsInput, type SchemaFieldsOutput} from './schema/infer';
 import {type SchemaInit} from './schema/init';
 import {
@@ -41,6 +41,28 @@ type SchemaPath = (string | number)[];
 type Checked = {ok: true; data: unknown} | {ok: false; errors: SchemaError[]; typeMismatch?: boolean};
 
 const UNVERIFIABLE = 'Could not be verified';
+
+/**
+ * Built-in types each built-in type is part of: every `uint` is an `int` and a `number`, and
+ * every `url` is a `string` and an `iterable`.
+ */
+const builtinWider: Readonly<Record<TypeName, readonly TypeName[]>> = {
+	array: ['iterable'],
+	bigint: [],
+	boolean: [],
+	function: [],
+	int: ['number'],
+	iterable: [],
+	null: [],
+	number: [],
+	object: [],
+	string: ['iterable'],
+	symbol: [],
+	time: ['object'],
+	uint: ['int', 'number'],
+	undefined: [],
+	url: ['string', 'iterable']
+};
 
 /**
  * Verifies objects field by field. Field types are checked when the schema is created, and the
@@ -88,8 +110,12 @@ export class Schema<
 	public readonly log: LogLike | null;
 	public readonly '~standard': StandardSchemaV1.Props<SchemaFieldsInput<FieldsT, CustomT>, OutputT>;
 	private readonly custom: CustomTypes;
-	/** Schemas that verify the `object` type of fields with `fields` or `schema`, by field name. */
-	private readonly objectSchemas: Map<string, CustomSchema>;
+	/** Schemas that verify the `object` type of fields with `fields` or `schema`. */
+	private readonly objectSchemas: Map<SchemaField, CustomSchema>;
+	/** Field each value must match, for fields whose `object` type is a record. */
+	private readonly recordValues: Map<SchemaField, SchemaField>;
+	/** Field for each item, for fields whose `array` type is a tuple. */
+	private readonly tupleItems: Map<SchemaField, SchemaField[]>;
 	private readonly transform: ((data: SchemaFieldsOutput<FieldsT, CustomT>) => OutputT) | null;
 
 	/**
@@ -103,7 +129,9 @@ export class Schema<
 		this.log = init?.log ?? null;
 		this.transform = typeof init?.transform === 'function' ? init.transform : null;
 		this.custom = new CustomTypes(this.name, init?.custom);
-		this.objectSchemas = new Map<string, CustomSchema>();
+		this.objectSchemas = new Map<SchemaField, CustomSchema>();
+		this.recordValues = new Map<SchemaField, SchemaField>();
+		this.tupleItems = new Map<SchemaField, SchemaField[]>();
 		this.fields = this.mkFields(init?.fields, init?.custom);
 
 		this.verify = this.verify.bind(this);
@@ -135,35 +163,189 @@ export class Schema<
 		const result = new Map<string, SchemaField>();
 
 		for (const [name, spec] of Object.entries(fields)) {
-			const prefix = `Schema '${this.name}' field '${name}'`;
 			if (name === '') {
 				throw new Error(`Schema '${this.name}' has a field with an empty name.`);
 			}
 
-			const field = new SchemaField(name, spec as FieldsT[string]);
-			if (field.types.length === 0) {
-				throw new Error(`${prefix} has no types.`);
-			}
-
-			field.parsed.forEach((type, i) => {
-				if (!type) {
-					throw new Error(`${prefix} has an invalid type '${field.types[i]}'.`);
-				}
-
-				if (!this.supportsType(type.name)) {
-					throw new Error(`${prefix} has unsupported type '${type.name}'.`);
-				}
-			});
-
-			const objectSchema = this.mkObjectSchema(prefix, field, custom);
-			if (objectSchema) {
-				this.objectSchemas.set(name, objectSchema);
-			}
-
-			result.set(name, field);
+			result.set(name, this.mkField(`Schema '${this.name}' field '${name}'`, name, spec, custom));
 		}
 
 		return result;
+	}
+
+	/**
+	 * Create a field from its spec and check it. Also creates what its `object` type needs: the
+	 * schema for its `fields` or `schema`, or the field for its record `values`.
+	 * @param prefix		Start of constructor error messages, naming the field.
+	 */
+	private mkField(
+		prefix: string,
+		name: string,
+		spec: unknown,
+		custom: SchemaCustom | undefined
+	): SchemaField {
+		const field = new SchemaField(name, spec as SchemaFieldSpec<string>);
+		if (field.types.length === 0) {
+			throw new Error(`${prefix} has no types.`);
+		}
+
+		field.parsed.forEach((type, i) => {
+			if (!type) {
+				throw new Error(`${prefix} has an invalid type '${field.types[i]}'.`);
+			}
+
+			if (!this.supportsType(type.name)) {
+				throw new Error(`${prefix} has unsupported type '${type.name}'.`);
+			}
+		});
+
+		this.checkOverlap(prefix, field);
+
+		if (field.tupleItems !== undefined) {
+			this.tupleItems.set(field, this.mkTupleItems(prefix, field, custom));
+		}
+
+		const options: string[] = [];
+		if (field.nestedFields !== undefined) {
+			options.push('fields');
+		}
+		if (field.nestedSchema !== undefined) {
+			options.push('a schema');
+		}
+		if (field.recordValues !== undefined) {
+			options.push('values');
+		}
+
+		if (options.length === 0) {
+			return field;
+		}
+
+		if (options.length > 1) {
+			const listed =
+				options.length === 2 ? `both ${options.join(' and ')}` : 'fields, a schema, and values';
+			throw new Error(`${prefix} has ${listed}. Use one.`);
+		}
+
+		if (!field.parsed.some((type) => type?.name === 'object')) {
+			throw new Error(`${prefix} has ${options[0]} but no 'object' type.`);
+		}
+
+		if (field.recordValues !== undefined) {
+			const valueField = this.mkField(`${prefix} values`, name, field.recordValues, custom);
+			if (valueField.defaultValue !== undefined) {
+				throw new Error(`${prefix} values can't have a default value.`);
+			}
+
+			this.recordValues.set(field, valueField);
+			return field;
+		}
+
+		this.objectSchemas.set(field, this.mkObjectSchema(prefix, field, custom));
+		return field;
+	}
+
+	/**
+	 * Throw when a field lists a type and a wider type that contains it, like `string` and
+	 * `phone`. Types are tried in order and the first match wins, so the wider type would accept
+	 * every value the narrower one should check, in either order.
+	 */
+	private checkOverlap(prefix: string, field: SchemaField): void {
+		const types = field.parsed.filter((type): type is TypeSpecParsed => type !== null);
+
+		for (const a of types) {
+			for (const b of types) {
+				if (a !== b && a.array === b.array && this.containsType(a.name, b.name, field)) {
+					throw new Error(
+						`${prefix} lists '${a.name}' and '${b.name}'. Every '${b.name}' value is also a ` +
+							`'${a.name}' value, so the field would accept any '${a.name}' without checking it ` +
+							`as a '${b.name}'. List only one of them.`
+					);
+				}
+			}
+		}
+
+		// Arrays matching no item type are checked as a whole, so these accept any array.
+		const item = types.find((type) => type.array);
+		const whole = types.find(
+			(type) =>
+				!type.array &&
+				(type.name === 'iterable' || (type.name === 'array' && field.tupleItems === undefined))
+		);
+		if (item && whole) {
+			throw new Error(
+				`${prefix} lists '${whole.name}' and '${item.name}[]'. Every array is also a ` +
+					`'${whole.name}' value, so the field would accept any array without checking its items. ` +
+					`List only one of them.`
+			);
+		}
+	}
+
+	/**
+	 * `true` when every value of type `sub` is also a value of type `sup`.
+	 */
+	private containsType(sup: string, sub: string, field: SchemaField): boolean {
+		if (sup === sub || !isTypeName(sup)) {
+			return false;
+		}
+
+		// `object` with `fields`, `schema`, or `values` describes one shape, not every object.
+		const shaped =
+			field.nestedFields !== undefined ||
+			field.nestedSchema !== undefined ||
+			field.recordValues !== undefined;
+		if (sup === 'object' && shaped) {
+			return false;
+		}
+
+		if (isTypeName(sub)) {
+			return builtinWider[sub].includes(sup);
+		}
+
+		const values = this.custom.enums.get(sub);
+		if (values) {
+			return [...values].every((value) => typeCheck(sup, value));
+		}
+
+		const def = this.custom.types.get(sub);
+		if (def) {
+			return sup === def.base || builtinWider[def.base].includes(sup);
+		}
+
+		return sup === 'object' && this.custom.schemas.has(sub);
+	}
+
+	/**
+	 * Create the fields for a tuple's items and check them.
+	 */
+	private mkTupleItems(
+		prefix: string,
+		field: SchemaField,
+		custom: SchemaCustom | undefined
+	): SchemaField[] {
+		if (!field.parsed.some((type) => type?.name === 'array')) {
+			throw new Error(`${prefix} has items but no 'array' type.`);
+		}
+
+		if (!Array.isArray(field.tupleItems) || field.tupleItems.length === 0) {
+			throw new Error(`${prefix} items must be a list of item specs.`);
+		}
+
+		const items = field.tupleItems.map((spec, i) =>
+			this.mkField(`${prefix} item ${i}`, field.name, spec, custom)
+		);
+
+		items.forEach((item, i) => {
+			if (item.defaultValue !== undefined) {
+				throw new Error(`${prefix} item ${i} can't have a default value.`);
+			}
+
+			// Like TypeScript tuples, only the last items can be optional.
+			if (!item.optional && i > 0 && items[i - 1].optional) {
+				throw new Error(`${prefix} item ${i} is required after an optional item.`);
+			}
+		});
+
+		return items;
 	}
 
 	/**
@@ -174,22 +356,8 @@ export class Schema<
 		prefix: string,
 		field: SchemaField,
 		custom: SchemaCustom | undefined
-	): CustomSchema | null {
-		const hasFields = field.nestedFields !== undefined;
-		const hasSchema = field.nestedSchema !== undefined;
-		if (!hasFields && !hasSchema) {
-			return null;
-		}
-
-		if (hasFields && hasSchema) {
-			throw new Error(`${prefix} has both fields and a schema. Use one.`);
-		}
-
-		if (!field.parsed.some((type) => type?.name === 'object')) {
-			throw new Error(`${prefix} has ${hasFields ? 'fields' : 'a schema'} but no 'object' type.`);
-		}
-
-		if (hasSchema) {
+	): CustomSchema {
+		if (field.nestedSchema !== undefined) {
 			const schema = field.nestedSchema as CustomSchema | null;
 			if (typeof schema?.verifyAt !== 'function') {
 				throw new Error(`${prefix} schema is not a schema.`);
@@ -511,7 +679,7 @@ export class Schema<
 		let schemaFail: Checked | null = null;
 
 		for (const type of types) {
-			const result = this.verifyValue(type.name, value, path, at, this.objectSchemas.get(field.name));
+			const result = this.verifyValue(type.name, value, path, at, field);
 
 			// Greedy: use the result from the first type that passes.
 			if (result.ok) {
@@ -522,10 +690,14 @@ export class Schema<
 
 			// An object that fails a child schema failed inside that schema. That error says more
 			// than a type mismatch from another type in the union.
-			const isSchemaType =
-				this.custom.schemas.has(type.name) ||
-				(type.name === 'object' && this.objectSchemas.has(field.name));
-			if (!schemaFail && isDataObject(value) && isSchemaType) {
+			// Same for a value of the right kind that fails a shape the field describes.
+			const failedShape =
+				(isDataObject(value) &&
+					(this.custom.schemas.has(type.name) ||
+						(type.name === 'object' &&
+							(this.objectSchemas.has(field) || this.recordValues.has(field))))) ||
+				(Array.isArray(value) && type.name === 'array' && this.tupleItems.has(field));
+			if (!schemaFail && failedShape) {
 				schemaFail = result;
 			}
 		}
@@ -559,18 +731,33 @@ export class Schema<
 
 	/**
 	 * Verify `value` against one built-in or custom type.
-	 * @param objectSchema		(optional) Schema for the `object` type, from the field's `fields` or
-	 *							`schema`.
+	 * @param field		(optional) Field being verified. Its `fields`, `schema`, or `values` describe
+	 *					its `object` type.
 	 */
 	private verifyValue(
 		name: string,
 		value: unknown,
 		path: SchemaPath,
 		at: SchemaAt,
-		objectSchema?: CustomSchema
+		field?: SchemaField
 	): Checked {
-		if (name === 'object' && objectSchema) {
-			return this.verifyNested(objectSchema, value, path, at);
+		if (name === 'array' && field) {
+			const items = this.tupleItems.get(field);
+			if (items) {
+				return this.verifyTuple(items, value, path, at);
+			}
+		}
+
+		if (name === 'object' && field) {
+			const objectSchema = this.objectSchemas.get(field);
+			if (objectSchema) {
+				return this.verifyNested(objectSchema, value, path, at);
+			}
+
+			const valueField = this.recordValues.get(field);
+			if (valueField) {
+				return this.verifyRecord(valueField, value, path, at);
+			}
 		}
 
 		if (isTypeName(name)) {
@@ -582,6 +769,11 @@ export class Schema<
 		const schema = this.custom.schemas.get(name);
 		if (schema) {
 			return this.verifyNested(schema, value, path, at);
+		}
+
+		const def = this.custom.types.get(name);
+		if (def) {
+			return this.verifyCustomType(name, def, value, path, at);
 		}
 
 		const values = this.custom.enums.get(name);
@@ -620,6 +812,122 @@ export class Schema<
 		});
 
 		return result.ok ? {ok: true, data: result.data} : {ok: false, errors: [...result.errors]};
+	}
+
+	/**
+	 * Verify a record: each of the object's own keys has a value matching `valueField`. Output is
+	 * a new object with the verified values. Keys with `undefined` values the field accepts are
+	 * left out, like absent optional fields.
+	 */
+	private verifyRecord(valueField: SchemaField, value: unknown, path: SchemaPath, at: SchemaAt): Checked {
+		if (!isDataObject(value)) {
+			return this.mismatch(at, 'value_does_not_contain_schema_data', path, valueTypeLabel(value));
+		}
+
+		const all = this.collectsAll(at);
+		const output: Record<string, unknown> = {};
+		const errors: SchemaError[] = [];
+
+		for (const key of Object.keys(value)) {
+			const keyPath = [...path, key];
+			const verified = this.verifyField(valueField, value[key], keyPath, at);
+			if (!verified.ok) {
+				errors.push(...this.withFieldMessage(valueField, keyPath, verified.errors));
+				if (!all) {
+					break;
+				}
+
+				continue;
+			}
+
+			if (verified.data !== undefined) {
+				objectSet(output, key, verified.data);
+			}
+		}
+
+		return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: output};
+	}
+
+	/**
+	 * Verify a tuple: each item matches the field at its index. Missing required items fail, and
+	 * so do arrays with more items. Output is a new array the same length as the input.
+	 */
+	private verifyTuple(
+		items: readonly SchemaField[],
+		value: unknown,
+		path: SchemaPath,
+		at: SchemaAt
+	): Checked {
+		if (!Array.isArray(value)) {
+			return this.mismatch(at, `field_does_not_support_value_type:${valueTypeLabel(value)}`, path);
+		}
+
+		if (value.length > items.length) {
+			const count = value.length;
+			const max = items.length;
+			return this.failed(
+				at,
+				`tuple_item_count_${count}_exceeds_max_${max}`,
+				path,
+				`Expected at most ${max} ${max === 1 ? 'item' : 'items'}, received ${count}`
+			);
+		}
+
+		const all = this.collectsAll(at);
+		const output: unknown[] = [];
+		const errors: SchemaError[] = [];
+
+		for (let i = 0; i < items.length; i++) {
+			const itemPath = [...path, i];
+			const verified = this.verifyField(items[i], value[i], itemPath, at);
+			if (!verified.ok) {
+				errors.push(...this.withFieldMessage(items[i], itemPath, verified.errors));
+				if (!all) {
+					break;
+				}
+
+				continue;
+			}
+
+			if (i < value.length) {
+				output.push(verified.data);
+			}
+		}
+
+		return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: output};
+	}
+
+	/**
+	 * Verify a custom type: `value` must match its base type, pass its rules, then pass its
+	 * `verify` function when it has one.
+	 */
+	private verifyCustomType(
+		name: string,
+		def: CustomTypeDef,
+		value: unknown,
+		path: SchemaPath,
+		at: SchemaAt
+	): Checked {
+		if (!typeCheck(def.base, value)) {
+			return this.mismatch(at, `field_does_not_support_value_type:${valueTypeLabel(value)}`, path);
+		}
+
+		if (def.ruleset.size() > 0) {
+			const result = def.ruleset.verify(value, {valueLabel: name, omitValues: true});
+			if (!result.ok) {
+				// `rules_` codes mean a rule failed. Other codes are exceptions.
+				const code = result.errorCode.startsWith('rules_')
+					? `custom_type_rules_fail:${name}:[${result.report.failedMatchers.join(',')}]`
+					: result.errorCode;
+				return this.failed(at, code, path, `Invalid ${name}`);
+			}
+		}
+
+		if (def.verify) {
+			return this.verifyCustomValue(name, def.verify, value, path, at);
+		}
+
+		return {ok: true, data: value};
 	}
 
 	private verifyCustomValue(

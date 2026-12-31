@@ -28,8 +28,10 @@ export {
 	type CustomSchema,
 	type CustomTypeVerifier,
 	type SchemaCustom,
+	type SchemaCustomType,
 	type SchemaEnumValue
 } from './schema/custom';
+export {type Branded, type Url} from './brand';
 export {
 	type SchemaFieldConfig,
 	type SchemaFields,
@@ -42,6 +44,7 @@ export {
 	type SchemaFieldsInput,
 	type SchemaFieldsOutput,
 	type TimeLike,
+	type TypeNameInputTypes,
 	type TypeNameTypes
 } from './schema/infer';
 export {type SchemaInit} from './schema/init';

@@ -5,7 +5,7 @@ import {valueTypeLabel} from '../src/value/type/label';
 import {type SampleData, SampleSchema} from './_data/schema';
 import {Tracer} from '../src/tracer';
 import {type SchemaInit} from '../src';
-import {type Primitive} from '@toreda/types';
+import {type Primitive} from '@toreda/shared-types';
 import {schemaFieldValueType} from '../src/schema/field/value/type';
 
 const EMPTY_OBJECT = {};

@@ -10,7 +10,7 @@ import {
 import {schemaError} from '../../src/schema/error';
 import {Tracer} from '../../src/tracer';
 import {type SchemaInit} from '../../src';
-import {type Primitive} from '@toreda/types';
+import {type Primitive} from '@toreda/shared-types';
 
 const EMPTY_STRING = '';
 

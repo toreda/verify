@@ -21,6 +21,13 @@ describe('verifyStringId', () => {
 		expect(result.errorCode()).toBe(errorMkCode('missing_arg', 'id', ['arg']));
 	});
 
+	it(`should fail when id arg is not a string`, () => {
+		const result = verifyStringId(10 as any, VALUE);
+
+		expect(result.success()).toBe(false);
+		expect(result.errorCode()).toBe(errorMkCode('bad_arg_format', 'id', ['arg']));
+	});
+
 	it(`should fail when value arg is undefined`, () => {
 		const result = verifyStringId(ID, undefined as any, {
 			valueLabel: VAR_LABEL

@@ -1,7 +1,7 @@
 import {Levels, Log} from '@toreda/log';
 import {CustomTypes} from '../../src/custom/types';
 import {type SampleData, SimpleSchema} from '../_data/schema';
-import {type Primitive} from '@toreda/types';
+import {type Primitive} from '@toreda/shared-types';
 import {type CustomTypeVerifier} from '../../src/custom/type/verifier';
 import {Fate} from '@toreda/fate';
 import {type SchemaInit} from '../../src/schema/init';

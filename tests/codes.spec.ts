@@ -6,6 +6,10 @@ const ITEMS: {
 	code: Code;
 }[] = [
 	{
+		method: Codes.badArgFormat,
+		code: 'bad_arg_format'
+	},
+	{
 		method: Codes.badContent,
 		code: 'bad_content'
 	},

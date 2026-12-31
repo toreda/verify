@@ -1,6 +1,6 @@
 import {Log} from '@toreda/log';
 import {Schema} from '../../src/schema';
-import {type Primitive} from '@toreda/types';
+import {type Primitive} from '@toreda/shared-types';
 import {type SchemaData} from '../../src/schema/data';
 import {type SchemaInit} from '../../src/schema/init';
 import {type SchemaOptions} from '../../src/schema/options';

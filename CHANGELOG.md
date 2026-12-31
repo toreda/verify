@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+* `verifyUrl` flag `schemes` sets the allowed URL schemes, e.g. `{schemes: ['https', 'myapp']}` to allow deep links. Letter case and a trailing `:` are ignored. URLs with schemes other than `http`, `https`, `ws`, `wss`, and `ftp` don't need a host, so `myapp:open` and `mailto:a@example.com` pass when their scheme is allowed. Flags type `VerifyUrlFlags` is exported.
 * Schema option `strict` now works. When `true`, input keys without a matching schema field fail verification with `unknown_field`.
 * Schema field `defaultValue` is used in verified output when an optional field is absent from input. The default is verified against the field's types and rules.
 * Custom type verifier functions can be registered in schema init with `custom.verifiers`.
@@ -23,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * HTML5 tags `a`, `abbr`, `address`, `datalist`, `dd`, `math`, `search`, and `slot`, and the HTML 4 tags `acronym`, `applet`, `big`, `center`, and `isindex`. The list already had other HTML 4 tags like `font`.
 
 ### Changed
+* **Breaking:** `ok()` on results from `ruleset.verify`, `rule.verify`, statement and matcher `verify`, and the `verify` executor is `true` only when the outcome is `pass`. It was `true` whenever verification finished without an exception, even when rules failed, so `if (result.ok())` accepted invalid values. Check `errorCode()` to tell an exception apart from a failed rule.
+* **Breaking:** `verifyUrl` checks that the value is an absolute URL using an allowed scheme. It only checked the length of the string, so values like `'not a url'` and `'javascript:alert(1)'` passed. Only `http` and `https` are allowed by default. Values are trimmed unless flag `notrim` is `true`. Values with whitespace, control characters, or backslashes fail, and so do `http`, `https`, `ws`, `wss`, `ftp`, and `file` URLs without exactly `//` after the scheme, like `https:example.com` and `https:///example.com`. Schemes that aren't allowed fail with `unsupported_value`.
+* `verifyUrl` default max length is 2048 characters instead of 100.
 * **Breaking:** Schema array types are enforced. Fields with type `type[]` only accept arrays and fields with type `type` no longer accept arrays. Array items match array types only, so `null` items need `null[]`.
 * **Breaking:** Schema constructor throws when a field name is empty or used by more than one field.
 * **Breaking:** Schema data objects must be plain objects or class instances. Built-in object types like `Date` and `Map` are rejected.
@@ -60,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `ruleset.value()` returns a `Rule`. Each use of `is`, `must`, `has`, `contains`, `does`, or `matches` adds a new statement to it.
 
 ### Fixed
+* `Codes.badArgFormat()` returns `bad_arg_format` instead of `missing` when no custom code is set. `verifyStringId` uses it when the `id` argument is not a string.
 * Optional type operator `?` now makes a field optional. `type[]?` is parsed as an optional array.
 * `schema.verify` returns a failed result instead of throwing when called without arguments or when a field name is empty.
 * Schema fields named after inherited object members like `toString` no longer read the inherited member as the field value.
@@ -101,6 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.14.0] - 2026-09-14
 
 ## Dependencies
+* Removed `@toreda/types`. Types it provided now come from `@toreda/shared-types`, which replaced it. Published type declarations imported `@toreda/types`, but it was only a dev dependency, so consumers got `Cannot find module '@toreda/types'` errors or `any` types.
 * Updated typescript to `v6`. Project is not yet ready for `v7` migration even though `v7` is available.
 * Updated `@toreda/eslint` from `2.2.0` -> `3.1.0` which fixes `eslint` errors on build and cases where linting is skipped during build.
 

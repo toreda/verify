@@ -174,7 +174,7 @@ describe('MatcherCallable', () => {
 				});
 
 				const result = await custom.verify('aaa');
-				expect(result.ok()).toBe(true);
+				expect(result.ok()).toBe(false);
 				expect(result.data?.outcome).toBe('fail');
 				expect(result.errorCode()).toBe(EMPTY_STRING);
 			});

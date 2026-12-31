@@ -47,7 +47,7 @@ const value = ruleset.value();
 3. Add a rule to the empty ruleset using `ruleset.add(ruleset.value().must.be.equalTo('cheese'));`
 
 ## Reading results
-`ruleset.verify(input)` is async and returns a `Fate<VerifierResult>` from [`@toreda/fate`](https://www.npmjs.com/package/@toreda/fate). Call `ok()` to determine the overall outcome, and inspect `data` for per-rule counts.
+`ruleset.verify(input)` is async and returns a `Fate<VerifierResult>` from [`@toreda/fate`](https://www.npmjs.com/package/@toreda/fate). `ok()` is `true` only when the input passed every rule. `data.outcome` is `'pass'`, `'fail'`, `'error'`, or `'skip'`, and `errorCode()` is set when verification threw instead of failing a rule.
 
 ```typescript
 const ruleset = new Ruleset<number>();
@@ -418,14 +418,31 @@ const result = verifyStringId('user_id', 'usr-a97x', {
 // result.ok() -> true, result.data -> 'usr-a97x'
 ```
 ## `verifyUrl`
-Configurable validator for URL values.
+Check that `value` is an absolute URL using an allowed scheme. Only `http` and `https` are allowed unless flag `schemes` is set. Letter case and a trailing `:` are ignored in `schemes`.
+
+* `http`, `https`, `ws`, `wss`, and `ftp` URLs need a host. URLs with other schemes, like deep links (`myapp:open`) and `mailto:a@example.com`, don't.
+* `http`, `https`, `ws`, `wss`, `ftp`, and `file` URLs need exactly `//` after the scheme, so `https:example.com` and `https:///example.com` fail.
+* Values with whitespace, control characters, or backslashes fail. Values are trimmed first unless flag `notrim` is `true`.
+* Length defaults to 1 to 2048 characters and can be set with `length: {min, max}`.
+
+Allowing `javascript` or `data` lets URLs run scripts when used as links.
+
 ```typescript
 const result = verifyUrl('https://www.toreda.com');
 // result.ok() -> true, result.data -> 'https://www.toreda.com'
 
 const result2 = verifyUrl('not a url');
-// result2.ok() -> false
+// result2.ok() -> false, result2.errorCode() -> 'bad_format'
+
+const result3 = verifyUrl('javascript:alert(1)');
+// result3.ok() -> false, result3.errorCode() -> 'unsupported_value'
+
+// Allow deep links for your app alongside https.
+const result4 = verifyUrl('myapp://open?id=42', {schemes: ['https', 'myapp']});
+// result4.ok() -> true
 ```
+
+Error codes: `missing`, `bad_format`, `unsupported_value` (scheme not allowed), `too_short`, `too_long`, and `bad_arg_format` (`schemes` is empty or has an invalid scheme name).
 
 &nbsp;
 

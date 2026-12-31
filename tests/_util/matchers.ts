@@ -51,8 +51,11 @@ export function matcherGroupTests(groups: MatcherGroup[]): void {
 
 					const result = await ruleset.verify(testCase.input);
 
+					// `ok()` is true only when verification passed without an error.
 					const expectedFateResult =
-						typeof testCase.fateResult === 'boolean' ? testCase.fateResult : true;
+						typeof testCase.fateResult === 'boolean'
+							? testCase.fateResult
+							: !testCase.errorCode && testCase.outcome === 'pass';
 
 					if (testCase.errorCode) {
 						expect(result.errorCode()).toBe(testCase.errorCode);

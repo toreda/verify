@@ -1,4 +1,4 @@
-import {type Primitive} from '@toreda/types';
+import {type Primitive} from '@toreda/shared-types';
 import {type SchemaData} from '../../src';
 import {Schema} from '../../src/schema';
 import {Log} from '@toreda/log';

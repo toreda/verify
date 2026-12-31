@@ -178,3 +178,4 @@ export {verifyBoolean} from './verify/boolean';
 export {verifySchemaFieldContent} from './verify/schema/field/content';
 export {verifyStringId} from './verify/string/id';
 export {verifyUrl} from './verify/url';
+export {type VerifyUrlFlags} from './verify/url/flags';

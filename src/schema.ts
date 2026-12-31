@@ -244,7 +244,7 @@ export class Schema<DataT, InputT extends SchemaData<DataT>, TransformedT = Inpu
 					valueLabel: itemPath.current()
 				});
 
-				if (!result.ok()) {
+				if (result.errorCode()) {
 					return fate.setErrorCode(schemaError(result.errorCode(), itemPath.current()));
 				}
 

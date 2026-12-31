@@ -1,197 +1,103 @@
-import {matcherMkDivisible} from '../matcher/mk/divisible';
-import {matcherMkEmpty} from '../matcher/mk/empty';
 import {Statement} from '../statement';
 import {Block} from '../block';
 import {type MatcherFactory} from '../matcher/factory';
-import {BlockLink} from './link';
-import {matcherMkGreaterThan} from '../matcher/mk/greater/than';
-import {matcherMkLessThan} from '../matcher/mk/less/than';
-import {matcherMkEqual} from '../matcher/mk/equal';
-import {matcherMkType} from '../matcher/mk/type';
+import {type ForNumber, type MatcherValue, matcherFor} from '../matcher/for';
+import {
+	matcherMkBetween,
+	matcherMkDivisibleBy,
+	matcherMkEven,
+	matcherMkGreaterThan,
+	matcherMkGreaterThanOrEqualTo,
+	matcherMkLessThan,
+	matcherMkLessThanOrEqualTo,
+	matcherMkNaN,
+	matcherMkOdd
+} from '../matcher/number';
+import {
+	matcherMkEmpty,
+	matcherMkEqualTo,
+	matcherMkIterable,
+	matcherMkTruthy,
+	matcherMkType
+} from '../matcher/value';
+import {type TypeSpec} from '../type/name';
+import {BlockArticle} from './article';
 import {type BlockInit} from './init';
-import {matcherMkBetween} from '../matcher/mk/between';
-import {type Primitive} from '@toreda/shared-types';
-import {matcherMkIterable} from '../matcher/mk/iterable';
-import {matcherMkTruthy} from '../matcher/mk/truthy';
-import {matcherMkNaN} from '../matcher/mk/nan';
-import {BlockA} from './a';
-import {BlockAn} from './an';
-import {SchemaFieldType} from '../schema/field/type';
-import {matcherMkLessThanOrEqualTo} from '../matcher/mk/less/than/equal/to';
-import {matcherMkGreaterThanOrEqualTo} from '../matcher/mk/greater/than/equal/to';
-import {matcherMkOdd} from '../matcher/mk/odd';
-import {matcherMkEven} from '../matcher/mk/even';
-import {matcherMkInteger} from '../matcher/mk/integer';
-import {matcherMkPositiveInteger} from '../matcher/mk/positive/integer';
-import {matcherMkNegativeInteger} from '../matcher/mk/negative/integer';
+import {type BlockType} from './type';
 
 /**
- * Is (block)
+ * Matchers after `is`, and after `must.be`, which has the same matchers.
  *
- * Matchers following 'is' in rule statements.
- *
- * @category Rule Blocks
+ * @category Rulesets
  * @example
  * ```ts
  * value.is.lessThan(10)
- * ```
- * ```ts
- * value.is.greaterThan(10)
- * ```
- * ```ts
  * value.is.equalTo(0)
- * ```
- *
- * ```ts
- * value.is.type('array')
- * ```
- *
- * ```ts
  * value.is.type('string')
+ * value.must.be.between(0, 100)
  * ```
  */
 export class BlockIs<InputT = unknown> extends Block<Statement<InputT>> {
-	public readonly between: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly lessThan: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly greaterThan: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly greaterThanOrEqualTo: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly lessThanOrEqualTo: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly equalTo: MatcherFactory<InputT, Primitive | Primitive[], BlockLink<InputT>>;
-	public readonly empty: MatcherFactory<InputT, unknown, BlockLink<InputT>>;
-	public readonly odd: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly even: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly divisibleBy: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly integer: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly positiveInteger: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly negativeInteger: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly type: MatcherFactory<InputT, SchemaFieldType<InputT>, BlockLink<InputT>>;
-	public readonly an: BlockAn<InputT>;
-	public readonly a: BlockA<InputT>;
+	/** Value is greater than `min` and less than `max`. */
+	public readonly between: ForNumber<InputT, MatcherFactory<InputT, [min: number, max: number]>>;
+	/** Value is less than `right`. */
+	public readonly lessThan: ForNumber<InputT, MatcherFactory<InputT, [right: number]>>;
+	/** Value is less than or equal to `right`. */
+	public readonly lessThanOrEqualTo: ForNumber<InputT, MatcherFactory<InputT, [right: number]>>;
+	/** Value is greater than `right`. */
+	public readonly greaterThan: ForNumber<InputT, MatcherFactory<InputT, [right: number]>>;
+	/** Value is greater than or equal to `right`. */
+	public readonly greaterThanOrEqualTo: ForNumber<InputT, MatcherFactory<InputT, [right: number]>>;
+	/** Value divides evenly by `by`. */
+	public readonly divisibleBy: ForNumber<InputT, MatcherFactory<InputT, [by: number]>>;
+	/** Value is an even integer. */
+	public readonly even: ForNumber<InputT, MatcherFactory<InputT>>;
+	/** Value is an odd integer. */
+	public readonly odd: ForNumber<InputT, MatcherFactory<InputT>>;
+	/**
+	 * Value is `NaN`. Other matchers treat `NaN` as an unusable value, so use this to check for
+	 * `NaN` on purpose.
+	 */
+	public readonly NaN: ForNumber<InputT, MatcherFactory<InputT>>;
+	/** Value is strictly equal to `right`, like `===`. Arrays are equal when their items are. */
+	public readonly equalTo: MatcherFactory<InputT, [right: MatcherValue<InputT>]>;
+	/** Value is an empty string, array, `Map`, `Set`, binary data, or object without keys. */
+	public readonly empty: MatcherFactory<InputT>;
+	/** Value matches the type spec, e.g. `'string'`, `'int[]'`, or `'url?'`. */
+	public readonly type: MatcherFactory<InputT, [spec: TypeSpec]>;
+	/** Value supports iteration, like a string, array, `Map`, or `Set`. */
+	public readonly iterable: MatcherFactory<InputT>;
+	/** Value is truthy. */
+	public readonly truthy: MatcherFactory<InputT>;
+	public readonly a: BlockArticle<InputT>;
+	public readonly an: BlockArticle<InputT>;
 
-	/**
-	 * Determine if `value` supports iteration, but does check for a specific iterable type.
-	 */
-	public readonly iterable: MatcherFactory<InputT, never, BlockLink<InputT>>;
-	/**
-	 * Determine if value is truthy.
-	 * @remarks
-	 * `pass`	`value` is truthy.
-	 * `fail`	`value` is not truthy.
-	 */
-	public readonly truthy: MatcherFactory<InputT, never, BlockLink<InputT>>;
-	/**
-	 * Determine if value is `NaN`. Other matchers treat `NaN` as an unusable value, so use
-	 * this to check for `NaN` on purpose.
-	 * @remarks
-	 * `pass`	`value` is `NaN`.
-	 * `fail`	`value` is not `NaN`, including values that aren't numbers.
-	 */
-	public readonly NaN: MatcherFactory<InputT, never, BlockLink<InputT>>;
-
-	constructor(init: BlockInit<InputT>) {
+	constructor(init: BlockInit<InputT>, blockType: BlockType = 'is') {
 		super(
 			{
-				blockType: 'is',
+				blockType: blockType,
 				name: init.name,
 				tracer: init.tracer
 			},
 			init.stmt
 		);
 
-		this.an = new BlockAn<InputT>({
-			...init,
-			name: 'an',
-			tracer: this.tracer
-		});
-		this.a = new BlockA<InputT>({
-			...init,
-			name: 'a',
-			tracer: this.tracer
-		});
-		this.between = matcherMkBetween<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'between'
-		});
-		this.divisibleBy = matcherMkDivisible<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'divisible by'
-		});
-		this.empty = matcherMkEmpty<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'empty'
-		});
-		this.integer = matcherMkInteger<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'isInt'
-		});
-		this.positiveInteger = matcherMkPositiveInteger<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'posInt'
-		});
-		this.negativeInteger = matcherMkNegativeInteger<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'negInt'
-		});
-		this.equalTo = matcherMkEqual<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: '==='
-		});
-		this.greaterThan = matcherMkGreaterThan<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: '>'
-		});
-		this.greaterThanOrEqualTo = matcherMkGreaterThanOrEqualTo<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: '>='
-		});
-		this.lessThan = matcherMkLessThan<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: '<'
-		});
-		this.lessThanOrEqualTo = matcherMkLessThanOrEqualTo<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: '<='
-		});
-		this.type = matcherMkType<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'type'
-		});
-		this.iterable = matcherMkIterable<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'iterable'
-		});
-		this.even = matcherMkEven<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'even'
-		});
-		this.odd = matcherMkOdd<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'odd'
-		});
-		this.truthy = matcherMkTruthy<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'truthy'
-		});
-		this.NaN = matcherMkNaN<InputT>({
-			...init,
-			tracer: this.tracer,
-			name: 'NaN'
-		});
+		const next: BlockInit<InputT> = {...init, tracer: this.tracer};
+		this.a = new BlockArticle<InputT>({...next, name: 'a'});
+		this.an = new BlockArticle<InputT>({...next, name: 'an'});
+		this.between = matcherFor(matcherMkBetween(next));
+		this.lessThan = matcherFor(matcherMkLessThan(next));
+		this.lessThanOrEqualTo = matcherFor(matcherMkLessThanOrEqualTo(next));
+		this.greaterThan = matcherFor(matcherMkGreaterThan(next));
+		this.greaterThanOrEqualTo = matcherFor(matcherMkGreaterThanOrEqualTo(next));
+		this.divisibleBy = matcherFor(matcherMkDivisibleBy(next));
+		this.even = matcherFor(matcherMkEven(next));
+		this.odd = matcherFor(matcherMkOdd(next));
+		this.NaN = matcherFor(matcherMkNaN(next));
+		this.equalTo = matcherMkEqualTo<InputT, MatcherValue<InputT>>(next);
+		this.empty = matcherMkEmpty(next);
+		this.type = matcherMkType(next);
+		this.iterable = matcherMkIterable(next);
+		this.truthy = matcherMkTruthy(next);
 	}
 }

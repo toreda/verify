@@ -18,17 +18,6 @@ describe('Type rules', () => {
 			['number', 1.5, 'pass'],
 			['number', NaN, 'fail'],
 			['number', Infinity, 'fail'],
-			['float', 1.5, 'pass'],
-			['float', NaN, 'fail'],
-			['float', Infinity, 'fail'],
-			['float', -Infinity, 'fail'],
-			['float', '1.5', 'fail'],
-			['double', 1.5, 'pass'],
-			['double', NaN, 'fail'],
-			['double', Infinity, 'fail'],
-			['double', -Infinity, 'fail'],
-			['double', '1.5', 'fail'],
-			['BigInt', BigInt(5), 'pass'],
 			['bigint', BigInt(5), 'pass'],
 			['bigint', 5, 'fail'],
 			['iterable', [1], 'pass'],
@@ -54,8 +43,8 @@ describe('Type rules', () => {
 			['banana', 'banana', 'fail']
 		];
 
-		it.each(cases)(`should check type %s for %p`, async (typeName, input, expected) => {
-			expect(await ruleOutcome((v) => v.is.type(typeName), input)).toBe(expected);
+		it.each(cases)(`should check type %s for %p`, (typeName, input, expected) => {
+			expect(ruleOutcome((v) => v.is.type(typeName), input)).toBe(expected);
 		});
 
 		const notCases: Case[] = [
@@ -63,22 +52,22 @@ describe('Type rules', () => {
 			['same type', 'a', 'fail']
 		];
 
-		it.each(notCases)(`should invert type check with not for %s`, async (_name, input, expected) => {
-			expect(await ruleOutcome((v) => v.is.not.type('string'), input)).toBe(expected);
+		it.each(notCases)(`should invert type check with not for %s`, (_name, input, expected) => {
+			expect(ruleOutcome((v) => v.is.not.type('string'), input)).toBe(expected);
 		});
 
-		it(`should fail for unsupported type names with not`, async () => {
-			expect(await ruleOutcome((v) => v.is.not.type('banana'), 'a')).toBe('fail');
-			expect(await ruleOutcome((v) => v.is.not.type(5), 'a')).toBe('fail');
-			expect(await ruleOutcome((v) => v.is.not.type('dbl'), 'a')).toBe('fail');
+		it(`should fail for unsupported type names with not`, () => {
+			expect(ruleOutcome((v) => v.is.not.type('banana'), 'a')).toBe('fail');
+			expect(ruleOutcome((v) => v.is.not.type(5), 'a')).toBe('fail');
+			expect(ruleOutcome((v) => v.is.not.type('dbl'), 'a')).toBe('fail');
 		});
 
-		it(`should check type through match`, async () => {
-			expect(await ruleOutcome((v) => v.must.match.type('int[]'), [1])).toBe('pass');
+		it(`should check type through match`, () => {
+			expect(ruleOutcome((v) => v.must.match.type('int[]'), [1])).toBe('pass');
 		});
 
-		it(`should describe failures with the type name`, async () => {
-			const result = await ruleCheck((v) => v.is.type('string'), 5);
+		it(`should describe failures with the type name`, () => {
+			const result = ruleCheck((v) => v.is.type('string'), 5);
 
 			expect(result?.failedMatchers).toEqual(['value (5) is type string']);
 		});
@@ -99,8 +88,8 @@ describe('Type rules', () => {
 			[[], 'a', 'fail']
 		];
 
-		it.each(cases)(`should check types %p for %p`, async (typeNames, input, expected) => {
-			expect(await ruleOutcome((v) => v.must.match.atLeastOneType(typeNames), input)).toBe(expected);
+		it.each(cases)(`should check types %p for %p`, (typeNames, input, expected) => {
+			expect(ruleOutcome((v) => v.must.match.atLeastOneType(typeNames), input)).toBe(expected);
 		});
 
 		const notCases: [string, RuleBuild, unknown, string][] = [
@@ -111,35 +100,49 @@ describe('Type rules', () => {
 			['types that are not an array', (v) => v.matches.not.atLeastOneType('string'), 5, 'fail']
 		];
 
-		it.each(notCases)(`should invert with not for %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(notCases)(`should invert with not for %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 
-		it(`should fail when types are not an array`, async () => {
-			expect(await ruleOutcome((v) => v.matches.atLeastOneType('string'), 'a')).toBe('fail');
+		it(`should fail when types are not an array`, () => {
+			expect(ruleOutcome((v) => v.matches.atLeastOneType('string'), 'a')).toBe('fail');
 		});
 
-		it(`should describe failures with the type names`, async () => {
-			const result = await ruleCheck((v) => v.must.match.atLeastOneType(['string', 'number']), true);
+		it(`should describe failures with the type names`, () => {
+			const result = ruleCheck((v) => v.must.match.atLeastOneType(['string', 'number']), true);
 
 			expect(result?.failedMatchers).toEqual(['value (true) must match atLeastOneType string,number']);
 		});
 	});
 
 	describe('valueTypeSupported', () => {
-		it.each(['string', 'string[]', 'string?', 'string[]?', 'int[][]', 'array', 'object', 'BigInt'])(
+		it.each(['string', 'string[]', 'string?', 'string[]?', 'array', 'object', 'bigint', 'url'])(
 			`should return true for %p`,
 			(typeName) => {
 				expect(valueTypeSupported(typeName)).toBe(true);
 			}
 		);
 
-		it.each(['banana', '', '[]', 'datetime', 'none', 5, null, undefined])(
-			`should return false for %p`,
-			(typeName) => {
-				expect(valueTypeSupported(typeName)).toBe(false);
-			}
-		);
+		// Aliases and names without a check were removed, and arrays can't be nested.
+		it.each([
+			'banana',
+			'',
+			'[]',
+			'datetime',
+			'none',
+			'BigInt',
+			'float',
+			'double',
+			'json',
+			'serialized',
+			'int[][]',
+			' string',
+			5,
+			null,
+			undefined
+		])(`should return false for %p`, (typeName) => {
+			expect(valueTypeSupported(typeName)).toBe(false);
+		});
 	});
 
 	describe('valueIsType', () => {
@@ -147,9 +150,8 @@ describe('Type rules', () => {
 			expect(valueIsType(['a', , 'b'], 'string[]')).toBe(false);
 		});
 
-		it(`should check nested arrays`, () => {
-			expect(valueIsType([[1], [2]], 'int[][]')).toBe(true);
-			expect(valueIsType([[1], 2], 'int[][]')).toBe(false);
+		it(`should not match nested array specs`, () => {
+			expect(valueIsType([[1], [2]], 'int[][]')).toBe(false);
 		});
 	});
 });

@@ -3,21 +3,19 @@ import {type VerifierFlags} from './flags';
 /**
  * @category Verifiers
  */
-export interface VerifierParams<ValueT = unknown, CollectionT = unknown> {
+export interface VerifierParams<CollectionT = unknown> {
 	/**
-	 * Generic type value to be tested by executor.
+	 * Value to verify.
 	 */
-	value: ValueT | null;
+	value: unknown;
 	/**
-	 * Name of this executor or the collection name it's responsible for testing.
-	 * Used in matcher IDs and nodes to help identify why a value fails validation
-	 * when there are many rules, statements, or nested executors.
+	 * Name of the collection being verified. Used in results to help identify why a value
+	 * failed when there are many rules, statements, or nested verifiers.
 	 */
 	name: string;
 	collection: CollectionT[];
 	/**
-	 * Flags that change executor behavior, such test fails before failure. Each level
-	 * in nested executor calls can define its own executor options.
+	 * Flags that change verifier behavior. Each level in nested verifier calls receives them.
 	 */
 	flags?: VerifierFlags;
 }

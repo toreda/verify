@@ -1,4 +1,4 @@
-import {verifierCheckReport, type VerifierCheck, type VerifierCheckable} from './verifier/check';
+import {type VerifierCheck} from './verifier/check';
 import {verifierCountsPct} from './verifier/counts';
 import {type VerifierFlags} from './verifier/flags';
 import {type VerifierParams} from './verifier/params';
@@ -6,38 +6,17 @@ import {verifierResult, type VerifierResult} from './verifier/result';
 import {type Verifier} from './verifier';
 import {numberValue} from './number/value';
 import Defaults from './defaults';
-import {type ReportResult} from './result';
 
 /**
- * Verify an unordered collection, then return a summary.
- *
- * @param params
- *
- * @category Verifiers
+ * Get an item's result. An item that threw is not `ok`.
  */
-export async function verify<InputT, CollectionT extends Verifier<InputT>>(
-	params: VerifierParams<InputT, CollectionT>
-): Promise<ReportResult<VerifierResult>> {
-	return verifierCheckReport(await verifyCheck<InputT, CollectionT>(params));
-}
-
-/**
- * Get an item's result, without creating a result object when the item supports it.
- */
-async function itemCheck<InputT>(
-	item: Verifier<InputT> & Partial<VerifierCheckable<InputT>>,
-	value: InputT | null,
+function itemCheck(
+	item: Verifier,
+	value: unknown,
 	flags?: VerifierFlags
-): Promise<{ok: boolean; result?: VerifierResult | null}> {
-	if (item.check && item.canCheck?.()) {
-		const check = await item.check(value, flags);
-		return {ok: !check.errorCode, result: check.result};
-	}
-
-	const result = await item.verify(value, flags);
-	// `ok()` is `false` for results that failed without an error. Those have an outcome, which
-	// is counted below. Results without an error code or outcome which aren't ok are errors.
-	return {ok: !result.errorCode && (result.ok || !!result.data?.outcome), result: result.data};
+): {ok: boolean; result?: VerifierResult | null} {
+	const check = item.check(value, flags);
+	return {ok: !check.errorCode, result: check.result};
 }
 
 /**
@@ -58,16 +37,14 @@ function itemFailTotalWhenFailed(result?: VerifierResult | null): number {
 }
 
 /**
- * Same as `verify`, but returns the result without creating a result object.
+ * Verify every item in a collection, then summarize their outcomes.
  *
  * @param params
- *
- * @category Verifiers
  */
-export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
-	params: VerifierParams<InputT, CollectionT>
-): Promise<VerifierCheck> {
-	const ctx = verifierResult<InputT>({
+export function verifyCheck<CollectionT extends Verifier>(
+	params: VerifierParams<CollectionT>
+): VerifierCheck {
+	const ctx = verifierResult({
 		name: params.name
 	});
 
@@ -80,7 +57,7 @@ export async function verifyCheck<InputT, CollectionT extends Verifier<InputT>>(
 		// Caller determines how results will be handled based on outcome
 		// counts (`pass`, `fail`, `error`, `skip`).
 		for (const item of params.collection) {
-			const subResult = await itemCheck<InputT>(item, params.value, params.flags);
+			const subResult = itemCheck(item, params.value, params.flags);
 
 			// Error
 			if (!subResult.ok) {

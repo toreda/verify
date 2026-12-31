@@ -1,10 +1,8 @@
-import {Block} from './block';
 import {MatcherCallable} from './matcher/callable';
-import {type MatcherParamId} from './matcher/param/id';
 import {type Verifier} from './verifier';
-import {type VerifierResult, verifierResult} from './verifier/result';
+import {verifierResult} from './verifier/result';
 import {verifyCheck} from './verify';
-import {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from './verifier/check';
+import {type VerifierCheck, verifierCheckReport} from './verifier/check';
 import {type MatcherData} from './matcher/data';
 import {errorMkCode} from './error/mk/code';
 import {verifierCountsPct} from './verifier/counts';
@@ -18,19 +16,15 @@ import {type Result, type ReportResult, resultOk, resultFail} from './result';
  *
  * @category Rule Blocks
  */
-export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<InputT> {
+export class Statement<InputT = unknown> implements Verifier {
 	private nextMatcherId: number;
-	public readonly blocks: Block<Statement<InputT>>[];
 	public readonly matchers: MatcherCallable<InputT>[];
-	public readonly matcherParams: Map<MatcherParamId, unknown>;
 	public readonly id: string[];
 
 	constructor() {
 		this.id = [];
-		this.blocks = [];
 		this.matchers = [];
 		this.nextMatcherId = 0;
-		this.matcherParams = new Map<MatcherParamId, unknown>();
 	}
 
 	/**
@@ -42,12 +36,11 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 	}
 
 	/**
-	 * Add matcher to statement that's verifyd everytime statement.verify is
-	 * invoked. Does not check for duplicates. Returns a result that is `ok` when the matcher was
+	 * Add matcher to statement. It's checked every time the statement is verified. Does not check for duplicates. Returns a result that is `ok` when the matcher was
 	 * added, otherwise has an `errorCode` saying why it wasn't.
 	 * @param data		Matcher data to add
 	 */
-	public addMatcher(data: MatcherData<InputT>): Result<true> {
+	public addMatcher(data: MatcherData): Result<true> {
 		if (!data) {
 			return resultFail(errorMkCode('missing_argument', 'statement', 'arg:data'));
 		}
@@ -77,31 +70,24 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 	 * Test value against statement matchers.
 	 * @param value		Value to be tested by statement.
 	 */
-	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>> {
-		return verifierCheckReport(await this.check(value, flags));
-	}
-
-	/**
-	 * @internal
-	 */
-	public canCheck(): boolean {
-		return this.verify === Statement.prototype.verify;
+	public verify(value: unknown, flags?: VerifierFlags): ReportResult<InputT> {
+		return verifierCheckReport<InputT>(this.check(value, flags), value);
 	}
 
 	/**
 	 * Same as `verify`, but returns the result without creating a result object.
 	 * @internal
 	 */
-	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
+	public check(value: unknown, flags?: VerifierFlags): VerifierCheck {
 		const groups = this.matcherGroups();
 		const checks: VerifierCheck[] = [];
 		let forgiven: VerifierCheck | null = null;
 
 		for (const group of groups) {
-			const check = await verifyCheck<InputT, MatcherCallable<InputT>>({
+			const check = verifyCheck<MatcherCallable<InputT>>({
 				name: 'matchers',
 				collection: group,
-				value: value as InputT | null,
+				value: value,
 				flags: flags
 			});
 
@@ -162,7 +148,7 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 	 */
 	private mergeChecks(checks: VerifierCheck[]): VerifierCheck {
 		const last = checks[checks.length - 1];
-		const merged = verifierResult<InputT>({name: 'matchers'});
+		const merged = verifierResult({name: 'matchers'});
 		const counts = merged.summary.counts;
 
 		for (const {result} of checks) {
@@ -194,7 +180,5 @@ export class Statement<InputT = unknown> implements Verifier, VerifierCheckable<
 	public reset(): void {
 		this.nextMatcherId = 0;
 		this.matchers.length = 0;
-		this.matcherParams.clear();
-		this.blocks.length = 0;
 	}
 }

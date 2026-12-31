@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [22.x]
+        node-version: [22.x, 24.x]
     steps:
       - uses: actions/checkout@v5
       - name: Install pnpm
@@ -25,6 +25,8 @@ jobs:
           cache: 'pnpm'
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
+      - name: Type Check
+        run: pnpm typecheck
       - name: Run Tests
         run: pnpm test:ci
       - name: Build Source

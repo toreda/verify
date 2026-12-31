@@ -1,25 +1,11 @@
-import type {SchemaErrorCode} from './error/code';
-import type {SchemaErrorEntity} from './error/entity';
-import type {SchemaErrorPath} from './error/path';
 import {errorMkCode} from '../error/mk/code';
 
 /**
- * Create full error code string containing the originating entity and path from entity to
- * specific component, function, or property which produced the error.
- * @param 			code
- * @param 			entity
- * @param 			path
- *
- * @category Schema Errors
+ * Create a schema error code, e.g. `schemas:User.age|missing_field_value`.
+ * @param code		Error code.
+ * @param label		Path label, starting with the root schema's name.
+ * @param extra		(optional) More path parts, e.g. the custom verifier that threw.
  */
-export function schemaError(
-	code: SchemaErrorCode,
-	entity: SchemaErrorEntity,
-	...path: SchemaErrorPath[]
-): string {
-	if (Array.isArray(path)) {
-		path.unshift(entity);
-	}
-
-	return errorMkCode<SchemaErrorCode, SchemaErrorEntity, SchemaErrorPath>(code, 'schemas', path);
+export function schemaError(code: string, label: string, ...extra: string[]): string {
+	return errorMkCode(code, 'schemas', [label, ...extra]);
 }

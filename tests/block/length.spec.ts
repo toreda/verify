@@ -4,12 +4,12 @@ import {matcherTarget} from '../../src/matcher/target';
 
 type Build = (value: any) => any;
 
-async function outcome(build: Build, input: unknown): Promise<string | undefined> {
+function outcome(build: Build, input: unknown): string | undefined {
 	const ruleset = new Ruleset<any>();
 	ruleset.add(build(ruleset.value()));
-	const result = await ruleset.verify(input);
+	const result = ruleset.verify(input);
 
-	return result.data?.outcome;
+	return result.report.outcome;
 }
 
 describe('BlockLength', () => {
@@ -31,8 +31,8 @@ describe('BlockLength', () => {
 		['lessThan for null', (v) => v.has.length.lessThan(1), null, 'fail']
 	];
 
-	it.each(cases)(`should check length with %s`, async (_name, build, input, expected) => {
-		expect(await outcome(build, input)).toBe(expected);
+	it.each(cases)(`should check length with %s`, (_name, build, input, expected) => {
+		expect(outcome(build, input)).toBe(expected);
 	});
 });
 
@@ -49,8 +49,8 @@ describe('Chained rules', () => {
 		['not before and', (v) => v.is.not.empty().and.is.equalTo(''), '', 'fail']
 	];
 
-	it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-		expect(await outcome(build, input)).toBe(expected);
+	it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+		expect(outcome(build, input)).toBe(expected);
 	});
 });
 

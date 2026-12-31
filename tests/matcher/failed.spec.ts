@@ -1,49 +1,47 @@
-import {type ReportResult, reportResult} from '../../src/result';
 import {Ruleset} from '../../src/ruleset';
-import {type VerifierResult, verifierResult} from '../../src/verifier/result';
-import {verify} from '../../src/verify';
+import {type VerifierCheck} from '../../src/verifier/check';
+import {verifierResult} from '../../src/verifier/result';
+import {verifyCheck} from '../../src/verify';
 
 describe('Failed matchers', () => {
-	it(`should fail when a rule rejects a symbol value`, async () => {
+	it(`should fail when a rule rejects a symbol value`, () => {
 		const ruleset = new Ruleset<unknown>();
 		ruleset.add(ruleset.value().must.be.greaterThan(5));
-		const result = await ruleset.verify(Symbol('s'));
+		const result = ruleset.verify(Symbol('s'));
 
-		expect(result.data?.outcome).toBe('fail');
-		expect(result.data?.failedMatchers).toEqual(['value (Symbol(s)) must be > 5']);
+		expect(result.report.outcome).toBe('fail');
+		expect(result.report.failedMatchers).toEqual(['value (Symbol(s)) must be > 5']);
 	});
 
-	it(`should describe each value when verify calls overlap`, async () => {
+	it(`should describe each value when one ruleset verifies many values`, () => {
 		const ruleset = new Ruleset<number>();
 		ruleset.add(ruleset.value().must.be.greaterThan(5));
-		const results = await Promise.all(
-			[1, 2, 3].map((value) => ruleset.verify(value, {valueLabel: `v${value}`}))
-		);
+		const results = [1, 2, 3].map((value) => ruleset.verify(value, {valueLabel: `v${value}`}));
 
-		expect(results.map((result) => result.data?.failedMatchers)).toEqual([
+		expect(results.map((result) => result.report.failedMatchers)).toEqual([
 			['v1 (1) must be > 5'],
 			['v2 (2) must be > 5'],
 			['v3 (3) must be > 5']
 		]);
 	});
 
-	it(`should only include each matcher's own params in chained rules`, async () => {
+	it(`should only include each matcher's own params in chained rules`, () => {
 		const ruleset = new Ruleset<number>();
 		ruleset.add(ruleset.value().is.greaterThan(5).and.is.lessThan(1));
-		const result = await ruleset.verify(3);
+		const result = ruleset.verify(3);
 
-		expect(result.data?.failedMatchers).toEqual(['value (3) is > 5', 'value (3) is < 1']);
+		expect(result.report.failedMatchers).toEqual(['value (3) is > 5', 'value (3) is < 1']);
 	});
 
-	it(`should not pass when a sub-verifier fails without counting an error`, async () => {
+	it(`should not pass when a sub-verifier fails without counting an error`, () => {
 		const item = {
-			verify: async (): Promise<ReportResult<VerifierResult>> => {
-				return reportResult(verifierResult({name: 'item'}), false, 'executor_exception:test');
+			check: (): VerifierCheck => {
+				return {result: verifierResult({name: 'item'}), errorCode: 'executor_exception:test'};
 			}
 		};
-		const result = await verify<unknown, any>({name: 'items', collection: [item], value: 1});
+		const check = verifyCheck({name: 'items', collection: [item], value: 1});
 
-		expect(result.data?.outcome).toBe('error');
-		expect(result.data?.summary.counts.error).toBe(1);
+		expect(check.result.outcome).toBe('error');
+		expect(check.result.summary.counts.error).toBe(1);
 	});
 });

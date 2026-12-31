@@ -7,7 +7,7 @@ import {Tracer} from '../tracer';
  *
  * @category Matchers
  */
-export interface MatcherData<InputT = unknown> {
+export interface MatcherData {
 	/**
 	 * Matcher Call Name
 	 *
@@ -19,10 +19,9 @@ export interface MatcherData<InputT = unknown> {
 	/**
 	 * Predicate Function
 	 *
-	 * Predicate function that expects one or more arguments of generic type
-	 * InputT and returns a boolean indicating whether it's valid.
+	 * Receives the value being verified and returns `true` when it passes.
 	 */
-	fn: Predicate<InputT>;
+	fn: Predicate;
 	tracer: Tracer;
 	/**
 	 * Matcher Params

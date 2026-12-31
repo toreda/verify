@@ -1,22 +1,20 @@
-import {divisible} from '../../src/divisible';
+import {isDivisibleBy} from '../../src/is/divisible/by';
 import {isInt} from '../../src/is/int';
-import {isIntNeg} from '../../src/is/int/neg';
-import {isIntPos} from '../../src/is/int/pos';
+import {isNegativeInt} from '../../src/is/negative/int';
+import {isPositiveInt} from '../../src/is/positive/int';
 import {isNumber} from '../../src/is/number';
 import {isNumberComparable} from '../../src/is/number/comparable';
-import {isNumberFinite} from '../../src/is/number/finite';
 import {isPrimeInt} from '../../src/is/prime/int';
 import {isUInt} from '../../src/is/uint';
-import {negativeInteger} from '../../src/negative/integer';
 import {
 	type ComparableNumber,
 	type FiniteNumber,
 	type Int,
 	type NegativeInt,
+	type PositiveInt,
 	type PrimeInt,
 	type UInt
 } from '../../src/number/brand';
-import {positiveInteger} from '../../src/positive/integer';
 
 /**
  * Number guards return branded types. These tests are checked by `tsc -p tests`: they fail to
@@ -33,10 +31,8 @@ describe('branded number guards', () => {
 		const guards: [string, (value: unknown) => boolean][] = [
 			['isInt', isInt],
 			['isUInt', isUInt],
-			['isIntPos', isIntPos],
-			['isIntNeg', isIntNeg],
-			['positiveInteger', positiveInteger],
-			['negativeInteger', negativeInteger],
+			['isPositiveInt', isPositiveInt],
+			['isNegativeInt', isNegativeInt],
 			['isPrimeInt', isPrimeInt]
 		];
 
@@ -57,16 +53,16 @@ describe('branded number guards', () => {
 			if (!isUInt(value)) {
 				expect(Math.abs(value)).toBe(1.5);
 			}
-			if (!positiveInteger(value)) {
+			if (!isPositiveInt(value)) {
 				expect(value + 1).toBe(-0.5);
 			}
-			if (!isIntNeg(value)) {
+			if (!isNegativeInt(value)) {
 				expect(value * 2).toBe(-3);
 			}
 			if (!isPrimeInt(value)) {
 				expect(value < 0).toBe(true);
 			}
-			if (!divisible(value, 2)) {
+			if (!isDivisibleBy(value, 2)) {
 				expect(value.toFixed(0)).toBe('-2');
 			}
 		});
@@ -88,7 +84,7 @@ describe('branded number guards', () => {
 				const prime: PrimeInt = value;
 				expect(takesUInt(prime)).toBe(7);
 			}
-			if (isNumberFinite(value)) {
+			if (isNumber(value)) {
 				expect(takesFinite(value)).toBe(7);
 			}
 			if (isNumberComparable(value)) {
@@ -96,10 +92,29 @@ describe('branded number guards', () => {
 			}
 		});
 
+		it(`should narrow positive integers to PositiveInt`, () => {
+			const value: unknown = 3;
+
+			if (isPositiveInt(value)) {
+				const positive: PositiveInt = value;
+				expect(takesUInt(positive)).toBe(3);
+			}
+		});
+
+		it(`should not accept a UInt where a PositiveInt is expected`, () => {
+			const takesPositive = (value: PositiveInt): number => value;
+			const zero: unknown = 0;
+
+			if (isUInt(zero)) {
+				// @ts-expect-error - a UInt can be 0, which is not positive.
+				expect(takesPositive(zero)).toBe(0);
+			}
+		});
+
 		it(`should narrow negative integers to NegativeInt`, () => {
 			const value: unknown = -3;
 
-			if (negativeInteger(value)) {
+			if (isNegativeInt(value)) {
 				const negative: NegativeInt = value;
 				expect(takesInt(negative)).toBe(-3);
 			}

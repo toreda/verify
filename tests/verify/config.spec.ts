@@ -7,7 +7,6 @@ describe('SchemaVerifyConfig', () => {
 
 		expect(cfg.failOnEmptyInputObject).toBe(Defaults.Schema.FailOnEmptyInputObject);
 		expect(cfg.failOnEmptySchema).toBe(Defaults.Schema.FailOnEmptySchema);
-		expect(cfg.skipFirstTracerChild).toBe(Defaults.Schema.SkipFirstTracerChild);
 		expect(cfg.minFieldCount).toBe(Defaults.Schema.MinFieldCount);
 		expect(cfg.maxFieldCount).toBe(Defaults.Schema.MaxFieldCount);
 	});
@@ -16,14 +15,12 @@ describe('SchemaVerifyConfig', () => {
 		const cfg = new SchemaVerifyConfig({
 			failOnEmptyInputObject: true,
 			failOnEmptySchema: true,
-			skipFirstTracerChild: true,
 			minFieldCount: 2,
 			maxFieldCount: 10
 		});
 
 		expect(cfg.failOnEmptyInputObject).toBe(true);
 		expect(cfg.failOnEmptySchema).toBe(true);
-		expect(cfg.skipFirstTracerChild).toBe(true);
 		expect(cfg.minFieldCount).toBe(2);
 		expect(cfg.maxFieldCount).toBe(10);
 	});

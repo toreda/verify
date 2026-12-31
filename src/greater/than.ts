@@ -1,5 +1,5 @@
 import {isNumberComparable} from '../is/number/comparable';
-import {isNumberFinite} from '../is/number/finite';
+import {isNumber} from '../is/number';
 
 /**
  * Determines whether left > right. Returns false when left is not a finite
@@ -12,7 +12,7 @@ import {isNumberFinite} from '../is/number/finite';
  * @category Matcher Predicate Functions
  */
 export function greaterThan(left: unknown, right: unknown): boolean {
-	if (!isNumberFinite(left) || !isNumberComparable(right)) {
+	if (!isNumber(left) || !isNumberComparable(right)) {
 		return false;
 	}
 

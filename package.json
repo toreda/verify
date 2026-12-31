@@ -1,6 +1,6 @@
 {
 	"name": "@toreda/verify",
-	"version": "0.14.0",
+	"version": "1.0.0",
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.mjs",
 	"types": "./dist/index.d.cts",
@@ -22,19 +22,24 @@
 	"sideEffects": false,
 	"files": [
 		"dist",
-		"CHANGELOG.md",
-		"COPYRIGHT"
+		"CHANGELOG.md"
 	],
 	"keywords": [
-		"schema-validator",
+		"validation",
+		"validator",
+		"schema",
 		"schema-validation",
-		"validation-rules",
-		"json-schema",
+		"type-inference",
+		"standard-schema",
+		"rules",
 		"typescript"
 	],
 	"license": "MIT",
+	"engines": {
+		"node": ">=22"
+	},
 	"packageManager": "pnpm@12.30.1",
-	"description": "Expressive, type-safe validation for TypeScript. Readable rulesets, object schemas, and standalone checks that handle the edge cases for you.",
+	"description": "Type-safe validation for TypeScript. Object schemas with inferred types, readable rulesets, and standalone checks. Implements Standard Schema.",
 	"publishConfig": {
 		"access": "public"
 	},
@@ -87,6 +92,7 @@
 		"build:prod": "tsdown",
 		"build:dev": "tsdown --no-clean --no-dts",
 		"lint": "eslint .",
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
 		"test": "cross-env COVERAGE=full jest --coverage",
 		"test:ci": "cross-env COVERAGE=full jest --ci --coverage --maxWorkers=50% --reporters=default --reporters=jest-junit",
 		"test:fast": "cross-env COVERAGE=summary jest --bail --coverage",

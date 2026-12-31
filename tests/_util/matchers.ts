@@ -10,7 +10,7 @@ export interface MatcherTest {
 	input: any;
 	errorCode?: string;
 	outcome: Outcome;
-	fateResult?: boolean;
+	okResult?: boolean;
 	matcherValue?: any;
 }
 
@@ -46,25 +46,22 @@ export function matcherGroupTests(groups: MatcherGroup[]): void {
 					action = `${input} ${group.opName} ${testCase.matcherValue}`;
 				}
 
-				it(`should ${testCase.outcome}: ${action}`, async () => {
+				it(`should ${testCase.outcome}: ${action}`, () => {
 					ruleset.add(testCase.block);
 
-					const result = await ruleset.verify(testCase.input);
+					const result = ruleset.verify(testCase.input);
 
 					// `ok()` is true only when verification passed without an error.
 					const expectedOk =
-						typeof testCase.fateResult === 'boolean'
-							? testCase.fateResult
+						typeof testCase.okResult === 'boolean'
+							? testCase.okResult
 							: !testCase.errorCode && testCase.outcome === 'pass';
 
-					if (testCase.errorCode) {
-						expect(result.errorCode).toBe(testCase.errorCode);
-					} else {
-						expect(result.errorCode).toBe(EMPTY_STRING);
-					}
-
+					// Failed rules have code `rules_<outcome>` unless verification threw.
+					const failCode = testCase.outcome === 'pass' ? EMPTY_STRING : `rules_${testCase.outcome}`;
+					expect(result.errorCode).toBe(testCase.errorCode ?? failCode);
 					expect(result.ok).toBe(expectedOk);
-					expect(result.data?.outcome).toBe(testCase.outcome);
+					expect(result.report.outcome).toBe(testCase.outcome);
 				});
 			}
 		});

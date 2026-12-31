@@ -1,12 +1,8 @@
-import {stringValue} from '../../string/value';
-import {type ValueTypeId} from './id';
-
 /**
  * Get the type string for a value to be displayed in tracers, debugging, or
  * other human readable formats.
  *
  * @param value			Get the type label for this value's type.
- * @param id
  *
  * @category Schemas
  *
@@ -14,7 +10,7 @@ import {type ValueTypeId} from './id';
  * Identifying value types beyond JS native types is difficult without reflection.
  * Type labels are used to compare the value
  */
-export function valueTypeLabel(value: unknown, id?: ValueTypeId): string {
+export function valueTypeLabel(value: unknown): string {
 	if (value === null) {
 		return 'null';
 	}
@@ -28,7 +24,7 @@ export function valueTypeLabel(value: unknown, id?: ValueTypeId): string {
 	}
 
 	if (typeof value === 'object') {
-		return stringValue('object', id?.object) ?? 'object';
+		return 'object';
 	}
 
 	return typeof value;

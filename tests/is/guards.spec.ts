@@ -3,8 +3,8 @@ import {isIpv4Quads} from '../../src/is/ipv4/quads';
 import {isIterable} from '../../src/is/iterable';
 import {isString} from '../../src/is/string';
 import {isUInt} from '../../src/is/uint';
-import {negativeInteger} from '../../src/negative/integer';
-import {positiveInteger} from '../../src/positive/integer';
+import {isNegativeInt} from '../../src/is/negative/int';
+import {isPositiveInt} from '../../src/is/positive/int';
 
 /**
  * These predicates are type guards, so callers can use the narrowed value without casts.
@@ -32,14 +32,14 @@ describe('type guard predicates', () => {
 		expect(isUInt(value) ? value + 1 : null).toBe(5);
 	});
 
-	it(`positiveInteger should narrow to number`, () => {
-		const value: unknown = 0;
-		expect(positiveInteger(value) ? value.toFixed(1) : null).toBe('0.0');
+	it(`isPositiveInt should narrow to number`, () => {
+		const value: unknown = 3;
+		expect(isPositiveInt(value) ? value.toFixed(1) : null).toBe('3.0');
 	});
 
-	it(`negativeInteger should narrow to number`, () => {
+	it(`isNegativeInt should narrow to number`, () => {
 		const value: unknown = -3;
-		expect(negativeInteger(value) ? Math.abs(value) : null).toBe(3);
+		expect(isNegativeInt(value) ? Math.abs(value) : null).toBe(3);
 	});
 
 	it(`isIpv4Quads should narrow to string`, () => {

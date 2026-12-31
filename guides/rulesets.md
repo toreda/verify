@@ -1,0 +1,156 @@
+# Rulesets
+A `Ruleset` verifies a value against rules written as plain-English chains.
+
+```typescript
+import {Ruleset} from '@toreda/verify';
+
+const ruleset = new Ruleset<number>();
+const value = ruleset.value();
+ruleset.add(value.is.greaterThan(0).and.is.lessThan(100));
+ruleset.add(value.is.an.int());
+
+const result = ruleset.verify(42);
+```
+
+1. Create a ruleset with the type of value it checks: `new Ruleset<number>()`.
+2. Get a value object with `ruleset.value()`, and write each statement as a chain starting from it.
+3. Add rules with `ruleset.add(...)`. A rule passes when all of its statements pass, and the ruleset passes when all of its rules pass.
+
+## Typed matchers
+Matchers which can't check the ruleset's value type are compile errors, and the error names the reason:
+
+```typescript
+new Ruleset<string>().value().is.greaterThan(5);
+// Type 'MatcherUnavailable<"needs a number value">' has no call signatures.
+
+new Ruleset<number>().value().is.equalTo('5');
+// Argument of type 'string' is not assignable to parameter of type 'number'.
+```
+
+`new Ruleset()` without a type checks `unknown` values, and every matcher is available.
+
+## Results
+`verify` returns a frozen result. When every rule passes, `ok` is `true` and `data` is the value, typed as the ruleset's type. Otherwise `data` is `null` and `errorCode` is `rules_fail`, or the exception's code when a rule threw. `report` describes the outcome either way:
+
+```typescript
+const result = ruleset.verify(150);
+
+result.ok; // false
+result.errorCode; // 'rules_fail'
+result.report.outcome; // 'fail'. Also 'pass', 'error', or 'skip'.
+result.report.failedMatchers; // ['value (150) is < 100']
+result.report.summary.counts; // {pass, fail, error, skip, total, failTotal, forgivenFails, ...}
+```
+
+Rules decide what passes, so `data` is only an `InputT` if the rules make sure of it. Number matchers fail for values that aren't finite numbers, and `is.type(...)` checks any type.
+
+Rulesets also implement [Standard Schema](https://standardschema.dev). Failed results have one issue for each failed matcher.
+
+## Chaining
+Combine matchers in a statement with `and` and `or`:
+
+```typescript
+ruleset.add(value.is.greaterThan(0).and.is.not.equalTo(13));
+
+// Passes for 0, and for numbers from 10 to 20.
+ruleset.add(value.is.equalTo(0).or.is.greaterThanOrEqualTo(10).and.is.lessThanOrEqualTo(20));
+```
+
+`and` is evaluated before `or`, so `a.or.b.and.c` passes when `a` passes, or when both `b` and `c` pass. After `and` or `or`, a chain continues with `is`, `has`, `have`, `contains`, or `contain`.
+
+## Inverting with `not`
+`not` inverts the next matcher only: `value.is.not.empty()`, `value.must.not.be.lessThan(5)`, `value.has.not.length.equalTo(3)`, `value.contains.not.oneOf(['a'])`, and `value.does.not.contain.oneOf(['a'])`. After a link, use `and.is.not` or `and.not.is`.
+
+Matchers called with arguments they can't use always fail, even with `not`. For example `is.not.divisibleBy(0)` and `is.not.greaterThan(NaN)` fail for every value. Their failure messages end with `(invalid arguments)`.
+
+## Matchers
+Phrases with the same meaning reach the same matchers: `value.is.lessThan(5)` and `value.must.be.lessThan(5)` are the same, and so are `value.is.an.int()` and `value.is.a.int()`.
+
+### Numbers
+Available when the value type can be a number. They fail for `NaN`, `Infinity`, and `-Infinity`. Limits can be `Infinity` or `-Infinity`.
+
+| Matcher | Passes when the value |
+| --- | --- |
+| `is.lessThan(n)` | is less than `n` |
+| `is.lessThanOrEqualTo(n)` | is less than or equal to `n` |
+| `is.greaterThan(n)` | is greater than `n` |
+| `is.greaterThanOrEqualTo(n)` | is greater than or equal to `n` |
+| `is.between(min, max)` | is greater than `min` and less than `max` |
+| `is.divisibleBy(n)` | divides evenly by `n` |
+| `is.even()` / `is.odd()` | is an even or odd integer |
+| `is.an.int()` | is an integer |
+| `is.a.uint()` | is an integer, `0` or greater |
+| `is.a.positiveInt()` | is an integer greater than `0` |
+| `is.a.negativeInt()` | is an integer less than `0` |
+| `is.NaN()` | is `NaN`. Other matchers treat `NaN` as unusable, so use this to check for it on purpose. |
+
+### Length
+Available when the value type has a `length`, like a string or array. They fail for values without a `length`.
+
+| Matcher | Passes when the length |
+| --- | --- |
+| `has.length.equalTo(n)` | is `n` |
+| `has.length.lessThan(n)` / `has.length.lessThanOrEqualTo(n)` | is less than (or equal to) `n` |
+| `has.length.greaterThan(n)` / `has.length.greaterThanOrEqualTo(n)` | is greater than (or equal to) `n` |
+| `has.length.between(min, max)` | is greater than `min` and less than `max` |
+
+### Collections
+Available when the value type can be an array, `Set`, or `Map`. They check elements: array and `Set` items, or `Map` values. They fail for other values, even with `not`. Also written `must.contain` and `does.contain`.
+
+| Matcher | Passes when the collection |
+| --- | --- |
+| `contains.oneOf(list)` | contains at least one listed element |
+| `contains.allOf(list)` | contains every listed element. Passes for an empty list. |
+| `contains.noneOf(list)` | contains none of the listed elements |
+| `contains.atLeast(n)` | has at least `n` elements |
+| `contains.atMost(n)` | has at most `n` elements |
+| `contains.exactly(n)` | has exactly `n` elements |
+
+Elements are compared like `Set` items, so objects only match themselves. A list containing `NaN` is an invalid argument, and `noneOf` fails when the collection contains `NaN`.
+
+### Objects
+Available when the value type can be an object.
+
+| Matcher | Passes when the value |
+| --- | --- |
+| `must.haveProperty(name)` | has the property, even when its value is `undefined`. Members every object has, like `toString`, only count when the object defines its own. |
+| `must.havePropertyWithType(name, type)` | has the property, and its value matches the [type spec](types.md) |
+
+### Strings
+Available when the value type can be a string.
+
+| Matcher | Passes when the value |
+| --- | --- |
+| `is.an.ipv4Addr()` | is an IPv4 address: 4 numbers from 0 to 255 without leading zeros, not starting with `0.` |
+| `is.an.ipv6Addr()` | is an IPv6 address. Supports `::` and a trailing IPv4 address like `::ffff:192.168.1.1`. Zone IDs like `%eth0` don't match. |
+| `is.an.html5Tag()` | is an HTML5 tag name. Letter case is ignored. |
+
+### Any value
+
+| Matcher | Passes when the value |
+| --- | --- |
+| `is.equalTo(x)` | is strictly equal to `x`, like `===`. Arrays are equal when their items are. `NaN` is never equal. |
+| `is.type(spec)` | matches the [type spec](types.md), like `'string'`, `'int[]'`, or `'url?'` |
+| `must.match.type(spec)` | same as `is.type` |
+| `must.match.atLeastOneType(specs)` | matches at least one type spec |
+| `is.empty()` | is an empty or whitespace-only string, an empty array, `Map`, `Set`, or binary data, or an object without keys. Numbers, dates, and other built-in objects are never empty. |
+| `is.iterable()` | supports iteration, like a string, array, `Map`, or `Set` |
+| `is.an.array()` | is an array |
+| `is.truthy()` | is truthy |
+
+## Failure threshold
+Flag `maxFails` sets how many failed matchers are forgiven. It counts every failed matcher in the ruleset, across all of its rules and statements. When matchers are joined by `or`, only the fails of one side count. The default is `0`.
+
+```typescript
+// Passes when at most 1 matcher fails.
+const result = ruleset.verify(input, {maxFails: 1});
+result.report.summary.counts.failTotal; // failed matchers, forgiven or not
+result.report.summary.counts.forgivenFails; // failed matchers that were forgiven
+```
+
+## Labels in messages
+Failure messages start with `value`. Set flag `valueLabel` to name the value instead:
+
+```typescript
+ruleset.verify(150, {valueLabel: 'age'}).report.failedMatchers; // ['age (150) is < 100']
+```

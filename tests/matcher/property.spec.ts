@@ -30,12 +30,12 @@ describe('Property rules', () => {
 			['not with object as name', (v) => v.must.not.haveProperty({}), {}, 'fail']
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 
-		it(`should describe failures with the property name`, async () => {
-			const result = await ruleCheck((v) => v.must.haveProperty('id'), {});
+		it(`should describe failures with the property name`, () => {
+			const result = ruleCheck((v) => v.must.haveProperty('id'), {});
 
 			expect(result?.failedMatchers).toEqual(['value must haveProperty id']);
 		});
@@ -87,12 +87,12 @@ describe('Property rules', () => {
 			]
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 
-		it(`should describe failures with the property name and type`, async () => {
-			const result = await ruleCheck((v) => v.must.havePropertyWithType('id', 'string'), {id: 1});
+		it(`should describe failures with the property name and type`, () => {
+			const result = ruleCheck((v) => v.must.havePropertyWithType('id', 'string'), {id: 1});
 
 			expect(result?.failedMatchers).toEqual(['value must havePropertyWithType id, string']);
 		});

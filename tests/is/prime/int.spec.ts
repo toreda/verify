@@ -10,38 +10,38 @@ const NON_PRIMES: number[] = [
 ];
 
 describe('isPrimeInt', () => {
-	it(`should return false for 0`, async () => {
+	it(`should return false for 0`, () => {
 		expect(isPrimeInt(0)).toBe(false);
 	});
 
-	it(`should return false for 1`, async () => {
+	it(`should return false for 1`, () => {
 		expect(isPrimeInt(1)).toBe(false);
 	});
 
-	it(`should return false for -1`, async () => {
+	it(`should return false for -1`, () => {
 		expect(isPrimeInt(-1)).toBe(false);
 	});
 
-	it(`should return false for negative infinity`, async () => {
+	it(`should return false for negative infinity`, () => {
 		expect(isPrimeInt(Number.NEGATIVE_INFINITY)).toBe(false);
 	});
 
-	it(`should return false for positive infinity`, async () => {
+	it(`should return false for positive infinity`, () => {
 		expect(isPrimeInt(Number.POSITIVE_INFINITY)).toBe(false);
 	});
 
-	it(`should return false for NaN`, async () => {
+	it(`should return false for NaN`, () => {
 		expect(isPrimeInt(Number.NaN)).toBe(false);
 	});
 
 	for (const prime of PRIMES) {
-		it(`should return true for sample prime '${prime}'`, async () => {
+		it(`should return true for sample prime '${prime}'`, () => {
 			expect(isPrimeInt(prime)).toBe(true);
 		});
 	}
 
 	for (const nonPrime of NON_PRIMES) {
-		it(`should return false for sample non-prime '${nonPrime}'`, async () => {
+		it(`should return false for sample non-prime '${nonPrime}'`, () => {
 			expect(isPrimeInt(nonPrime)).toBe(false);
 		});
 	}

@@ -2,7 +2,8 @@ import {MatcherGroup} from '../../_util/matchers';
 import {matcherGroupTests} from '../../_util/matchers';
 import {Ruleset} from '../../../src/ruleset';
 
-const ruleset = new Ruleset<number>();
+// Values of every type are compared, so the ruleset accepts any value.
+const ruleset = new Ruleset<unknown>();
 const value = ruleset.value();
 
 const EMPTY_STRING = '';

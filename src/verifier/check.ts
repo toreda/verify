@@ -1,6 +1,5 @@
-import {type VerifierFlags} from './flags';
 import {type VerifierResult} from './result';
-import {type ReportResult, reportResult} from '../result';
+import {type ReportResult, resultFail, resultOk} from '../result';
 
 /**
  * Verification result without a result object. Creating one costs more than running a typical
@@ -15,24 +14,21 @@ export interface VerifierCheck {
 }
 
 /**
- * Verifier which can return its result without creating a result object.
+ * Create the frozen result returned to callers. `ok` is `true` only when the outcome is
+ * `pass`, and `data` is then `value`. Otherwise `errorCode` is the exception's code when
+ * verification threw, or `rules_<outcome>`, e.g. `rules_fail`. `report` always has the report.
+ * @param check		Check result.
+ * @param value		Verified value.
  *
  * @category Verifiers
  */
-export interface VerifierCheckable<ValueT = unknown> {
-	check(value?: ValueT | null, flags?: VerifierFlags): Promise<VerifierCheck>;
-	/** `false` when `verify` was replaced, e.g. by a subclass, and must be called instead of `check`. */
-	canCheck(): boolean;
-}
+export function verifierCheckReport<DataT>(check: VerifierCheck, value: unknown): ReportResult<DataT> {
+	const report = check.result;
 
-/**
- * Create the frozen result returned to callers from a check result. `ok` is `true` only when
- * the outcome is `pass`. When verification threw, `errorCode` has the reason. `data` always has
- * the report.
- * @param check
- *
- * @category Verifiers
- */
-export function verifierCheckReport(check: VerifierCheck): ReportResult<VerifierResult> {
-	return reportResult(check.result, !check.errorCode && check.result?.outcome === 'pass', check.errorCode);
+	if (!check.errorCode && report.outcome === 'pass') {
+		return Object.freeze({...resultOk(value as DataT), report: report});
+	}
+
+	const errorCode = check.errorCode ? check.errorCode : `rules_${report.outcome}`;
+	return Object.freeze({...resultFail(errorCode), report: report});
 }

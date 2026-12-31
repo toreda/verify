@@ -1,0 +1,158 @@
+import {type BlockInit} from '../block/init';
+import {equalTo} from '../equal/to';
+import {hasProperty, isPropertyKey} from '../has/property';
+import {isEmpty} from '../is/empty';
+import {isHtml5Tag} from '../is/html5/tag';
+import {isIpv4Addr} from '../is/ipv4/addr';
+import {isIpv6Addr} from '../is/ipv6/addr';
+import {isIterable} from '../is/iterable';
+import {isNumberComparable} from '../is/number/comparable';
+import {isTruthy} from '../is/truthy';
+import {type TypeSpec} from '../type/name';
+import {valueIsType, valueTypeSupported} from '../value/is/type';
+import {type MatcherFactory} from './factory';
+import {matcherMk} from './mk';
+import {matcherTarget} from './target';
+
+/**
+ * Value is strictly equal to `right`, like `===`. Arrays are equal when their items are.
+ * Checks the target property instead when the block has one, like `has.length`, which can only
+ * equal a number.
+ * @category Matchers
+ */
+export function matcherMkEqualTo<InputT, RightT = unknown>(
+	init: BlockInit<InputT>
+): MatcherFactory<InputT, [right: RightT]> {
+	return matcherMk(init, (right: RightT) => ({
+		name: '===',
+		fn: (value) => equalTo(matcherTarget(init.tracer, value), right),
+		params: [right],
+		// Target properties like `length` are numbers, so they can only equal a number.
+		argsValid: init.tracer.targetPropName === '' || isNumberComparable(right)
+	}));
+}
+
+/**
+ * Value is an empty string, array, `Map`, `Set`, binary data, or object without keys.
+ * @category Matchers
+ */
+export function matcherMkEmpty<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({
+		name: 'empty',
+		fn: (value) => isEmpty(matcherTarget(init.tracer, value))
+	}));
+}
+
+/**
+ * Value matches the type spec. Unsupported type names always fail, even with `not`.
+ * @category Matchers
+ */
+export function matcherMkType<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [spec: TypeSpec]> {
+	return matcherMk(init, (spec: TypeSpec) => ({
+		name: 'type',
+		fn: (value) => valueIsType(value, spec),
+		params: [spec],
+		argsValid: valueTypeSupported(spec)
+	}));
+}
+
+/**
+ * Value matches at least one of the type specs. Unsupported type names never match. With
+ * `not`, they make the matcher always fail.
+ * @category Matchers
+ */
+export function matcherMkAtLeastOneType<InputT>(
+	init: BlockInit<InputT>
+): MatcherFactory<InputT, [specs: readonly TypeSpec[]]> {
+	return matcherMk(init, (specs: readonly TypeSpec[]) => {
+		const isList = Array.isArray(specs);
+		const supported = isList ? specs.filter((spec) => valueTypeSupported(spec)) : [];
+
+		return {
+			name: 'atLeastOneType',
+			fn: (value) => supported.some((spec) => valueIsType(value, spec)),
+			params: [specs],
+			// Unknown names never match. Under `not` they would always pass, so they're invalid there.
+			argsValid: isList && (init.flags?.invertResult !== true || supported.length === specs.length)
+		};
+	});
+}
+
+/**
+ * Value supports iteration.
+ * @category Matchers
+ */
+export function matcherMkIterable<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'iterable', fn: isIterable}));
+}
+
+/**
+ * Value is truthy.
+ * @category Matchers
+ */
+export function matcherMkTruthy<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'truthy', fn: isTruthy}));
+}
+
+/**
+ * Value is an array.
+ * @category Matchers
+ */
+export function matcherMkArray<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'array', fn: (value) => Array.isArray(value)}));
+}
+
+/**
+ * Value is a valid HTML5 tag name.
+ * @category Matchers
+ */
+export function matcherMkHtml5Tag<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'html5Tag', fn: isHtml5Tag}));
+}
+
+/**
+ * Value is a valid IPv4 address.
+ * @category Matchers
+ */
+export function matcherMkIpv4Addr<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'ipv4Addr', fn: isIpv4Addr}));
+}
+
+/**
+ * Value is a valid IPv6 address.
+ * @category Matchers
+ */
+export function matcherMkIpv6Addr<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'ipv6Addr', fn: isIpv6Addr}));
+}
+
+/**
+ * Value has the named property, even when its value is `undefined`.
+ * @category Matchers
+ */
+export function matcherMkHaveProperty<InputT>(
+	init: BlockInit<InputT>
+): MatcherFactory<InputT, [name: string]> {
+	return matcherMk(init, (name: string) => ({
+		name: 'haveProperty',
+		fn: (value) => hasProperty(value, name),
+		params: [name],
+		argsValid: isPropertyKey(name)
+	}));
+}
+
+/**
+ * Value has the named property, and the property matches the type spec.
+ * @category Matchers
+ */
+export function matcherMkHavePropertyWithType<InputT>(
+	init: BlockInit<InputT>
+): MatcherFactory<InputT, [name: string, spec: TypeSpec]> {
+	return matcherMk(init, (name: string, spec: TypeSpec) => ({
+		name: 'havePropertyWithType',
+		fn: (value) =>
+			hasProperty(value, name) && valueIsType((value as Record<PropertyKey, unknown>)[name], spec),
+		params: [name, spec],
+		argsValid: isPropertyKey(name) && valueTypeSupported(spec)
+	}));
+}

@@ -1,8 +1,7 @@
-import {isResult, reportResult, type Result, resultFail, resultOk} from '../src/result';
+import {isResult, type Result, resultFail, resultOk} from '../src/result';
 import {Ruleset} from '../src/ruleset';
 import {Schema} from '../src/schema';
 import {verifyUrl} from '../src/verify/url';
-import {mockLog} from './_util/log';
 
 describe('Results', () => {
 	describe('resultOk', () => {
@@ -39,20 +38,42 @@ describe('Results', () => {
 		});
 	});
 
-	describe('reportResult', () => {
-		it(`should keep the report when verification failed`, () => {
-			const report = {outcome: 'fail'};
+	describe('resultFail with path', () => {
+		it(`should include a frozen copy of the path`, () => {
+			const path = ['tags', 2];
+			const result = resultFail('bad', path);
+			path.push('x');
 
-			expect(reportResult(report, false)).toEqual({ok: false, data: report, errorCode: ''});
-			expect(reportResult(report, false, 'threw')).toEqual({
-				ok: false,
-				data: report,
-				errorCode: 'threw'
-			});
+			expect(result).toEqual({ok: false, data: null, errorCode: 'bad', path: ['tags', 2]});
+			expect(Object.isFrozen(result.path)).toBe(true);
 		});
 
-		it(`should be frozen`, () => {
-			expect(Object.isFrozen(reportResult({}, true))).toBe(true);
+		it(`should leave out path when not given`, () => {
+			expect('path' in resultFail('bad')).toBe(false);
+		});
+	});
+
+	describe('ReportResult', () => {
+		it(`should have the value and the report when rules pass`, () => {
+			const ruleset = new Ruleset<number>();
+			ruleset.add(ruleset.value().is.greaterThan(0));
+			const result = ruleset.verify(5);
+
+			expect(result.ok).toBe(true);
+			expect(result.data).toBe(5);
+			expect(result.errorCode).toBe('');
+			expect(result.report.outcome).toBe('pass');
+		});
+
+		it(`should have rules_fail and the report when a rule fails`, () => {
+			const ruleset = new Ruleset<number>();
+			ruleset.add(ruleset.value().is.greaterThan(0));
+			const result = ruleset.verify(-5);
+
+			expect(result.ok).toBe(false);
+			expect(result.data).toBe(null);
+			expect(result.errorCode).toBe('rules_fail');
+			expect(result.report.failedMatchers).toEqual(['value (-5) is > 0']);
 		});
 	});
 
@@ -99,25 +120,21 @@ describe('Results', () => {
 			expect(Object.isFrozen(verifyUrl('nope'))).toBe(true);
 		});
 
-		it(`should be frozen for rulesets`, async () => {
+		it(`should be frozen for rulesets`, () => {
 			const ruleset = new Ruleset<number>();
 			ruleset.add(ruleset.value().is.greaterThan(0));
 
-			expect(Object.isFrozen(await ruleset.verify(5))).toBe(true);
-			expect(Object.isFrozen(await ruleset.verify(-5))).toBe(true);
+			expect(Object.isFrozen(ruleset.verify(5))).toBe(true);
+			expect(Object.isFrozen(ruleset.verify(-5))).toBe(true);
 		});
 
-		it(`should be frozen for schemas`, async () => {
-			const base = mockLog();
-			const schema = new Schema<any, any, any>({
-				name: 'S',
-				base,
-				fields: [{name: 'a', types: ['number']}]
-			});
+		it(`should be frozen for schemas`, () => {
+			const schema = new Schema({name: 'S', fields: {a: 'number'}});
+			const failed = schema.verify({a: 'x'});
 
-			expect(Object.isFrozen(await schema.verify({data: {a: 1}, base}))).toBe(true);
-			expect(Object.isFrozen(await schema.verify({data: {a: 'x'}, base}))).toBe(true);
-			expect(Object.isFrozen(await schema.verifyAndTransform({data: {a: 1}, base}))).toBe(true);
+			expect(Object.isFrozen(schema.verify({a: 1}))).toBe(true);
+			expect(Object.isFrozen(failed)).toBe(true);
+			expect(Object.isFrozen(failed.ok ? null : failed.path)).toBe(true);
 		});
 	});
 });

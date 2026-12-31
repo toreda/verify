@@ -1,8 +1,8 @@
-import {type ReportResult, reportResult} from '../src/result';
 import {Rule} from '../src/rule';
 import {Ruleset} from '../src/ruleset';
 import {Statement} from '../src/statement';
-import {type VerifierResult, verifierResult} from '../src/verifier/result';
+import {type VerifierCheck} from '../src/verifier/check';
+import {verifierResult} from '../src/verifier/result';
 
 const STMT_METHODS = [
 	{
@@ -35,28 +35,28 @@ describe('Rule', () => {
 
 	describe('Implementation', () => {
 		for (const method of STMT_METHODS) {
-			it(`should define block function '${method.name}'`, async () => {
+			it(`should define block function '${method.name}'`, () => {
 				expect(instance).toHaveProperty(method.name);
 			});
 		}
 	});
 
 	describe('Standalone', () => {
-		it(`should fail when a statement created from the rule fails`, async () => {
+		it(`should fail when a statement created from the rule fails`, () => {
 			const rule = new Rule<number>();
 			rule.is.equalTo(5);
 
-			expect((await rule.verify(999)).data?.outcome).toBe('fail');
-			expect((await rule.verify(5)).data?.outcome).toBe('pass');
+			expect(rule.verify(999).report.outcome).toBe('fail');
+			expect(rule.verify(5).report.outcome).toBe('pass');
 		});
 
-		it(`should name the block used to create a statement in messages`, async () => {
-			const rule = new Rule<number>();
+		it(`should name the block used to create a statement in messages`, () => {
+			const rule = new Rule<unknown>();
 			rule.does.contain.oneOf([1]);
 			rule.is.equalTo(5);
-			const result = await rule.verify(999);
+			const result = rule.verify(999);
 
-			expect(result.data?.failedMatchers).toEqual([
+			expect(result.report.failedMatchers).toEqual([
 				'value (999) does contain oneOf 1',
 				'value (999) is === 5'
 			]);
@@ -74,14 +74,14 @@ describe('Rule', () => {
 			expect(rule.statements.map((stmt) => stmt.matchers.length)).toEqual([1, 1]);
 		});
 
-		it(`should not share statements between rules added from one value object`, async () => {
+		it(`should not share statements between rules added from one value object`, () => {
 			const ruleset = new Ruleset<string[]>();
 			const value = ruleset.value();
 			ruleset.add(value.does.contain.oneOf(['a']));
 			ruleset.add(value.does.contain.oneOf(['b']));
-			const result = await ruleset.verify(['a']);
+			const result = ruleset.verify(['a']);
 
-			expect(result.data?.failedMatchers).toEqual(['value does contain oneOf b']);
+			expect(result.report.failedMatchers).toEqual(['value does contain oneOf b']);
 		});
 
 		it(`should not add the same statement twice`, () => {
@@ -94,52 +94,52 @@ describe('Rule', () => {
 		});
 	});
 
-	describe('Overridden verify', () => {
-		function failReport(): ReportResult<VerifierResult> {
-			const data = verifierResult({name: 'custom'});
-			data.outcome = 'fail';
-			data.failedMatchers.push('custom');
+	describe('Overridden check', () => {
+		function failCheck(): VerifierCheck {
+			const result = verifierResult({name: 'custom'});
+			result.outcome = 'fail';
+			result.failedMatchers.push('custom');
 
-			return reportResult(data, false);
+			return {result: result, errorCode: ''};
 		}
 
-		it(`should call verify of a rule subclass`, async () => {
+		it(`should call check of a rule subclass`, () => {
 			class CustomRule extends Rule<number> {
-				public async verify(): Promise<ReportResult<VerifierResult>> {
-					return failReport();
+				public check(): VerifierCheck {
+					return failCheck();
 				}
 			}
 
 			const ruleset = new Ruleset<number>();
 			ruleset.addRule(new CustomRule());
-			const result = await ruleset.verify(1);
+			const result = ruleset.verify(1);
 
-			expect(result.data?.outcome).toBe('fail');
-			expect(result.data?.failedMatchers).toEqual(['custom']);
+			expect(result.report.outcome).toBe('fail');
+			expect(result.report.failedMatchers).toEqual(['custom']);
 		});
 
-		it(`should call verify when it is replaced on an instance`, async () => {
+		it(`should call check when it is replaced on an instance`, () => {
 			const rule = new Rule<number>();
-			const spy = jest.spyOn(rule, 'verify').mockImplementation(async () => failReport());
+			const spy = jest.spyOn(rule, 'check').mockImplementation(() => failCheck());
 			const ruleset = new Ruleset<number>();
 			ruleset.addRule(rule);
-			const result = await ruleset.verify(1);
+			const result = ruleset.verify(1);
 
 			expect(spy).toHaveBeenCalledTimes(1);
-			expect(result.data?.outcome).toBe('fail');
+			expect(result.report.outcome).toBe('fail');
 		});
 
-		it(`should call verify of a statement subclass`, async () => {
+		it(`should call check of a statement subclass`, () => {
 			class CustomStatement extends Statement<number> {
-				public async verify(): Promise<ReportResult<VerifierResult>> {
-					return failReport();
+				public check(): VerifierCheck {
+					return failCheck();
 				}
 			}
 
 			const rule = new Rule<number>();
 			rule.add(new CustomStatement());
 
-			expect((await rule.verify(1)).data?.outcome).toBe('fail');
+			expect(rule.verify(1).report.outcome).toBe('fail');
 		});
 	});
 });

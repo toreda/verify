@@ -1,7 +1,7 @@
 /**
- * Type signature for predicate functions for matchers.
- * @typeParam		InputT - Expected argument type.
+ * Matcher predicate. Receives the value being verified, which can be any value at runtime,
+ * and returns `true` when it passes.
  *
- * @category Matcher Predicate Functions
+ * @category Matchers
  */
-export type Predicate<InputT = unknown> = (value?: InputT | null) => Promise<boolean>;
+export type Predicate = (value: unknown) => boolean;

@@ -1,203 +1,111 @@
-export {between} from './between';
-export {Block} from './block';
-export {BlockA} from './block/a';
-export {BlockAn} from './block/an';
-export {BlockAnd} from './block/and';
-export {type BlockBaseInit} from './block/base/init';
-export {BlockBe} from './block/be';
-export {BlockContains} from './block/contains';
-export {BlockDoes} from './block/does';
-export {type BlockFlags} from './block/flags';
-export {BlockHave} from './block/have';
-export {type BlockInit} from './block/init';
-export {BlockIs} from './block/is';
-export {BlockLength} from './block/length';
-export {BlockLink} from './block/link';
-export {BlockMatch} from './block/match';
-export {type BlockModType} from './block/mod/type';
-export {BlockMust} from './block/must';
-export {BlockOr} from './block/or';
-export {type BlockType} from './block/type';
-export {blockWithMod, type BlockWithMod} from './block/with/mod';
-export {blockWithNot, type BlockWithNot} from './block/with/not';
-export {builtinTypes} from './builtin/types';
-export {type Code} from './code';
-export {CodeDefaults} from './code/defaults';
-export {Codes} from './codes';
-export {type Collection, collectionItems, collectionSize, isCollection} from './collection';
-export {type CustomSchemaType} from './custom/schema/type';
-export {type CustomSchemaTypes} from './custom/schema/types';
-export {type CustomSchemaVerify} from './custom/schema/verify';
-export {type CustomType} from './custom/type';
-export {CustomTypes} from './custom/types';
-export {type CustomTypesData} from './custom/types/data';
-export {type CustomTypesInit} from './custom/types/init';
-export {type CustomTypeVerifier} from './custom/type/verifier';
-export {divisible} from './divisible';
-export {empty} from './empty';
+// Rulesets
+export {Ruleset} from './ruleset';
+export {type Rule} from './rule';
+export {type BlockAnd} from './block/and';
+export {type BlockArticle} from './block/article';
+export {type BlockBe} from './block/be';
+export {type BlockContains} from './block/contains';
+export {type BlockDoes} from './block/does';
+export {type BlockHave} from './block/have';
+export {type BlockIs} from './block/is';
+export {type BlockLength} from './block/length';
+export {type BlockLink} from './block/link';
+export {type BlockMatch} from './block/match';
+export {type BlockMust} from './block/must';
+export {type BlockOr} from './block/or';
+export {type BlockWithNot} from './block/with/not';
+export {type MatcherFactory} from './matcher/factory';
+export {type MatcherCollection, type MatcherUnavailable} from './matcher/for';
+export {type Outcome} from './outcome';
+export {type VerifierCounts} from './verifier/counts';
+export {type VerifierFlags} from './verifier/flags';
+export {type VerifierResult} from './verifier/result';
+export {type VerifierSummary} from './verifier/summary';
+
+// Schemas
+export {Schema} from './schema';
+export {type CustomSchema, type CustomTypeVerifier, type SchemaCustom} from './schema/custom';
+export {
+	type SchemaFieldConfig,
+	type SchemaFields,
+	type SchemaFieldSpec,
+	type SchemaFieldTypes
+} from './schema/fields';
+export {
+	type Infer,
+	type InferInput,
+	type SchemaFieldsInput,
+	type SchemaFieldsOutput,
+	type TimeLike,
+	type TypeNameTypes
+} from './schema/infer';
+export {type SchemaInit} from './schema/init';
+export {type SchemaVerifyFlags} from './schema/verify/flags';
+
+// Types
+export {isTypeName, type TypeName, typeNames, type TypeSpec} from './type/name';
+export {valueIsType, valueTypeSupported} from './value/is/type';
+
+// Results
+export {
+	isResult,
+	type ReportResult,
+	type Result,
+	resultFail,
+	type ResultFail,
+	resultOk,
+	type ResultOk
+} from './result';
+export {type StandardSchemaV1} from './standard/schema';
+
+// Checks
+export {verifyArray} from './verify/array';
+export {verifyArrayEmpty} from './verify/array/empty';
+export {verifyBigInt} from './verify/big/int';
+export {verifyBoolean} from './verify/boolean';
+export {verifyStringId} from './verify/string/id';
+export {verifyUrl} from './verify/url';
+export {type VerifyUrlFlags} from './verify/url/flags';
+
+// Predicates
 export {equalTo} from './equal/to';
-export {type ErrorBaseCode} from './error/base/code';
-export {type ErrorBasePath} from './error/base/path';
-export {type ErrorCodeConfigKey} from './error/code/config/key';
-export {type ErrorCodeData} from './error/code/data';
-export {type ErrorCodeFlags} from './error/code/flags';
-export {errorCodePathDelimiter} from './error/code/path/delimiter';
-export {errorCodeToken} from './error/code/token';
-export {type ErrorConfig} from './error/config';
-export {ErrorContext} from './error/context';
-export {type ErrorContextData} from './error/context/data';
-export {errorMkCode} from './error/mk/code';
-export {even} from './even';
 export {greaterThan} from './greater/than';
-export {hasProperty, isPropertyKey} from './has/property';
-export {type Html5Tag} from './html5/tag';
-export {html5Tags} from './html5/tags';
+export {greaterThanOrEqualTo} from './greater/than/or/equal/to';
+export {lessThan} from './less/than';
+export {lessThanOrEqualTo} from './less/than/or/equal/to';
 export {isArray} from './is/array';
 export {isArrayEmpty} from './is/array/empty';
 export {isArrayNotEmpty} from './is/array/not/empty';
+export {isBetween} from './is/between';
 export {isBigInt} from './is/big/int';
 export {isBoolean} from './is/boolean';
+export {isDivisibleBy} from './is/divisible/by';
+export {isEmpty} from './is/empty';
+export {isEven} from './is/even';
 export {isHtml5Tag} from './is/html5/tag';
 export {isInt} from './is/int';
 export {isIpv4Addr} from './is/ipv4/addr';
-export {isIpv4Quads} from './is/ipv4/quads';
 export {isIpv6Addr} from './is/ipv6/addr';
-export {isIntNeg} from './is/int/neg';
-export {isIntPos} from './is/int/pos';
 export {isIterable} from './is/iterable';
+export {isNegativeInt} from './is/negative/int';
 export {isNumber} from './is/number';
-export {isNumberComparable} from './is/number/comparable';
-export {isNumberFinite} from './is/number/finite';
+export {isOdd} from './is/odd';
+export {isPositiveInt} from './is/positive/int';
+export {isPowerOf} from './is/power/of';
 export {isPrimeInt} from './is/prime/int';
-export {isSchemaDataObject} from './is/schema/data/object';
-export {isSchemaVerified, schemaVerifiedTag} from './is/schema/verified';
 export {isString} from './is/string';
 export {isStringNotEmpty} from './is/string/not/empty';
 export {isTruthy} from './is/truthy';
 export {isUInt} from './is/uint';
 export {isUrl} from './is/url';
-export {lessThan} from './less/than';
-export {type Matcher} from './matcher';
-export {MatcherCallable} from './matcher/callable';
-export {type MatcherData} from './matcher/data';
-export {type MatcherFactory} from './matcher/factory';
-export {matcherMkAllOf} from './matcher/mk/all/of';
-export {matcherMkArray} from './matcher/mk/array';
-export {matcherMkAtLeast} from './matcher/mk/at/least';
-export {matcherMkAtMost} from './matcher/mk/at/most';
-export {matcherMkBetween} from './matcher/mk/between';
-export {matcherMkDivisible} from './matcher/mk/divisible';
-export {matcherMkEmpty} from './matcher/mk/empty';
-export {matcherMkEqual} from './matcher/mk/equal';
-export {matcherMkEven} from './matcher/mk/even';
-export {matcherMkGreaterThan} from './matcher/mk/greater/than';
-export {matcherMkHaveProperty} from './matcher/mk/have/property';
-export {matcherMkHavePropertyWithType} from './matcher/mk/have/property/with//type';
-export {matcherMkHtml5Tag} from './matcher/mk/html5/tag';
-export {matcherMkInt} from './matcher/mk/int';
-export {matcherMkIpv4Addr} from './matcher/mk/ipv4addr';
-export {matcherMkIpv6Addr} from './matcher/mk/ipv6addr';
-export {matcherMkLessThanOrEqualTo} from './matcher/mk/less/than/equal/to';
-export {matcherMkNaN} from './matcher/mk/nan';
-export {matcherMkOdd} from './matcher/mk/odd';
-export {matcherMkTruthy} from './matcher/mk/truthy';
-export {matcherMkType} from './matcher/mk/type';
-export {matcherMkTypes} from './matcher/mk/types';
-export {matcherMkUint} from './matcher/mk/uint';
-export {type MatcherParamId} from './matcher/param/id';
-export {matcherTarget} from './matcher/target';
-export {matchesAnyType} from './matches/one/type';
-export {matchesType} from './matches/type';
-export {odd} from './odd';
-export {type Outcome} from './outcome';
-export {pctLabel} from './pct/label';
-export {type PctLabelInit} from './pct/label/init';
-export {pctLabelRound, type PctLabelRound} from './pct/label/round';
-export {type PctLabelRoundMode} from './pct/label/round/mode';
-export {type PctLabelWrap} from './pct/label/wrap';
-export {type PctLabelWraps} from './pct/label/wraps';
-export {powOf} from './pow/of';
-export {type Predicate} from './predicate';
-export {
-	isResult,
-	reportResult,
-	resultFail,
-	resultOk,
-	type ReportResult,
-	type Result,
-	type ResultFail,
-	type ResultOk
-} from './result';
-export {Rule} from './rule';
-export {Ruleset} from './ruleset';
-export {Schema} from './schema';
-export {SchemaConfig} from './schema/config';
-export {type SchemaData} from './schema/data';
-export {schemaError} from './schema/error';
-export {positiveInteger} from './positive/integer';
-export {negativeInteger} from './negative/integer';
+export {type Html5Tag} from './html5/tag';
+export {html5Tags} from './html5/tags';
 export {
 	type ComparableNumber,
 	type FiniteNumber,
 	type Int,
 	type NegativeInt,
+	type PositiveInt,
 	type PrimeInt,
 	type UInt
 } from './number/brand';
-export {type SchemaErrorCode} from './schema/error/code';
-export {matcherMkPositiveInteger} from './matcher/mk/positive/integer';
-export {matcherMkNegativeInteger} from './matcher/mk/negative/integer';
-export {type SchemaErrorEntity} from './schema/error/entity';
-export {SchemaField} from './schema/field';
-export {type SchemaFieldData} from './schema/field/data';
-export {type SchemaFieldType} from './schema/field/type';
-export {schemaFieldTypes} from './schema/field/types';
-export {type SchemaFieldValueType, schemaFieldValueType} from './schema/field/value/type';
-export {type SchemaFieldVerified} from './schema/field/verified';
-export {type SchemaId} from './schema/id';
-export {type SchemaInit} from './schema/init';
-export {type SchemaOptions} from './schema/options';
-export {type SchemaOutputTransformer} from './schema/output/transformer';
-export {type SchemaVerified} from './schema/verified';
-export {schemaVerifiedMk} from './schema/verified/mk';
-export {type SchemaVerifyField} from './schema/verify/field';
-export {type SchemaVerifyFlags} from './schema/verify/flags';
-export {type SchemaVerifyInit} from './schema/verify/init';
-export {Statement} from './statement';
-export {Tracer} from './tracer';
-export {type TracerAction} from './tracer/action';
-export {type TracerExplain} from './tracer/explain';
-export {type TracerInit} from './tracer/init';
-export {type TracerPrintable} from './tracer/printable';
-export {type TracerTarget} from './tracer/target';
-export {tracerValue} from './tracer/value';
-export {type Transformed} from './transformed';
-export {type TransformedField} from './transformed/field';
-export {transformVerified} from './transform/verified';
-export {transformVerifiedField} from './transform/verified/field';
-export {transformedSet} from './transformed/set';
-export {typeNullValue} from './type/value/null';
-export {typeValue, type TypeValueTest} from './type/value';
-export {valueIsType, valueTypeSupported} from './value/is/type';
-export {type ValueTypeId} from './value/type/id';
-export {valueTypeLabel} from './value/type/label';
-export {type Verified} from './verified';
-export {type VerifiedSchemaField} from './verified/schema/field';
-export {type Verifier} from './verifier';
-export {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from './verifier/check';
-export {type VerifierCounts} from './verifier/counts';
-export {verifierCountsPct} from './verifier/counts';
-export {type VerifierFlags} from './verifier/flags';
-export {verifierLabel, type VerifierLabel} from './verifier/label';
-export {type VerifierParams} from './verifier/params';
-export {verifierResult, type VerifierResult} from './verifier/result';
-export {type VerifierSummary} from './verifier/summary';
-export {verify, verifyCheck} from './verify';
-export {verifyArray} from './verify/array';
-export {verifyArrayEmpty} from './verify/array/empty';
-export {verifyBigInt} from './verify/big/int';
-export {verifyBoolean} from './verify/boolean';
-export {verifySchemaFieldContent} from './verify/schema/field/content';
-export {verifyStringId} from './verify/string/id';
-export {verifyUrl} from './verify/url';
-export {type VerifyUrlFlags} from './verify/url/flags';

@@ -1,4 +1,4 @@
-import {isNumberFinite} from './number/finite';
+import {isNumber} from './number';
 import {type UInt} from '../number/brand';
 
 /**
@@ -15,7 +15,7 @@ export function isUInt(value?: unknown): value is UInt {
 		return false;
 	}
 
-	if (!isNumberFinite(value)) {
+	if (!isNumber(value)) {
 		return false;
 	}
 

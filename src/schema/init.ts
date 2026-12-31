@@ -1,44 +1,34 @@
-import {type SchemaFieldData} from './field/data';
-import type {SchemaOptions} from './options';
-import {type SchemaOutputTransformer} from './output/transformer';
 import {type LogLike} from '@toreda/shared-types';
-import {type CustomTypesData} from '../custom/types/data';
-import {type SchemaData} from './data';
+import {type SchemaCustom} from './custom';
+import {type SchemaFieldsOutput} from './infer';
+import {type SchemaFields} from './fields';
 
 /**
- * Schema Init
- *
- * Parameters needed to create a specific schema object.
+ * Options for creating a schema.
  *
  * @category Schemas
  */
-export interface SchemaInit<DataT, InputT extends SchemaData<DataT>, TransformedT = InputT> {
-	/**
-	 * Schema Name
-	 */
+export interface SchemaInit<FieldsT extends SchemaFields<string>, CustomT extends SchemaCustom, OutputT> {
+	/** Schema name. Starts the path in error codes, e.g. `schemas:User.age|...`. */
 	name: string;
 	/**
-	 * Schema Fields
-	 *
-	 * Details for each field that should be verified.
+	 * Fields keyed by field name. Each is a type spec like `'string'`, a list of type specs like
+	 * `['string', 'null']`, or a config object like `{types: 'string?', defaultValue: 'x'}`.
 	 */
-	fields: SchemaFieldData<InputT>[];
+	fields: FieldsT;
+	/** Custom types the fields can use: schemas for nested objects and verifier functions. */
+	custom?: CustomT;
 	/**
-	 * Schema Options
-	 *
-	 * (optional) Flags & options that change verifier behavior.
+	 * When `true`, input keys without a matching field fail verification with `unknown_field`.
+	 * They're ignored when `false`.
+	 * @default false
 	 */
-	options?: SchemaOptions;
-	transformOutput?: SchemaOutputTransformer<DataT, TransformedT | null>;
+	strict?: boolean;
+	/** Logger for exceptions thrown by custom verifiers and `transform`. */
+	log?: LogLike | null;
 	/**
-	 * Custom Types
-	 *
-	 * Custom schema types used by this schema.
+	 * Maps verified field values to the output returned as `data`. Exceptions it throws fail
+	 * verification with `exception`.
 	 */
-	custom?: CustomTypesData<DataT, InputT> | null;
-	/**
-	 * Base Logger.
-	 */
-	base: LogLike;
-	parentPath?: string[];
+	transform?: (data: SchemaFieldsOutput<FieldsT, CustomT>) => OutputT;
 }

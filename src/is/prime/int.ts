@@ -1,5 +1,4 @@
-import {isIntPos} from '../int/pos';
-import {isNumberFinite} from '../number/finite';
+import {isPositiveInt} from '../positive/int';
 import {type PrimeInt} from '../../number/brand';
 
 /**
@@ -12,15 +11,7 @@ import {type PrimeInt} from '../../number/brand';
  * @category Matcher Predicate Functions
  */
 export function isPrimeInt(value: unknown): value is PrimeInt {
-	if (!isNumberFinite(value)) {
-		return false;
-	}
-
-	if (value <= 1) {
-		return false;
-	}
-
-	if (!isIntPos(value)) {
+	if (!isPositiveInt(value) || value === 1) {
 		return false;
 	}
 

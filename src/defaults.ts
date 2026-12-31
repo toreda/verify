@@ -16,8 +16,7 @@ export default class Defaults {
 		FailOnEmptyInputObject: false as const,
 		FailOnEmptySchema: false as const,
 		MinFieldCount: 0 as const,
-		MaxFieldCount: 0 as const,
-		SkipFirstTracerChild: false as const
+		MaxFieldCount: 0 as const
 	} as const;
 	public static Verifier = {
 		ValueLabel: 'value' as const,

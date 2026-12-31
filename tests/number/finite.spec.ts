@@ -1,20 +1,15 @@
-import {mockLog} from '../_util/log';
-import {between} from '../../src/between';
+import {isBetween} from '../../src/is/between';
 import {greaterThan} from '../../src/greater/than';
 import {isNumberComparable} from '../../src/is/number/comparable';
 import {lessThan} from '../../src/less/than';
 import {isInt} from '../../src/is/int';
-import {isIntNeg} from '../../src/is/int/neg';
-import {isIntPos} from '../../src/is/int/pos';
+import {isNegativeInt} from '../../src/is/negative/int';
+import {isPositiveInt} from '../../src/is/positive/int';
 import {isNumber} from '../../src/is/number';
-import {isNumberFinite} from '../../src/is/number/finite';
-import {matchesAnyType} from '../../src/matches/one/type';
-import {matchesType} from '../../src/matches/type';
+import {valueIsType} from '../../src/value/is/type';
 import {numberValue} from '../../src/number/value';
 import {isPrimeInt} from '../../src/is/prime/int';
 import {isUInt} from '../../src/is/uint';
-import {negativeInteger} from '../../src/negative/integer';
-import {positiveInteger} from '../../src/positive/integer';
 import {Rule} from '../../src/rule';
 import {Ruleset} from '../../src/ruleset';
 import {Schema} from '../../src/schema';
@@ -35,15 +30,12 @@ describe('Narrow number types reject non-finite values', () => {
 	const predicates: [string, (value: unknown) => boolean][] = [
 		['isInt', isInt],
 		['isUInt', isUInt],
-		['isIntPos', isIntPos],
-		['isIntNeg', isIntNeg],
+		['isPositiveInt', isPositiveInt],
+		['isNegativeInt', isNegativeInt],
 		['isPrimeInt', isPrimeInt],
 		['isNumber', isNumber],
-		['isNumberFinite', isNumberFinite],
-		['matchesType number', (value) => matchesType(value, 'number')],
-		['matchesAnyType number', (value) => matchesAnyType(value, ['number'])],
-		['positiveInteger', positiveInteger],
-		['negativeInteger', negativeInteger]
+		['valueIsType number', (value) => valueIsType(value, 'number')],
+		['valueIsType int', (value) => valueIsType(value, 'int')]
 	];
 
 	describe('predicates', () => {
@@ -59,14 +51,11 @@ describe('Narrow number types reject non-finite values', () => {
 	const matchers: [string, (value: Rule<unknown>) => Block<Statement<unknown>>][] = [
 		['is.an.int()', (v) => v.is.an.int()],
 		['is.a.uint()', (v) => v.is.a.uint()],
-		['is.integer()', (v) => v.is.integer()],
-		['is.positiveInteger()', (v) => v.is.positiveInteger()],
-		['is.negativeInteger()', (v) => v.is.negativeInteger()],
+		['is.a.positiveInt()', (v) => v.is.a.positiveInt()],
+		['is.a.negativeInt()', (v) => v.is.a.negativeInt()],
 		['is.type(number)', (v) => v.is.type('number')],
 		['is.type(int)', (v) => v.is.type('int')],
 		['is.type(uint)', (v) => v.is.type('uint')],
-		['is.type(float)', (v) => v.is.type('float')],
-		['is.type(double)', (v) => v.is.type('double')],
 		['is.type(int[])', (v) => v.is.type('int[]')],
 		['is.type(uint?)', (v) => v.is.type('uint?')]
 	];
@@ -74,50 +63,50 @@ describe('Narrow number types reject non-finite values', () => {
 	describe('rule matchers', () => {
 		for (const [name, build] of matchers) {
 			for (const [label, value] of NON_FINITE) {
-				it(`${name} should fail for ${label}`, async () => {
+				it(`${name} should fail for ${label}`, () => {
 					const ruleset = new Ruleset<unknown>();
 					ruleset.add(build(ruleset.value()));
 
 					const input = name.includes('[]') ? [1, value] : value;
-					const result = await ruleset.verify(input);
+					const result = ruleset.verify(input);
 
 					expect(result.ok).toBe(false);
-					expect(result.data?.outcome).toBe('fail');
+					expect(result.report.outcome).toBe('fail');
 				});
 			}
 		}
 	});
 
 	describe('infinite comparison bounds', () => {
-		it(`should accept infinite bounds`, async () => {
+		it(`should accept infinite bounds`, () => {
 			expect(greaterThan(5, -Infinity)).toBe(true);
 			expect(lessThan(5, Infinity)).toBe(true);
-			expect(await between(-Infinity, 5, Infinity)).toBe(true);
+			expect(isBetween(5, -Infinity, Infinity)).toBe(true);
 			expect(isNumberComparable(Infinity)).toBe(true);
 			expect(isNumberComparable(-Infinity)).toBe(true);
 		});
 
-		it(`should accept infinite bounds in matchers`, async () => {
+		it(`should accept infinite bounds in matchers`, () => {
 			const ruleset = new Ruleset<number>();
 			ruleset.add(ruleset.value().is.greaterThan(-Infinity).and.is.lessThan(Infinity));
 
-			expect((await ruleset.verify(5)).ok).toBe(true);
+			expect(ruleset.verify(5).ok).toBe(true);
 		});
 
-		it(`should still reject an infinite value being compared`, async () => {
+		it(`should still reject an infinite value being compared`, () => {
 			expect(greaterThan(Infinity, 0)).toBe(false);
 			expect(lessThan(-Infinity, 0)).toBe(false);
-			expect(await between(-Infinity, Infinity, Infinity)).toBe(false);
+			expect(isBetween(Infinity, -Infinity, Infinity)).toBe(false);
 
 			const ruleset = new Ruleset<number>();
 			ruleset.add(ruleset.value().is.greaterThan(-Infinity));
-			expect((await ruleset.verify(Infinity)).ok).toBe(false);
+			expect(ruleset.verify(Infinity).ok).toBe(false);
 		});
 
-		it(`should reject NaN bounds`, async () => {
+		it(`should reject NaN bounds`, () => {
 			expect(isNumberComparable(NaN)).toBe(false);
 			expect(greaterThan(5, NaN)).toBe(false);
-			expect(await between(NaN, 5, 10)).toBe(false);
+			expect(isBetween(5, NaN, 10)).toBe(false);
 		});
 	});
 
@@ -130,28 +119,18 @@ describe('Narrow number types reject non-finite values', () => {
 	});
 
 	describe('schema field types', () => {
-		const base = mockLog();
-
-		for (const type of ['number', 'int', 'uint', 'float', 'double']) {
+		for (const type of ['number', 'int', 'uint'] as const) {
 			for (const [label, value] of NON_FINITE) {
-				it(`'${type}' should fail for ${label}`, async () => {
-					const schema = new Schema<any, any, any>({
-						name: 'S',
-						base,
-						fields: [{name: 'a', types: [type]}]
-					});
+				it(`'${type}' should fail for ${label}`, () => {
+					const schema = new Schema({name: 'S', fields: {a: type}});
 
-					expect((await schema.verify({data: {a: value}, base})).ok).toBe(false);
+					expect(schema.verify({a: value}).ok).toBe(false);
 				});
 
-				it(`'${type}[]' should fail for an array with ${label}`, async () => {
-					const schema = new Schema<any, any, any>({
-						name: 'S',
-						base,
-						fields: [{name: 'a', types: [`${type}[]`]}]
-					});
+				it(`'${type}[]' should fail for an array with ${label}`, () => {
+					const schema = new Schema({name: 'S', fields: {a: `${type}[]`}});
 
-					expect((await schema.verify({data: {a: [1, value]}, base})).ok).toBe(false);
+					expect(schema.verify({a: [1, value]}).ok).toBe(false);
 				});
 			}
 		}

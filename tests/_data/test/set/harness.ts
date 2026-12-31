@@ -1,7 +1,7 @@
 import type {TestSet} from '../set';
 
 export class TestSetHarness<ValueT, ResultT> {
-	public async run(set: TestSet<ValueT, ResultT>): Promise<void> {
+	public run(set: TestSet<ValueT, ResultT>): void {
 		if (!set) {
 			return;
 		}

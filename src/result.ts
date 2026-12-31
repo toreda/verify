@@ -1,3 +1,5 @@
+import {type VerifierResult} from './verifier/result';
+
 /**
  * Successful result. `data` has the verified value.
  *
@@ -18,29 +20,29 @@ export interface ResultFail {
 	readonly ok: false;
 	readonly data: null;
 	readonly errorCode: string;
+	/**
+	 * Path to the value that failed, e.g. `['address', 'zip']` or `['tags', 2]`. Set by
+	 * schemas. Empty when the input itself failed.
+	 */
+	readonly path?: readonly (string | number)[];
 }
 
 /**
- * Result of a check, schema, or transform. Check `ok` to narrow `data`: it's a `DataT` when
- * `ok` is `true`, and `null` with an `errorCode` when `ok` is `false`. Results are frozen, so
- * they can be read but not changed.
+ * Result of a check or schema. Check `ok` to narrow `data`: it's a `DataT` when `ok` is
+ * `true`, and `null` with an `errorCode` when `ok` is `false`. Results are frozen, so they can
+ * be read but not changed.
  *
  * @category Results
  */
 export type Result<DataT> = ResultOk<DataT> | ResultFail;
 
 /**
- * Result of a verifier, like a ruleset, rule, or statement. `data` always has the report,
- * whether or not verification passed. `ok` is `true` only when it passed, and `errorCode` is
- * set only when verification threw. Results are frozen, so they can be read but not changed.
+ * Result of a ruleset. Same as `Result`, plus `report`, which describes every rule checked,
+ * whether or not verification passed.
  *
  * @category Results
  */
-export interface ReportResult<DataT> {
-	readonly ok: boolean;
-	readonly data: DataT;
-	readonly errorCode: string;
-}
+export type ReportResult<DataT> = Result<DataT> & {readonly report: VerifierResult};
 
 /**
  * Create a frozen successful result.
@@ -55,23 +57,16 @@ export function resultOk<DataT>(data: DataT): ResultOk<DataT> {
 /**
  * Create a frozen failed result.
  * @param errorCode		Reason verification failed.
+ * @param path			(optional) Path to the value that failed.
  *
  * @category Results
  */
-export function resultFail(errorCode: string): ResultFail {
-	return Object.freeze({ok: false, data: null, errorCode: errorCode});
-}
+export function resultFail(errorCode: string, path?: readonly (string | number)[]): ResultFail {
+	if (path === undefined) {
+		return Object.freeze({ok: false, data: null, errorCode: errorCode});
+	}
 
-/**
- * Create a frozen verifier result.
- * @param data			Verifier report.
- * @param ok			`true` when verification passed.
- * @param errorCode		Reason verification threw, or an empty string.
- *
- * @category Results
- */
-export function reportResult<DataT>(data: DataT, ok: boolean, errorCode: string = ''): ReportResult<DataT> {
-	return Object.freeze({ok: ok, data: data, errorCode: errorCode});
+	return Object.freeze({ok: false, data: null, errorCode: errorCode, path: Object.freeze([...path])});
 }
 
 /**

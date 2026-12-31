@@ -1,40 +1,33 @@
-import {type Primitive} from '@toreda/shared-types';
 import {Block} from '../block';
 import {type MatcherFactory} from '../matcher/factory';
+import {type ForCollection, type ForObject, matcherFor} from '../matcher/for';
+import {matcherMkHaveProperty, matcherMkHavePropertyWithType} from '../matcher/value';
 import {Statement} from '../statement';
+import {type TypeSpec} from '../type/name';
 import {BlockBe} from './be';
 import {BlockContains} from './contains';
 import {BlockMatch} from './match';
-import {matcherMkEqual} from '../matcher/mk/equal';
 import {type BlockInit} from './init';
-import {matcherMkHaveProperty} from '../matcher/mk/have/property';
-import {matcherMkHavePropertyWithType} from '../matcher/mk/have/property/with/type';
 
 /**
- * Must (Block)
+ * Blocks and matchers after `must`.
  *
- * Adds `must` property to rule statements for grammar purposes.
- * @remarks
- * Immediately follows: `value`, `and`, `or` blocks in a statement.
- * @example
- * ```ts
- * value.must.be.greaterThan(10);
- * ```
- * ```ts
- * value.must.be.iterable().and.must.be.equalTo(['a']);
- * ```
- * ```ts
- * value.must.contain.oneOf(['a', 'b', 'c']);
- * ```
- * @category Rule Blocks
+ * @category Rulesets
  */
 export class BlockMust<InputT = unknown> extends Block<Statement<InputT>> {
 	public readonly be: BlockBe<InputT>;
 	public readonly match: BlockMatch<InputT>;
-	public readonly equal: MatcherFactory<InputT, Primitive, Block<Statement<InputT>>>;
-	public readonly contain: BlockContains<InputT>;
-	public readonly haveProperty: MatcherFactory<InputT, string, Block<Statement<InputT>>>;
-	public readonly havePropertyWithType: MatcherFactory<InputT, string, Block<Statement<InputT>>>;
+	public readonly contain: ForCollection<InputT, BlockContains<InputT>>;
+	/**
+	 * Value has the named property, even when its value is `undefined`. Properties every object
+	 * has, like `toString`, only count when the object defines its own.
+	 */
+	public readonly haveProperty: ForObject<InputT, MatcherFactory<InputT, [name: string]>>;
+	/** Value has the named property, and the property matches the type spec. */
+	public readonly havePropertyWithType: ForObject<
+		InputT,
+		MatcherFactory<InputT, [name: string, spec: TypeSpec]>
+	>;
 
 	constructor(init: BlockInit<InputT>) {
 		super(
@@ -45,27 +38,12 @@ export class BlockMust<InputT = unknown> extends Block<Statement<InputT>> {
 			},
 			init.stmt
 		);
-		this.match = new BlockMatch<InputT>({
-			...init,
-			name: 'match',
-			tracer: this.tracer
-		});
-		this.equal = matcherMkEqual<InputT>({...init, name: 'equalTo', tracer: this.tracer});
-		this.haveProperty = matcherMkHaveProperty({...init, name: 'haveProperty', tracer: this.tracer});
-		this.havePropertyWithType = matcherMkHavePropertyWithType({
-			...init,
-			name: 'havePropertyWithType',
-			tracer: this.tracer
-		});
-		this.be = new BlockBe<InputT>({
-			...init,
-			name: 'be',
-			tracer: this.tracer
-		});
-		this.contain = new BlockContains<InputT>({
-			...init,
-			name: 'contain',
-			tracer: this.tracer
-		});
+
+		const next: BlockInit<InputT> = {...init, tracer: this.tracer};
+		this.match = new BlockMatch<InputT>({...next, name: 'match'});
+		this.be = new BlockBe<InputT>({...next, name: 'be'});
+		this.contain = matcherFor(new BlockContains<InputT>({...next, name: 'contain'}));
+		this.haveProperty = matcherFor(matcherMkHaveProperty(next));
+		this.havePropertyWithType = matcherFor(matcherMkHavePropertyWithType(next));
 	}
 }

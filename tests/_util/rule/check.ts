@@ -10,25 +10,17 @@ export type RuleBuild = (value: any) => any;
 /**
  * Verify input with a ruleset holding one rule.
  */
-export async function ruleCheck(
-	build: RuleBuild,
-	input: unknown,
-	flags?: VerifierFlags
-): Promise<VerifierResult | null | undefined> {
+export function ruleCheck(build: RuleBuild, input: unknown, flags?: VerifierFlags): VerifierResult {
 	const ruleset = new Ruleset<any>();
 	ruleset.add(build(ruleset.value()));
-	const result = await ruleset.verify(input, flags);
+	const result = ruleset.verify(input, flags);
 
-	return result.data;
+	return result.report;
 }
 
 /**
  * Verify input with a ruleset holding one rule and get the outcome.
  */
-export async function ruleOutcome(
-	build: RuleBuild,
-	input: unknown,
-	flags?: VerifierFlags
-): Promise<string | undefined> {
-	return (await ruleCheck(build, input, flags))?.outcome;
+export function ruleOutcome(build: RuleBuild, input: unknown, flags?: VerifierFlags): string {
+	return ruleCheck(build, input, flags).outcome;
 }

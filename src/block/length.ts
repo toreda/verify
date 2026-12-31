@@ -1,21 +1,34 @@
 import {Block} from '../block';
-import {matcherMkEqual} from '../matcher/mk/equal';
-import {matcherMkGreaterThan} from '../matcher/mk/greater/than';
-import {matcherMkLessThan} from '../matcher/mk/less/than';
 import {Statement} from '../statement';
 import {type MatcherFactory} from '../matcher/factory';
-import {BlockLink} from './link';
+import {
+	matcherMkBetween,
+	matcherMkGreaterThan,
+	matcherMkGreaterThanOrEqualTo,
+	matcherMkLessThan,
+	matcherMkLessThanOrEqualTo
+} from '../matcher/number';
+import {matcherMkEqualTo} from '../matcher/value';
 import {type BlockInit} from './init';
 
 /**
- * Contains matcher predicates for length properties.
+ * Matchers after `has.length`. They check the value's `length` property.
  *
- * @category Rule Blocks
+ * @category Rulesets
  */
 export class BlockLength<InputT = unknown> extends Block<Statement<InputT>> {
-	public readonly lessThan: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly greaterThan: MatcherFactory<InputT, number, BlockLink<InputT>>;
-	public readonly equalTo: MatcherFactory<InputT, number, BlockLink<InputT>>;
+	/** Length is less than `right`. */
+	public readonly lessThan: MatcherFactory<InputT, [right: number]>;
+	/** Length is less than or equal to `right`. */
+	public readonly lessThanOrEqualTo: MatcherFactory<InputT, [right: number]>;
+	/** Length is greater than `right`. */
+	public readonly greaterThan: MatcherFactory<InputT, [right: number]>;
+	/** Length is greater than or equal to `right`. */
+	public readonly greaterThanOrEqualTo: MatcherFactory<InputT, [right: number]>;
+	/** Length is greater than `min` and less than `max`. */
+	public readonly between: MatcherFactory<InputT, [min: number, max: number]>;
+	/** Length is exactly `right`. */
+	public readonly equalTo: MatcherFactory<InputT, [right: number]>;
 
 	constructor(init: BlockInit<InputT>) {
 		super(
@@ -29,14 +42,13 @@ export class BlockLength<InputT = unknown> extends Block<Statement<InputT>> {
 
 		// Matchers check the target property instead of the value itself. Set on a copy because
 		// the provided tracer is shared with blocks that check the value.
-		const tracer = init.tracer.withTargetProp('length');
+		const next: BlockInit<InputT> = {...init, tracer: init.tracer.withTargetProp('length')};
 
-		this.lessThan = matcherMkLessThan<InputT>({
-			...init,
-			name: '<',
-			tracer: tracer
-		});
-		this.greaterThan = matcherMkGreaterThan<InputT>({...init, name: '>', tracer: tracer});
-		this.equalTo = matcherMkEqual<InputT>({...init, name: '=', tracer: tracer});
+		this.lessThan = matcherMkLessThan(next);
+		this.lessThanOrEqualTo = matcherMkLessThanOrEqualTo(next);
+		this.greaterThan = matcherMkGreaterThan(next);
+		this.greaterThanOrEqualTo = matcherMkGreaterThanOrEqualTo(next);
+		this.between = matcherMkBetween(next);
+		this.equalTo = matcherMkEqualTo<InputT, number>(next);
 	}
 }

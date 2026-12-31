@@ -20,12 +20,12 @@ describe('Matcher arguments', () => {
 			['not length equalTo a string', (v) => v.has.not.length.equalTo('3'), 'abc', 'fail']
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 
-		it(`should say when arguments are invalid`, async () => {
-			const result = await ruleCheck((v) => v.is.not.divisibleBy(0), 5);
+		it(`should say when arguments are invalid`, () => {
+			const result = ruleCheck((v) => v.is.not.divisibleBy(0), 5);
 
 			expect(result?.failedMatchers).toEqual(['value (5) is not divisible by 0 (invalid arguments)']);
 		});
@@ -55,8 +55,8 @@ describe('Matcher arguments', () => {
 			['length lessThan Infinity', (v) => v.has.length.lessThan(Infinity), 'abc', 'pass']
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 	});
 
@@ -71,8 +71,8 @@ describe('Matcher arguments', () => {
 			['5', 'fail']
 		];
 
-		it.each(cases)(`should check %p`, async (input, expected) => {
-			expect(await ruleOutcome((v) => v.is.a.uint(), input)).toBe(expected);
+		it.each(cases)(`should check %p`, (input, expected) => {
+			expect(ruleOutcome((v) => v.is.a.uint(), input)).toBe(expected);
 		});
 	});
 });

@@ -1,4 +1,4 @@
-import {BlockFlags} from '../../src';
+import {type BlockFlags} from '../../src/block/flags';
 import {MatcherCallable} from '../../src/matcher/callable';
 import {Predicate} from '../../src/predicate';
 import {Tracer} from '../../src/tracer';
@@ -7,10 +7,10 @@ const EMPTY_STRING = '';
 
 describe('MatcherCallable', () => {
 	let instance: MatcherCallable<string>;
-	let predicate: Predicate<string>;
+	let predicate: Predicate;
 
 	beforeAll(() => {
-		predicate = async (value?: string | null): Promise<boolean> => {
+		predicate = (value: unknown): boolean => {
 			return value === 'STRING';
 		};
 
@@ -136,17 +136,17 @@ describe('MatcherCallable', () => {
 		});
 
 		describe('verify', () => {
-			it(`should verify stored matcher function using provided value arg`, async () => {
+			it(`should verify stored matcher function using provided value arg`, () => {
 				const spy = jest.spyOn(instance, 'verify');
 				expect(spy).not.toHaveBeenCalled();
 				const value = 'aaa1';
-				await instance.verify(value);
+				instance.verify(value);
 
 				expect(spy).toHaveBeenCalledTimes(1);
 				spy.mockRestore();
 			});
 
-			it(`should fail without throwing when matcher func throws`, async () => {
+			it(`should fail without throwing when matcher func throws`, () => {
 				const fn = jest.fn().mockImplementation(() => {
 					throw new Error('mock fn throw');
 				});
@@ -157,12 +157,12 @@ describe('MatcherCallable', () => {
 					tracer: new Tracer()
 				});
 
-				const result = await custom.verify('aaa');
+				const result = custom.verify('aaa');
 				expect(result.ok).toBe(false);
 				expect(result.errorCode).toBe('exception: mock fn throw');
 			});
 
-			it(`should return false when matcher fails`, async () => {
+			it(`should return false when matcher fails`, () => {
 				const func = jest.fn().mockImplementation(() => {
 					return false;
 				});
@@ -173,13 +173,13 @@ describe('MatcherCallable', () => {
 					tracer: new Tracer()
 				});
 
-				const result = await custom.verify('aaa');
+				const result = custom.verify('aaa');
 				expect(result.ok).toBe(false);
-				expect(result.data?.outcome).toBe('fail');
-				expect(result.errorCode).toBe(EMPTY_STRING);
+				expect(result.report.outcome).toBe('fail');
+				expect(result.errorCode).toBe('rules_fail');
 			});
 
-			it(`should succeed when matcher returns true`, async () => {
+			it(`should succeed when matcher returns true`, () => {
 				const fn = jest.fn().mockImplementation(() => {
 					return true;
 				});
@@ -190,7 +190,7 @@ describe('MatcherCallable', () => {
 					tracer: new Tracer()
 				});
 
-				const result = await custom.verify('aaa');
+				const result = custom.verify('aaa');
 				expect(result.ok).toBe(true);
 				expect(result.errorCode).toBe(EMPTY_STRING);
 			});

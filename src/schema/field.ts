@@ -1,43 +1,49 @@
 import {Ruleset} from '../ruleset';
-import {type SchemaFieldData} from './field/data';
-import {type SchemaFieldType} from './field/type';
+import {typeSpecParse, type TypeSpecParsed} from '../type/spec/parse';
+import {type SchemaFieldConfig, type SchemaFieldSpec, type SchemaFieldTypes} from './fields';
 
 /**
- * Properties for a single schema field.
+ * Schema field created from its definition.
  *
- * @category Schema Fields
+ * @category Schemas
  */
-export class SchemaField<InputT = unknown> {
+export class SchemaField {
 	public readonly name: string;
-	public readonly key: keyof InputT;
-	public readonly types: SchemaFieldType<InputT>[];
+	/** Field type specs as written. */
+	public readonly types: readonly string[];
+	/** Parsed type specs. `null` for specs which can't be parsed. */
+	public readonly parsed: readonly (TypeSpecParsed | null)[];
 	public readonly defaultValue: unknown;
-	public readonly ruleset: Ruleset<InputT>;
+	public readonly ruleset: Ruleset<unknown>;
+	/** `true` when the field can be absent from input. */
+	public readonly optional: boolean;
 
-	constructor(data: SchemaFieldData<InputT>) {
-		this.key = data.name;
-		this.name = data.name.toString();
-		this.ruleset = new Ruleset<InputT>();
+	constructor(name: string, spec: SchemaFieldSpec<string>) {
+		this.name = name;
+		this.ruleset = new Ruleset<unknown>();
 
-		if (Array.isArray(data.rules)) {
-			this.ruleset.add(...data.rules);
-		}
+		const isConfig = typeof spec === 'object' && spec !== null && !Array.isArray(spec);
+		const config = (
+			isConfig ? spec : {types: spec as SchemaFieldTypes<string>}
+		) as SchemaFieldConfig<string>;
+		const types: unknown = config.types;
 
-		if (Array.isArray(data.types)) {
-			// Copy so adding `data.type` below doesn't change the caller's array.
-			this.types = [...data.types];
-		} else if (typeof data.types === 'string') {
-			this.types = [data.types];
+		if (Array.isArray(types)) {
+			this.types = types.filter((type): type is string => typeof type === 'string');
+		} else if (typeof types === 'string') {
+			this.types = [types];
 		} else {
 			this.types = [];
 		}
 
-		// Convenience for cases where it makes more sense to see 'type' than 'types'
-		// with a string value.
-		if (typeof data.type === 'string') {
-			this.types.push(data.type);
-		}
+		this.parsed = this.types.map((type) => typeSpecParse(type));
+		this.optional = this.parsed.some((type) => {
+			return type !== null && (type.optional || (type.name === 'undefined' && !type.array));
+		});
+		this.defaultValue = 'defaultValue' in config ? config.defaultValue : undefined;
 
-		this.defaultValue = typeof data.defaultValue !== 'undefined' ? data.defaultValue : undefined;
+		if (Array.isArray(config.rules)) {
+			this.ruleset.add(...config.rules);
+		}
 	}
 }

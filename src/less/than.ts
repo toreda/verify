@@ -1,5 +1,5 @@
 import {isNumberComparable} from '../is/number/comparable';
-import {isNumberFinite} from '../is/number/finite';
+import {isNumber} from '../is/number';
 
 /**
  * Determine if chain value is less than `right` arg. Value must be a finite number. `right`
@@ -12,7 +12,7 @@ import {isNumberFinite} from '../is/number/finite';
  * @category Matcher Predicate Functions
  */
 export function lessThan(value: unknown, right: unknown): boolean {
-	if (!isNumberFinite(value) || !isNumberComparable(right)) {
+	if (!isNumber(value) || !isNumberComparable(right)) {
 		return false;
 	}
 

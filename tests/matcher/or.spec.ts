@@ -55,18 +55,18 @@ describe('Or', () => {
 		['or.contains, neither side', (v) => v.is.equalTo(null).or.contains.oneOf(['a']), ['b'], 'fail']
 	];
 
-	it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-		expect(await ruleOutcome(build, input)).toBe(expected);
+	it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+		expect(ruleOutcome(build, input)).toBe(expected);
 	});
 
-	it(`should report matchers from every side when no side passes`, async () => {
-		const result = await ruleCheck((v) => v.is.lessThan(0).or.is.greaterThan(10), 5);
+	it(`should report matchers from every side when no side passes`, () => {
+		const result = ruleCheck((v) => v.is.lessThan(0).or.is.greaterThan(10), 5);
 
 		expect(result?.failedMatchers).toEqual(['value (5) is < 0', 'value (5) is > 10']);
 	});
 
-	it(`should not report failed matchers when a side passes`, async () => {
-		const result = await ruleCheck((v) => v.is.lessThan(0).or.is.greaterThan(10), 20);
+	it(`should not report failed matchers when a side passes`, () => {
+		const result = ruleCheck((v) => v.is.lessThan(0).or.is.greaterThan(10), 20);
 
 		expect(result?.failedMatchers).toEqual([]);
 	});
@@ -74,22 +74,22 @@ describe('Or', () => {
 	describe('maxFails', () => {
 		const build: RuleBuild = (v) => v.is.equalTo(1).and.is.equalTo(2).or.is.equalTo(3);
 
-		it(`should use a side that passes without forgiven fails`, async () => {
-			const result = await ruleCheck(build, 3, {maxFails: 1});
+		it(`should use a side that passes without forgiven fails`, () => {
+			const result = ruleCheck(build, 3, {maxFails: 1});
 
 			expect(result?.outcome).toBe('pass');
 			expect(result?.summary.counts.forgivenFails).toBe(0);
 		});
 
-		it(`should pass with forgiven fails when no side passes without them`, async () => {
-			const result = await ruleCheck(build, 1, {maxFails: 1});
+		it(`should pass with forgiven fails when no side passes without them`, () => {
+			const result = ruleCheck(build, 1, {maxFails: 1});
 
 			expect(result?.outcome).toBe('pass');
 			expect(result?.summary.counts.forgivenFails).toBe(1);
 		});
 
-		it(`should fail when every side has more fails than maxFails`, async () => {
-			const result = await ruleCheck(
+		it(`should fail when every side has more fails than maxFails`, () => {
+			const result = ruleCheck(
 				(v) => v.is.equalTo(1).and.is.equalTo(2).or.is.equalTo(3).and.is.equalTo(4),
 				5,
 				{maxFails: 1}
@@ -100,10 +100,7 @@ describe('Or', () => {
 	});
 
 	describe('errors', () => {
-		function mkStatement(
-			first: () => Promise<boolean>,
-			second: () => Promise<boolean>
-		): Statement<number> {
+		function mkStatement(first: () => boolean, second: () => boolean): Statement<number> {
 			const stmt = new Statement<number>();
 			stmt.addMatcher({fn: first, name: 'first', tracer: new Tracer()});
 			stmt.addMatcher({fn: second, name: 'second', tracer: new Tracer(), flags: {op: 'or'}});
@@ -111,23 +108,23 @@ describe('Or', () => {
 			return stmt;
 		}
 
-		const boom = async (): Promise<boolean> => {
+		const boom = (): boolean => {
 			throw new Error('boom');
 		};
-		const pass = async (): Promise<boolean> => true;
+		const pass = (): boolean => true;
 
-		it(`should stop with an error when a side throws before a side that passes`, async () => {
+		it(`should stop with an error when a side throws before a side that passes`, () => {
 			const second = jest.fn(pass);
-			const result = await mkStatement(boom, second).verify(1);
+			const result = mkStatement(boom, second).verify(1);
 
-			expect(result.data?.outcome).toBe('error');
+			expect(result.report.outcome).toBe('error');
 			expect(second).not.toHaveBeenCalled();
 		});
 
-		it(`should pass when a side passes before a side that throws`, async () => {
-			const result = await mkStatement(pass, boom).verify(1);
+		it(`should pass when a side passes before a side that throws`, () => {
+			const result = mkStatement(pass, boom).verify(1);
 
-			expect(result.data?.outcome).toBe('pass');
+			expect(result.report.outcome).toBe('pass');
 		});
 	});
 });

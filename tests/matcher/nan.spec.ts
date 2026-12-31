@@ -25,12 +25,12 @@ describe('is.NaN()', () => {
 		['or with neither', (v) => v.is.NaN().or.is.greaterThan(0), -5, 'fail']
 	];
 
-	it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-		expect(await ruleOutcome(build, input)).toBe(expected);
+	it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+		expect(ruleOutcome(build, input)).toBe(expected);
 	});
 
-	it(`should describe failures`, async () => {
-		const result = await ruleCheck((v) => v.is.NaN(), 5);
+	it(`should describe failures`, () => {
+		const result = ruleCheck((v) => v.is.NaN(), 5);
 
 		expect(result?.failedMatchers).toEqual(['value (5) is NaN']);
 	});

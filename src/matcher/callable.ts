@@ -4,12 +4,11 @@ import {type Predicate} from '../predicate';
 import {booleanValue} from '../boolean/value';
 import {stringValue} from '../string/value';
 import {type Verifier} from '../verifier';
-import {type VerifierResult} from '../verifier/result';
 import {verifierResult} from '../verifier/result';
-import {matcherMkId} from './mk/id';
+import {matcherMkId} from './id';
 import {type MatcherData} from './data';
 import {Tracer} from '../tracer';
-import {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from '../verifier/check';
+import {type VerifierCheck, verifierCheckReport} from '../verifier/check';
 import {type VerifierFlags} from '../verifier/flags';
 import Defaults from '../defaults';
 import {type ReportResult} from '../result';
@@ -17,22 +16,22 @@ import {type ReportResult} from '../result';
 /**
  * @category Matchers
  */
-export class MatcherCallable<InputT = unknown> implements Verifier, VerifierCheckable<InputT> {
+export class MatcherCallable<InputT = unknown> implements Verifier {
 	public readonly id: string;
-	public readonly predicate: Predicate<InputT>;
+	public readonly predicate: Predicate;
 	public readonly flags: BlockFlags;
 	public readonly stored: Map<string, Primitive>;
 	public readonly tracer: Tracer;
 	private readonly argsValid: boolean;
 	private readonly supports?: (value: unknown) => boolean;
 
-	constructor(matcherId: number, data: MatcherData<InputT>) {
+	constructor(matcherId: number, data: MatcherData) {
 		this.predicate = data.fn;
 		this.argsValid = data.argsValid !== false;
 		this.supports = data.supports;
 		this.stored = new Map<string, Primitive>();
 		this.flags = this.mkFlags(data?.flags);
-		this.id = matcherMkId<InputT>(matcherId, data);
+		this.id = matcherMkId(matcherId, data);
 
 		// Traces the path & names of each block accessed to reach this matcher. Used
 		// for error reporting, debugging, and diagnostics.
@@ -74,29 +73,22 @@ export class MatcherCallable<InputT = unknown> implements Verifier, VerifierChec
 		return result;
 	}
 
-	public async verify(value?: InputT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>> {
-		return verifierCheckReport(await this.check(value, flags));
-	}
-
-	/**
-	 * @internal
-	 */
-	public canCheck(): boolean {
-		return this.verify === MatcherCallable.prototype.verify;
+	public verify(value: unknown, flags?: VerifierFlags): ReportResult<InputT> {
+		return verifierCheckReport<InputT>(this.check(value, flags), value);
 	}
 
 	/**
 	 * Same as `verify`, but returns the result without creating a result object.
 	 * @internal
 	 */
-	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
-		const ctx = verifierResult<InputT>({
+	public check(value: unknown, flags?: VerifierFlags): VerifierCheck {
+		const ctx = verifierResult({
 			name: 'predicate'
 		});
 		let errorCode = '';
 
 		try {
-			ctx.outcome = (await this.test(value)) ? 'pass' : 'fail';
+			ctx.outcome = this.test(value) ? 'pass' : 'fail';
 		} catch (e: unknown) {
 			const msg = e instanceof Error ? e.message : 'nonerr_type';
 
@@ -115,12 +107,12 @@ export class MatcherCallable<InputT = unknown> implements Verifier, VerifierChec
 		return {result: ctx, errorCode: errorCode};
 	}
 
-	private async test(value?: InputT | null): Promise<boolean> {
+	private test(value: unknown): boolean {
 		// Checked before `applyMods` so `not` can't turn these into a pass.
 		if (!this.argsValid || (this.supports && !this.supports(value))) {
 			return false;
 		}
 
-		return this.applyMods(await this.predicate(value)) === true;
+		return this.applyMods(this.predicate(value)) === true;
 	}
 }

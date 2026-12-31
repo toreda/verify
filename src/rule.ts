@@ -5,9 +5,8 @@ import {Statement} from './statement';
 import {type BlockInit} from './block/init';
 import {BlockMatch} from './block/match';
 import {BlockContains} from './block/contains';
-import {type VerifierResult} from './verifier/result';
 import {verifyCheck} from './verify';
-import {type VerifierCheck, type VerifierCheckable, verifierCheckReport} from './verifier/check';
+import {type VerifierCheck, verifierCheckReport} from './verifier/check';
 import {type Resettable} from '@toreda/shared-types';
 import {type BlockWithNot, blockWithNot} from './block/with/not';
 import {BlockDoes} from './block/does';
@@ -15,34 +14,36 @@ import {type Verifier} from './verifier';
 import {type VerifierFlags} from './verifier/flags';
 import {Tracer} from './tracer';
 import {type ReportResult} from './result';
+import {type ForCollection, matcherFor} from './matcher/for';
 
 /**
- * Base type for rule blocks.
+ * Starts rule statements. Get one from `ruleset.value()`, then write each statement as a
+ * chain: `value.is.greaterThan(0).and.is.lessThan(100)`. All statements in a rule must pass.
  *
- * @category Rule Blocks
+ * @category Rulesets
  */
-export class Rule<InputT> implements Resettable, Verifier, VerifierCheckable<InputT> {
+export class Rule<InputT> implements Resettable, Verifier {
 	public readonly statements: Statement<InputT>[];
-	/** Set when `verify` is this class's own implementation. */
-	private ownVerify?: Rule<InputT>['verify'];
 
 	constructor() {
 		this.statements = [];
 
-		this.bindListeners();
+		this.add = this.add.bind(this);
+		this.verify = this.verify.bind(this);
 	}
 
 	// Each block getter starts a new statement in this rule. Blocks from separate accesses never
 	// share matchers, so one rule object can be used to create any number of statements.
 
-	public get does(): BlockWithNot<BlockDoes<InputT>> {
-		return blockWithNot<InputT, BlockDoes<InputT>>(BlockDoes<InputT>, this.mkStatement('does'));
+	public get does(): ForCollection<InputT, BlockWithNot<BlockDoes<InputT>>> {
+		return matcherFor(
+			blockWithNot<InputT, BlockDoes<InputT>>(BlockDoes<InputT>, this.mkStatement('does'))
+		);
 	}
 
-	public get contains(): BlockWithNot<BlockContains<InputT>> {
-		return blockWithNot<InputT, BlockContains<InputT>>(
-			BlockContains<InputT>,
-			this.mkStatement('contains')
+	public get contains(): ForCollection<InputT, BlockWithNot<BlockContains<InputT>>> {
+		return matcherFor(
+			blockWithNot<InputT, BlockContains<InputT>>(BlockContains<InputT>, this.mkStatement('contains'))
 		);
 	}
 
@@ -76,21 +77,10 @@ export class Rule<InputT> implements Resettable, Verifier, VerifierCheckable<Inp
 		};
 	}
 
-	private bindListeners(): void {
-		this.add = this.add.bind(this);
-
-		const isOwn = this.verify === Rule.prototype.verify;
-		this.verify = this.verify.bind(this);
-		if (isOwn) {
-			this.ownVerify = this.verify;
-		}
-	}
-
 	/**
 	 * Add statement to rule which are tested when `rule.verify(...)` is invoked. All rule
 	 * statements must pass for the rule to pass. Statements already in the rule are not added again.
 	 * @param stmt
-	 * @returns
 	 */
 	public add(stmt: Statement<InputT>): Rule<InputT> {
 		if (!stmt || this.statements.includes(stmt)) {
@@ -102,26 +92,19 @@ export class Rule<InputT> implements Resettable, Verifier, VerifierCheckable<Inp
 		return this;
 	}
 
-	public async verify(value: InputT | null, flags?: VerifierFlags): Promise<ReportResult<VerifierResult>> {
-		return verifierCheckReport(await this.check(value, flags));
-	}
-
-	/**
-	 * @internal
-	 */
-	public canCheck(): boolean {
-		return this.ownVerify !== undefined && this.verify === this.ownVerify;
+	public verify(value: unknown, flags?: VerifierFlags): ReportResult<InputT> {
+		return verifierCheckReport<InputT>(this.check(value, flags), value);
 	}
 
 	/**
 	 * Same as `verify`, but returns the result without creating a result object.
 	 * @internal
 	 */
-	public async check(value?: InputT | null, flags?: VerifierFlags): Promise<VerifierCheck> {
-		return verifyCheck<InputT, Statement<InputT>>({
+	public check(value: unknown, flags?: VerifierFlags): VerifierCheck {
+		return verifyCheck<Statement<InputT>>({
 			collection: this.statements,
 			name: 'rule',
-			value: value as InputT | null,
+			value: value,
 			flags: flags
 		});
 	}

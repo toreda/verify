@@ -106,6 +106,6 @@ describe('isIterable', () => {
 	it(`should return true for maps, sets, and async iterables`, () => {
 		expect(isIterable(new Map())).toBe(true);
 		expect(isIterable(new Set())).toBe(true);
-		expect(isIterable({[Symbol.asyncIterator]: async function* () {}})).toBe(true);
+		expect(isIterable({[Symbol.asyncIterator]: function* () {}})).toBe(true);
 	});
 });

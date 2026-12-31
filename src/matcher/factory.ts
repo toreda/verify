@@ -1,9 +1,9 @@
-import {Rule} from '../rule';
+import {type BlockLink} from '../block/link';
 
 /**
+ * Matcher function in a rule chain. Adds its matcher to the statement and returns a link,
+ * which continues the chain with `and` or `or`.
  *
- * @category Matcher Factory Functions
+ * @category Rulesets
  */
-export type MatcherFactory<InputT, BoundaryT = unknown, ReturnT = Rule<InputT>> = (
-	...boundaries: BoundaryT[]
-) => ReturnT;
+export type MatcherFactory<InputT, ArgsT extends unknown[] = []> = (...args: ArgsT) => BlockLink<InputT>;

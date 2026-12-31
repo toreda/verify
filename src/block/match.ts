@@ -1,26 +1,20 @@
 import {Block} from '../block';
-import {matcherMkType} from '../matcher/mk/type';
-import {matcherMkTypes} from '../matcher/mk/types';
 import {Statement} from '../statement';
 import {type MatcherFactory} from '../matcher/factory';
+import {matcherMkAtLeastOneType, matcherMkType} from '../matcher/value';
+import {type TypeSpec} from '../type/name';
 import {type BlockInit} from './init';
-import {type SchemaFieldType} from '../schema/field/type';
 
 /**
- * Match (Block)
+ * Matchers after `must.match` and `matches`.
  *
- * Adds `match` keyword to rule statements.
- *
- * @example
- * ```ts
- * value.must.match.type('string')
- * ```
- *
- * @category Rule Blocks
+ * @category Rulesets
  */
 export class BlockMatch<InputT = unknown> extends Block<Statement<InputT>> {
-	public readonly type: MatcherFactory<InputT, SchemaFieldType<InputT>, Block<Statement<InputT>>>;
-	public readonly atLeastOneType: MatcherFactory<InputT, string[], Block<Statement<InputT>>>;
+	/** Value matches the type spec. */
+	public readonly type: MatcherFactory<InputT, [spec: TypeSpec]>;
+	/** Value matches at least one of the type specs. */
+	public readonly atLeastOneType: MatcherFactory<InputT, [specs: readonly TypeSpec[]]>;
 
 	constructor(init: BlockInit<InputT>) {
 		super(
@@ -32,13 +26,8 @@ export class BlockMatch<InputT = unknown> extends Block<Statement<InputT>> {
 			init.stmt
 		);
 
-		this.type = matcherMkType<InputT>({
-			...init,
-			tracer: this.tracer
-		});
-		this.atLeastOneType = matcherMkTypes<InputT>({
-			...init,
-			tracer: this.tracer
-		});
+		const next: BlockInit<InputT> = {...init, tracer: this.tracer};
+		this.type = matcherMkType(next);
+		this.atLeastOneType = matcherMkAtLeastOneType(next);
 	}
 }

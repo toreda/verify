@@ -2,16 +2,16 @@ import {type RuleBuild, ruleCheck} from '../_util/rule/check';
 
 describe('Failed matcher messages', () => {
 	const cases: [string, RuleBuild, unknown, string][] = [
-		['uint', (v) => v.is.a.uint(), -1, 'value (-1) is uint'],
+		['uint', (v) => v.is.a.uint(), -1, 'value (-1) is a uint'],
 		['truthy', (v) => v.is.truthy(), 0, 'value (0) is truthy'],
 		['atMost', (v) => v.contains.atMost(1), [1, 2], 'value contains atMost 1'],
 		['atLeast', (v) => v.contains.atLeast(3), [1, 2], 'value contains atLeast 3'],
 		['exactly', (v) => v.contains.exactly(3), [1, 2], 'value contains exactly 3'],
-		['integer', (v) => v.is.integer(), 1.5, 'value (1.5) is isInt()'],
-		['odd', (v) => v.is.odd(), 2, 'value (2) is %2!==0'],
-		['even', (v) => v.is.even(), 3, 'value (3) is %2===0'],
-		['positiveInteger', (v) => v.is.positiveInteger(), -1, 'value (-1) is posInt()'],
-		['negativeInteger', (v) => v.is.negativeInteger(), 1, 'value (1) is negInt()'],
+		['int', (v) => v.is.an.int(), 1.5, 'value (1.5) is an int'],
+		['odd', (v) => v.is.odd(), 2, 'value (2) is odd'],
+		['even', (v) => v.is.even(), 3, 'value (3) is even'],
+		['positiveInt', (v) => v.is.a.positiveInt(), 0, 'value (0) is a positiveInt'],
+		['negativeInt', (v) => v.is.a.negativeInt(), 1, 'value (1) is a negativeInt'],
 		['between', (v) => v.is.between(0, 10), 20, 'value (20) is between 0, 10'],
 		['be.between', (v) => v.must.be.between(0, 10), 20, 'value (20) must be between 0, 10'],
 		['oneOf', (v) => v.contains.oneOf(['a', 'b']), ['c'], 'value contains oneOf a,b'],
@@ -20,14 +20,11 @@ describe('Failed matcher messages', () => {
 		['<=', (v) => v.is.lessThanOrEqualTo(5), 6, 'value (6) is <= 5']
 	];
 
-	it.each(cases)(
-		`should describe %s with its name and arguments`,
-		async (_name, build, input, expected) => {
-			const result = await ruleCheck(build, input);
+	it.each(cases)(`should describe %s with its name and arguments`, (_name, build, input, expected) => {
+		const result = ruleCheck(build, input);
 
-			expect(result?.failedMatchers).toEqual([expected]);
-		}
-	);
+		expect(result?.failedMatchers).toEqual([expected]);
+	});
 
 	const notCases: [string, RuleBuild, unknown, string][] = [
 		['is.not', (v) => v.is.not.lessThan(5), 1, 'value (1) is not < 5'],
@@ -37,8 +34,8 @@ describe('Failed matcher messages', () => {
 		['contains.not', (v) => v.contains.not.oneOf(['a']), ['a'], 'value contains not oneOf a']
 	];
 
-	it.each(notCases)(`should include 'not' for %s`, async (_name, build, input, expected) => {
-		const result = await ruleCheck(build, input);
+	it.each(notCases)(`should include 'not' for %s`, (_name, build, input, expected) => {
+		const result = ruleCheck(build, input);
 
 		expect(result?.failedMatchers).toEqual([expected]);
 	});
@@ -53,15 +50,15 @@ describe('Failed matcher messages', () => {
 
 	it.each(chainCases)(
 		`should describe only the failed matcher's own segment after %s`,
-		async (_name, build, input, expected) => {
-			const result = await ruleCheck(build, input);
+		(_name, build, input, expected) => {
+			const result = ruleCheck(build, input);
 
 			expect(result?.failedMatchers).toEqual(expected);
 		}
 	);
 
-	it(`should shorten long values`, async () => {
-		const result = await ruleCheck((v) => v.is.equalTo('a'), 'x'.repeat(5_000_000));
+	it(`should shorten long values`, () => {
+		const result = ruleCheck((v) => v.is.equalTo('a'), 'x'.repeat(5_000_000));
 		const message = result?.failedMatchers[0] ?? '';
 
 		expect(message.length).toBeLessThan(400);
@@ -69,9 +66,9 @@ describe('Failed matcher messages', () => {
 		expect(message.endsWith('is === a')).toBe(true);
 	});
 
-	it(`should shorten long array arguments`, async () => {
+	it(`should shorten long array arguments`, () => {
 		const list = Array.from({length: 10000}, (_, i) => i);
-		const result = await ruleCheck((v) => v.contains.oneOf(list), [-1]);
+		const result = ruleCheck((v) => v.contains.oneOf(list), [-1]);
 		const message = result?.failedMatchers[0] ?? '';
 
 		expect(message.length).toBeLessThan(400);
@@ -79,8 +76,8 @@ describe('Failed matcher messages', () => {
 		expect(message.endsWith('... 10000 items')).toBe(true);
 	});
 
-	it(`should not shorten short array arguments`, async () => {
-		const result = await ruleCheck((v) => v.contains.allOf([1, 2, 3]), []);
+	it(`should not shorten short array arguments`, () => {
+		const result = ruleCheck((v) => v.contains.allOf([1, 2, 3]), []);
 
 		expect(result?.failedMatchers).toEqual(['value contains allOf 1,2,3']);
 	});

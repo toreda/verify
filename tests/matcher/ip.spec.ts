@@ -69,16 +69,16 @@ describe('Network rules', () => {
 	});
 
 	describe('matchers', () => {
-		it(`should check ipv4addr`, async () => {
-			expect(await ruleOutcome((v) => v.is.an.ipv4addr(), '192.168.1.1')).toBe('pass');
-			expect(await ruleOutcome((v) => v.is.an.ipv4addr(), '1.2.3.999')).toBe('fail');
-			expect(await ruleOutcome((v) => v.is.a.ipv4addr(), 5)).toBe('fail');
+		it(`should check ipv4Addr`, () => {
+			expect(ruleOutcome((v) => v.is.an.ipv4Addr(), '192.168.1.1')).toBe('pass');
+			expect(ruleOutcome((v) => v.is.an.ipv4Addr(), '1.2.3.999')).toBe('fail');
+			expect(ruleOutcome((v) => v.is.a.ipv4Addr(), 5)).toBe('fail');
 		});
 
-		it(`should check ipv6addr`, async () => {
-			expect(await ruleOutcome((v) => v.is.an.ipv6addr(), '::1')).toBe('pass');
-			expect(await ruleOutcome((v) => v.is.an.ipv6addr(), 'hello')).toBe('fail');
-			expect(await ruleOutcome((v) => v.is.an.ipv6addr(), '1.2.3.4')).toBe('fail');
+		it(`should check ipv6Addr`, () => {
+			expect(ruleOutcome((v) => v.is.an.ipv6Addr(), '::1')).toBe('pass');
+			expect(ruleOutcome((v) => v.is.an.ipv6Addr(), 'hello')).toBe('fail');
+			expect(ruleOutcome((v) => v.is.an.ipv6Addr(), '1.2.3.4')).toBe('fail');
 		});
 	});
 });

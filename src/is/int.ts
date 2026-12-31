@@ -1,4 +1,4 @@
-import {isNumberFinite} from './number/finite';
+import {isNumber} from './number';
 import {type Int} from '../number/brand';
 
 /**
@@ -10,7 +10,7 @@ import {type Int} from '../number/brand';
  * @category  Matcher Predicate Functions
  */
 export function isInt(value?: unknown): value is Int {
-	if (!isNumberFinite(value)) {
+	if (!isNumber(value)) {
 		return false;
 	}
 

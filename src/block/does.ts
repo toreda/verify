@@ -4,29 +4,17 @@ import {type BlockInit} from './init';
 import {BlockContains} from './contains';
 
 /**
- * Matchers following the `contain` or `contains` block in rule statements.
+ * Blocks after `does`, like `does.contain` and `does.not.contain`.
  *
- * @category Rule Blocks
- *
- * @example
- * ```ts
- * value.must.contain.atLeast('a');
- * ```
- *
- * ```ts
- * value.must.contain.oneOf(['a', 'b']);
- * ```
+ * @category Rulesets
  */
 export class BlockDoes<InputT = unknown> extends Block<Statement<InputT>> {
-	/**
-	 * Matches when input is an exact match.
-	 */
 	public readonly contain: BlockContains<InputT>;
 
 	constructor(init: BlockInit<InputT>) {
 		super(
 			{
-				blockType: 'contains',
+				blockType: 'does',
 				tracer: init.tracer,
 				name: init.name
 			},

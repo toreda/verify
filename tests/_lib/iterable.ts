@@ -6,7 +6,7 @@ export const asyncIterable = {
 	[Symbol.asyncIterator](): any {
 		let i = 0;
 		return {
-			next(): Promise<any> {
+			next(): any {
 				const done = i === LIMIT;
 				const value = done ? undefined : i++;
 				return Promise.resolve({value, done});

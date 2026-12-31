@@ -23,7 +23,6 @@ export class SchemaVerifyConfig implements Resettable {
 	public readonly failOnEmptySchema: boolean;
 	public readonly minFieldCount: number;
 	public readonly maxFieldCount: number;
-	public readonly skipFirstTracerChild: boolean;
 
 	constructor(flags?: SchemaVerifyFlags) {
 		this.failOnEmptyInputObject =
@@ -32,9 +31,6 @@ export class SchemaVerifyConfig implements Resettable {
 		this.failOnEmptySchema =
 			booleanValue(Defaults.Schema.FailOnEmptySchema, flags?.failOnEmptySchema) ??
 			Defaults.Schema.FailOnEmptySchema;
-		this.skipFirstTracerChild =
-			booleanValue(Defaults.Schema.SkipFirstTracerChild, flags?.skipFirstTracerChild) ??
-			Defaults.Schema.SkipFirstTracerChild;
 		this.maxFieldCount = uintValue(Defaults.Schema.MaxFieldCount, flags?.maxFieldCount);
 		this.minFieldCount = uintValue(Defaults.Schema.MinFieldCount, flags?.minFieldCount);
 	}

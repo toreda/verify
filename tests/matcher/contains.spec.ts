@@ -32,15 +32,15 @@ describe('Contains rules', () => {
 			['must.contain', (v) => v.must.contain.oneOf(['a']), ['a'], 'pass']
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 
-		it(`should find the last element of a long list`, async () => {
+		it(`should find the last element of a long list`, () => {
 			const list = Array.from({length: 10000}, (_, i) => i);
 
-			expect(await ruleOutcome((v) => v.contains.oneOf(list), [9999])).toBe('pass');
-			expect(await ruleOutcome((v) => v.contains.oneOf(list), [10000])).toBe('fail');
+			expect(ruleOutcome((v) => v.contains.oneOf(list), [9999])).toBe('pass');
+			expect(ruleOutcome((v) => v.contains.oneOf(list), [10000])).toBe('fail');
 		});
 	});
 
@@ -66,8 +66,8 @@ describe('Contains rules', () => {
 			['string NaN element', (v) => v.contains.noneOf(['green']), ['NaN'], 'pass']
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 	});
 
@@ -87,8 +87,8 @@ describe('Contains rules', () => {
 			['NaN element next to every listed element', (v) => v.contains.allOf([1, 2]), [1, NaN, 2], 'pass']
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 	});
 
@@ -110,26 +110,26 @@ describe('Contains rules', () => {
 			['not atLeast with a NaN count', (v) => v.contains.not.atLeast(NaN), [1, 2], 'fail']
 		];
 
-		it.each(cases)(`should check %s`, async (_name, build, input, expected) => {
-			expect(await ruleOutcome(build, input)).toBe(expected);
+		it.each(cases)(`should check %s`, (_name, build, input, expected) => {
+			expect(ruleOutcome(build, input)).toBe(expected);
 		});
 	});
 
-	it(`should end the message for NaN in the list with (invalid arguments)`, async () => {
-		const result = await ruleCheck((v) => v.contains.oneOf([1, NaN]), [1]);
+	it(`should end the message for NaN in the list with (invalid arguments)`, () => {
+		const result = ruleCheck((v) => v.contains.oneOf([1, NaN]), [1]);
 
 		expect(result?.failedMatchers[0]).toMatch(/\(invalid arguments\)$/);
 	});
 
-	it(`should check the README example`, async () => {
+	it(`should check the README example`, () => {
 		const build: RuleBuild = (v) => v.contains.oneOf(['red', 'blue']).and.contains.noneOf(['green']);
 
-		expect(await ruleOutcome(build, ['blue', 'yellow'])).toBe('pass');
-		expect(await ruleOutcome(build, ['blue', 'green'])).toBe('fail');
+		expect(ruleOutcome(build, ['blue', 'yellow'])).toBe('pass');
+		expect(ruleOutcome(build, ['blue', 'green'])).toBe('fail');
 	});
 
-	it(`should describe failures with the matcher name and list`, async () => {
-		const result = await ruleCheck((v) => v.contains.allOf(['a', 'b']), ['a']);
+	it(`should describe failures with the matcher name and list`, () => {
+		const result = ruleCheck((v) => v.contains.allOf(['a', 'b']), ['a']);
 
 		expect(result?.failedMatchers).toEqual(['value contains allOf a,b']);
 	});

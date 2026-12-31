@@ -1,7 +1,6 @@
 import {isUrl} from '../../src/is/url';
 import {Ruleset} from '../../src/ruleset';
 import {Schema} from '../../src/schema';
-import {mockLog} from '../_util/log';
 
 describe('isUrl', () => {
 	for (const value of ['https://www.toreda.com', 'http://localhost:3000/a?b=1', 'https://[::1]/']) {
@@ -42,9 +41,7 @@ describe('isUrl', () => {
 	});
 
 	describe('url type', () => {
-		const base = mockLog();
-
-		it(`should apply isUrl rules to type('url') rules`, async () => {
+		it(`should apply isUrl rules to type('url') rules`, () => {
 			for (const [value, ok] of [
 				['https://a.com', true],
 				['javascript:alert(1)', false],
@@ -53,20 +50,16 @@ describe('isUrl', () => {
 				const ruleset = new Ruleset<unknown>();
 				ruleset.add(ruleset.value().is.type('url'));
 
-				expect((await ruleset.verify(value)).ok).toBe(ok);
+				expect(ruleset.verify(value).ok).toBe(ok);
 			}
 		});
 
-		it(`should apply isUrl rules to schema url fields`, async () => {
-			const schema = new Schema<any, any, any>({
-				name: 'S',
-				base,
-				fields: [{name: 'a', types: ['url']}]
-			});
+		it(`should apply isUrl rules to schema url fields`, () => {
+			const schema = new Schema({name: 'S', fields: {a: 'url'}});
 
-			expect((await schema.verify({data: {a: 'https://a.com'}, base})).ok).toBe(true);
-			expect((await schema.verify({data: {a: 'javascript:alert(1)'}, base})).ok).toBe(false);
-			expect((await schema.verify({data: {a: ' https://a.com'}, base})).ok).toBe(false);
+			expect(schema.verify({a: 'https://a.com'}).ok).toBe(true);
+			expect(schema.verify({a: 'javascript:alert(1)'}).ok).toBe(false);
+			expect(schema.verify({a: ' https://a.com'}).ok).toBe(false);
 		});
 	});
 });

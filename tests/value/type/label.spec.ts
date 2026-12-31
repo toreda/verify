@@ -161,25 +161,5 @@ describe('valueTypeLabel', () => {
 				})
 			).toBe('object');
 		});
-
-		it(`should return 'FOURV' for empty object when id.object is 'FOURV'`, () => {
-			expect(valueTypeLabel({}, {object: 'FOURV'})).toBe('FOURV');
-		});
-
-		it(`should return 'THREE' for empty object when id.object is 'THREE'`, () => {
-			expect(
-				valueTypeLabel(
-					{
-						a: '1333',
-						b: '441081',
-						c: '4444',
-						d: () => {
-							return null;
-						}
-					},
-					{object: 'THREE'}
-				)
-			).toBe('THREE');
-		});
 	});
 });

@@ -22,7 +22,7 @@ export interface VerifierResult {
  *
  * @category Verifiers
  */
-export function verifierResult<InputT = unknown>(params?: Partial<VerifierParams<InputT>>): VerifierResult {
+export function verifierResult(params?: Partial<VerifierParams>): VerifierResult {
 	return {
 		name: stringValue('_default_', params?.name) ?? '_default_',
 		results: [],

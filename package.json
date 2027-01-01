@@ -17,7 +17,10 @@
 		},
 		"./package.json": "./package.json"
 	},
-	"repository": "https://github.com/toreda/verify",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/toreda/verify.git"
+	},
 	"homepage": "https://github.com/toreda/verify#readme",
 	"bugs": "https://github.com/toreda/verify/issues",
 	"author": "Toreda, Inc.",
@@ -57,6 +60,7 @@
 		"@toreda/log": "^1.0.0",
 		"@toreda/prettier-config": "^2.0.0",
 		"@toreda/shared-types": "^3.0.1",
+		"@toreda/time": "^0.3.1",
 		"@types/babel__traverse": "^7.20.7",
 		"@types/eslint": "^9.6.1",
 		"@types/gulp": "^4.0.17",
@@ -93,6 +97,7 @@
 		"build:dev": "tsdown --no-clean --no-dts",
 		"lint": "eslint .",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
+		"typecheck:compat": "npx --yes -p typescript@5.3 tsc -p compat/tsconfig.json",
 		"test": "cross-env COVERAGE=full jest --coverage",
 		"test:ci": "cross-env COVERAGE=full jest --ci --coverage --maxWorkers=50% --reporters=default --reporters=jest-junit",
 		"test:fast": "cross-env COVERAGE=summary jest --bail --coverage",

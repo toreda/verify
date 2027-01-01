@@ -52,22 +52,30 @@ interface ObjectVariants {
  * Built-in types each built-in type is part of: every `uint` is an `int` and a `number`, and
  * every `url` is a `string` and an `iterable`.
  */
+/** Verifies a value with a schema's fields, without its transform, for type name `self`. */
+type FieldsVerifier = (data: unknown, at: SchemaAt) => SchemaResult<unknown>;
+
 const builtinWider: Readonly<Record<TypeName, readonly TypeName[]>> = {
 	array: ['iterable'],
 	bigint: [],
 	boolean: [],
+	date: ['object'],
+	email: ['string', 'iterable'],
 	function: [],
 	int: ['number'],
+	isodate: ['string', 'iterable'],
+	isodatetime: ['string', 'iterable'],
 	iterable: [],
 	null: [],
 	number: [],
 	object: [],
 	string: ['iterable'],
 	symbol: [],
-	time: ['object'],
+	time: ['function'],
 	uint: ['int', 'number'],
 	undefined: [],
-	url: ['string', 'iterable']
+	url: ['string', 'iterable'],
+	uuid: ['string', 'iterable']
 };
 
 /**
@@ -104,7 +112,7 @@ const builtinWider: Readonly<Record<TypeName, readonly TypeName[]>> = {
  * ```
  */
 export class Schema<
-	const FieldsT extends SchemaFields<TypeName | SchemaCustomName<CustomT>>,
+	const FieldsT extends SchemaFields<TypeName | 'self' | SchemaCustomName<CustomT>>,
 	const CustomT extends SchemaCustom = Record<never, never>,
 	OutputT = SchemaFieldsOutput<FieldsT, CustomT>
 > implements CustomSchema<SchemaFieldsInput<FieldsT, CustomT>, OutputT> {
@@ -125,6 +133,11 @@ export class Schema<
 	/** Discriminator and variant schemas, for fields whose `object` type has variants. */
 	private readonly objectVariants: Map<SchemaField, ObjectVariants>;
 	private readonly transform: ((data: SchemaFieldsOutput<FieldsT, CustomT>) => OutputT) | null;
+	/**
+	 * For an inline object or variant, gets the verifier of the schema it was created for. Type
+	 * name `self` in it refers to the outermost schema being defined, not the inline one.
+	 */
+	private ownerSelf: (() => FieldsVerifier) | null = null;
 
 	/**
 	 * @throws Error when `fields` is not an object, a field name is empty, a field has no types
@@ -315,13 +328,15 @@ export class Schema<
 					);
 				}
 
-				schema = new Schema<SchemaFields<string>, SchemaCustom, unknown>({
+				const inline = new Schema<SchemaFields<string>, SchemaCustom, unknown>({
 					name: `${this.name}.${field.name}.${name}`,
 					fields: def?.fields as SchemaFields<string>,
 					custom: custom,
 					strict: this.strict,
 					log: this.log
 				});
+				inline.ownerSelf = (): FieldsVerifier => this.selfVerifier();
+				schema = inline;
 			}
 
 			if (schema instanceof Schema && schema.fields.has(discriminator)) {
@@ -409,7 +424,7 @@ export class Schema<
 			return sup === def.root || builtinWider[def.root].includes(sup);
 		}
 
-		return sup === 'object' && this.custom.schemas.has(sub);
+		return sup === 'object' && (sub === 'self' || this.custom.schemas.has(sub));
 	}
 
 	/**
@@ -464,17 +479,29 @@ export class Schema<
 			return schema;
 		}
 
-		return new Schema<SchemaFields<string>, SchemaCustom, unknown>({
+		const inline = new Schema<SchemaFields<string>, SchemaCustom, unknown>({
 			name: `${this.name}.${field.name}`,
 			fields: field.nestedFields as SchemaFields<string>,
 			custom: custom,
 			strict: this.strict,
 			log: this.log
 		});
+		inline.ownerSelf = (): FieldsVerifier => this.selfVerifier();
+		return inline;
 	}
 
 	private supportsType(name: string): boolean {
-		return isTypeName(name) || this.custom.has(name);
+		return name === 'self' || isTypeName(name) || this.custom.has(name);
+	}
+
+	/**
+	 * Verifier for type name `self`: this schema's fields, or for an inline object or variant,
+	 * the fields of the outermost schema it's part of.
+	 */
+	private selfVerifier(): FieldsVerifier {
+		return this.ownerSelf
+			? this.ownerSelf()
+			: (data: unknown, at: SchemaAt): SchemaResult<unknown> => this.verifyFieldsAt(data, at);
 	}
 
 	/**
@@ -499,12 +526,60 @@ export class Schema<
 	 * @internal
 	 */
 	public verifyAt(data: unknown, at: SchemaAt): SchemaResult<OutputT> {
+		return this.guardDepth(data, at, (inner) => this.verifyObjectAt(data, inner, true));
+	}
+
+	/**
+	 * Verify `data` with this schema's fields, without its transform. Values of type `self` are
+	 * verified this way, so their type is the fields' type. The transform applies where the
+	 * schema itself is used.
+	 */
+	private verifyFieldsAt(data: unknown, at: SchemaAt): SchemaResult<unknown> {
+		return this.guardDepth(data, at, (inner) => this.verifyObjectAt(data, inner, false));
+	}
+
+	/**
+	 * Run `verify` unless `data` is an object that contains itself or is nested too deeply.
+	 */
+	private guardDepth<ResultT>(
+		data: unknown,
+		at: SchemaAt,
+		verify: (at: SchemaAt) => SchemaResult<ResultT>
+	): SchemaResult<ResultT> {
+		if (typeof data !== 'object' || data === null) {
+			return verify(at);
+		}
+
+		// Verification is depth first, so the set holds the objects from the root to this one.
+		const ancestors = at.ancestors ?? new Set<object>();
+		const maxDepth = at.maxDepth ?? new SchemaVerifyConfig(at.flags).maxDepth;
+
+		// An object that contains itself would be verified forever by a schema that refers to
+		// itself with `self`, and deep input would exhaust the call stack.
+		if (ancestors.has(data)) {
+			return schemaResultFail([this.error(at, 'circular_reference', at.path, 'Circular reference')]);
+		}
+		if (maxDepth > 0 && ancestors.size >= maxDepth) {
+			return schemaResultFail([
+				this.error(at, 'max_depth_exceeded', at.path, `Nested more than ${maxDepth} objects deep`)
+			]);
+		}
+
+		ancestors.add(data);
+		try {
+			return verify({...at, ancestors: ancestors, maxDepth: maxDepth});
+		} finally {
+			ancestors.delete(data);
+		}
+	}
+
+	private verifyObjectAt(data: unknown, at: SchemaAt, transform: boolean): SchemaResult<OutputT> {
 		const checked = this.check(data, at);
 		if (!checked.ok) {
 			return schemaResultFail(checked.errors);
 		}
 
-		if (!this.transform) {
+		if (!transform || !this.transform) {
 			return resultOk(checked.data as OutputT);
 		}
 
@@ -792,6 +867,7 @@ export class Schema<
 			const failedShape =
 				(isDataObject(value) &&
 					(this.custom.schemas.has(type.name) ||
+						type.name === 'self' ||
 						(type.name === 'object' &&
 							(this.objectSchemas.has(field) ||
 								this.recordValues.has(field) ||
@@ -871,6 +947,10 @@ export class Schema<
 				: this.mismatch(at, `field_does_not_support_value_type:${valueTypeLabel(value)}`, path);
 		}
 
+		if (name === 'self') {
+			return this.verifyNested({verifyAt: this.selfVerifier()}, value, path, at);
+		}
+
 		const schema = this.custom.schemas.get(name);
 		if (schema) {
 			return this.verifyNested(schema, value, path, at);
@@ -899,7 +979,12 @@ export class Schema<
 	/**
 	 * Verify a nested object with a child schema.
 	 */
-	private verifyNested(schema: CustomSchema, value: unknown, path: SchemaPath, at: SchemaAt): Checked {
+	private verifyNested(
+		schema: Pick<CustomSchema, 'verifyAt'>,
+		value: unknown,
+		path: SchemaPath,
+		at: SchemaAt
+	): Checked {
 		if (!isDataObject(value)) {
 			return this.mismatch(at, 'value_does_not_contain_schema_data', path, valueTypeLabel(value));
 		}
@@ -907,6 +992,8 @@ export class Schema<
 		const result = schema.verifyAt(value, {
 			root: at.root,
 			path: path,
+			ancestors: at.ancestors,
+			maxDepth: at.maxDepth,
 			// Field counts describe one object and stay with the schema they were given to.
 			// Whether to collect every error is the root schema's choice.
 			flags: {
@@ -1222,7 +1309,7 @@ export class Schema<
 			} else if (values) {
 				label = `one of ${[...values].map((item) => schemaLiteral(item)).join(', ')}`;
 				sameKindAsEnum ||= [...values].some((item) => typeof item === typeof value);
-			} else if (this.custom.schemas.has(type.name)) {
+			} else if (type.name === 'self' || this.custom.schemas.has(type.name)) {
 				label = 'an object';
 			} else {
 				label = `a valid ${type.name}`;

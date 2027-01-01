@@ -8,18 +8,23 @@ TypeScript types narrower than a TypeScript primitive are brands in verified out
 | `array` | any array. With schema field `items`, an array with those items. | `unknown[]`, or a tuple of the items' types |
 | `bigint` | a `bigint` | `bigint` |
 | `boolean` | `true` or `false`. No coercion. | `boolean` |
+| `date` | a `Date` object holding a real time. `new Date('x')` and date strings fail. | `Date` |
+| `email` | an email address, with the rules browsers use for `<input type="email">`. See `isEmail`. | `Email` |
 | `function` | a function | `(...args: never[]) => unknown` |
 | `int` | a finite integer | `Int` |
+| `isodate` | a real date as a `YYYY-MM-DD` string, like `'2024-02-29'` | `IsoDate` |
+| `isodatetime` | an RFC 3339 date and time string with an offset, like `'2024-02-29T13:45:00Z'`, as `toISOString` returns. See `isIsoDateTime`. | `IsoDateTime` |
 | `iterable` | a string, array, `Map`, `Set`, or other iterable value | `Iterable<unknown>` |
 | `null` | `null` | `null` |
 | `number` | a finite number. Never `NaN`, `Infinity`, or `-Infinity`. | `FiniteNumber` |
 | `object` | an object that isn't `null` or an array. With schema field `fields` or `schema`, a plain object with those fields. With `values`, a plain object whose values all match. With `variants`, one of the variants. | `Record<string, unknown>`, the nested fields' type, `Record<string, V>`, or a union of the variants |
 | `string` | a string | `string` |
 | `symbol` | a symbol | `symbol` |
-| `time` | a `Time` object from `@toreda/time` | `TimeLike` |
+| `time` | a `Time` from `@toreda/time`: a function with `type` set to `'Time'` and `Time` methods. Plain objects like `{type: 'Time'}`, including any parsed from JSON, never match. | `TimeLike` |
 | `uint` | a finite integer, `0` or greater | `UInt` |
 | `undefined` | `undefined` | `undefined` |
 | `url` | an absolute `http` or `https` URL, with the same rules as `verifyUrl`. Surrounding whitespace fails. | `Url` |
+| `uuid` | an RFC 9562 UUID, or the nil or max UUID. Letter case is ignored. | `Uuid` |
 
 ## Operators
 A type spec is a type name with optional operators:

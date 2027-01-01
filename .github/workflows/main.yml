@@ -31,3 +31,5 @@ jobs:
         run: pnpm test:ci
       - name: Build Source
         run: pnpm build
+      - name: Type Check With Oldest Supported TypeScript
+        run: pnpm typecheck:compat

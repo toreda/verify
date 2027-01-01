@@ -30,7 +30,8 @@ export interface ResultFail {
 /**
  * Result of a check or schema. Check `ok` to narrow `data`: it's a `DataT` when `ok` is
  * `true`, and `null` with an `errorCode` when `ok` is `false`. Results are frozen, so they can
- * be read but not changed.
+ * be read but not changed. `data` isn't frozen: freezing is done in place, and `data` is often
+ * the caller's own value.
  *
  * @category Results
  */

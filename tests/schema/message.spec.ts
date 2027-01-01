@@ -22,7 +22,7 @@ describe('Schema error messages', () => {
 			role: 'role?',
 			backup: ['role', 'null', 'int'],
 			home: 'address?',
-			contact: 'email?',
+			contact: 'mailbox?',
 			slug: {types: 'string?', rules: [value.has.length.lessThan(4).and.matches.pattern(/^[a-z]+$/)]},
 			code: {types: 'string?', rules: [value.is.equalTo('a').or.is.equalTo('b')]}
 		},
@@ -30,7 +30,7 @@ describe('Schema error messages', () => {
 			schemas: {address},
 			enums: {role: ['admin', 'member']},
 			verifiers: {
-				email: (v: unknown) =>
+				mailbox: (v: unknown) =>
 					typeof v === 'string' && v.includes('@') ? resultOk(v) : resultFail('bad_email')
 			}
 		}
@@ -96,7 +96,7 @@ describe('Schema error messages', () => {
 			{...base, home: {zip: 5}},
 			[['Expected a string, received an integer', ['home', 'zip']]]
 		],
-		['a custom verifier', {...base, contact: 'x'}, [['Invalid email', ['contact']]]],
+		['a custom verifier', {...base, contact: 'x'}, [['Invalid mailbox', ['contact']]]],
 		[
 			'failed rules',
 			{...base, slug: 'ABCDE'},
@@ -112,14 +112,14 @@ describe('Schema error messages', () => {
 	it(`should name custom verifiers among a field's types`, () => {
 		const mixed = new Schema({
 			name: 'M',
-			fields: {contact: ['int', 'email']},
+			fields: {contact: ['int', 'mailbox']},
 			custom: {
-				verifiers: {email: (v: unknown) => (v === 'a@b' ? resultOk(v) : resultFail('bad_email'))}
+				verifiers: {mailbox: (v: unknown) => (v === 'a@b' ? resultOk(v) : resultFail('bad_email'))}
 			}
 		});
 
 		expect(messages(mixed.verify({contact: true}))).toEqual([
-			['Expected an integer or a valid email, received a boolean', ['contact']]
+			['Expected an integer or a valid mailbox, received a boolean', ['contact']]
 		]);
 	});
 

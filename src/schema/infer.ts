@@ -1,4 +1,4 @@
-import {type Branded, type Url} from '../brand';
+import {type Branded, type Email, type IsoDate, type IsoDateTime, type Url, type Uuid} from '../brand';
 import {type FiniteNumber, type Int, type UInt} from '../number/brand';
 import {type ResultOk} from '../result';
 import {type TypeSpecMembers} from '../type/union';
@@ -7,12 +7,19 @@ import {type CustomTypeVerifier, type SchemaCustom} from './custom';
 import {type SchemaFieldConfig, type SchemaFields} from './fields';
 
 /**
- * `Time` objects from `@toreda/time`, matched by type name `time`.
+ * A `Time` from `@toreda/time`, matched by type name `time`. A `Time` is a function that returns
+ * its value, with `type` set to `'Time'` and methods. These are the members `time` checks for.
  *
  * @category Types
  */
 export interface TimeLike {
+	(): number;
 	readonly type: 'Time';
+	units(): string;
+	set(value: number): TimeLike;
+	add(value: number): TimeLike;
+	sub(value: number): TimeLike;
+	asMilliseconds(): number | null;
 }
 
 /**
@@ -25,8 +32,12 @@ export interface TypeNameTypes {
 	array: unknown[];
 	bigint: bigint;
 	boolean: boolean;
+	date: Date;
+	email: Email;
 	function: (...args: never[]) => unknown;
 	int: Int;
+	isodate: IsoDate;
+	isodatetime: IsoDateTime;
 	iterable: Iterable<unknown>;
 	null: null;
 	number: FiniteNumber;
@@ -37,6 +48,7 @@ export interface TypeNameTypes {
 	uint: UInt;
 	undefined: undefined;
 	url: Url;
+	uuid: Uuid;
 }
 
 /**
@@ -47,7 +59,7 @@ export interface TypeNameTypes {
 export type TypeNameInputTypes = {
 	[NameT in keyof TypeNameTypes]: NameT extends 'int' | 'uint' | 'number'
 		? number
-		: NameT extends 'url'
+		: NameT extends 'url' | 'email' | 'uuid' | 'isodate' | 'isodatetime'
 			? string
 			: TypeNameTypes[NameT];
 };
@@ -103,6 +115,30 @@ type SchemaIo<S, ModeT extends 'input' | 'output'> = S extends StandardSchemaV1
 	? NonNullable<S['~standard']['types']>[ModeT]
 	: never;
 
+declare const selfFields: unique symbol;
+
+/**
+ * Custom types with the fields of the schema being defined, which type name `self` refers to.
+ * Type-only: nothing has this property at runtime.
+ */
+type WithSelf<FieldsT, CustomT extends SchemaCustom> = CustomT & {readonly [selfFields]: FieldsT};
+
+/** TypeScript type of type name `self`: the type of the schema being defined. */
+type SelfType<CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> = CustomT extends {
+	readonly [selfFields]: infer RootT;
+}
+	? [RootT] extends [never]
+		? never
+		: FieldsType<RootT, CustomT, ModeT>
+	: never;
+
+/**
+ * Custom types where `self` is `never`. Whether a field is optional only depends on whether its
+ * type accepts `undefined`, and `self` never does, so optional fields are found without the type
+ * of the schema being defined, which depends on them.
+ */
+type WithoutSelf<CustomT extends SchemaCustom> = CustomT & {readonly [selfFields]: never};
+
 /**
  * TypeScript type of a type name without operators. `ObjectT` and `ArrayT` are the types of
  * `object` and `array`, which a field's options can describe.
@@ -113,21 +149,23 @@ type NameType<
 	ModeT extends 'input' | 'output',
 	ObjectT,
 	ArrayT
-> = NameT extends 'object'
-	? ObjectT
-	: NameT extends 'array'
-		? ArrayT
-		: NameT extends keyof TypeNameTypes
-			? BuiltinType<NameT, ModeT>
-			: NameT extends keyof NonNullable<CustomT['schemas']>
-				? SchemaIo<NonNullable<CustomT['schemas']>[NameT], ModeT>
-				: NameT extends keyof NonNullable<CustomT['verifiers']>
-					? VerifierData<NonNullable<CustomT['verifiers']>[NameT]>
-					: NameT extends keyof NonNullable<CustomT['enums']>
-						? EnumValues<NonNullable<CustomT['enums']>[NameT]>
-						: NameT extends keyof NonNullable<CustomT['types']>
-							? CustomTypeType<NonNullable<CustomT['types']>[NameT], NameT, CustomT, ModeT>
-							: never;
+> = NameT extends 'self'
+	? SelfType<CustomT, ModeT>
+	: NameT extends 'object'
+		? ObjectT
+		: NameT extends 'array'
+			? ArrayT
+			: NameT extends keyof TypeNameTypes
+				? BuiltinType<NameT, ModeT>
+				: NameT extends keyof NonNullable<CustomT['schemas']>
+					? SchemaIo<NonNullable<CustomT['schemas']>[NameT], ModeT>
+					: NameT extends keyof NonNullable<CustomT['verifiers']>
+						? VerifierData<NonNullable<CustomT['verifiers']>[NameT]>
+						: NameT extends keyof NonNullable<CustomT['enums']>
+							? EnumValues<NonNullable<CustomT['enums']>[NameT]>
+							: NameT extends keyof NonNullable<CustomT['types']>
+								? CustomTypeType<NonNullable<CustomT['types']>[NameT], NameT, CustomT, ModeT>
+								: never;
 
 /** Name in an array spec like `string[]` or `string[]?`. */
 type ArraySpecName<SpecT> = SpecT extends `${infer NameT}[]?`
@@ -154,6 +192,34 @@ type SpecsType<SpecT, CustomT extends SchemaCustom, ModeT extends 'input' | 'out
 			? never
 			: NameType<ArraySpecName<SpecT>, CustomT, ModeT, ObjectT, ArrayT>[])
 	| (SpecT extends `${string}?` ? undefined : never);
+
+/**
+ * TypeScript type of verified values matching a built-in type spec, like `Int | null` for
+ * `'int | null'`. Narrow types are brands.
+ *
+ * @category Types
+ */
+export type TypeSpecOutput<SpecT extends string> = SpecsType<
+	TypeSpecMembers<SpecT>,
+	Record<never, never>,
+	'output',
+	TypeNameTypes['object'],
+	TypeNameTypes['array']
+>;
+
+/**
+ * TypeScript type of values a built-in type spec accepts, without brands, like `number | null`
+ * for `'int | null'`.
+ *
+ * @category Types
+ */
+export type TypeSpecInput<SpecT extends string> = SpecsType<
+	TypeSpecMembers<SpecT>,
+	Record<never, never>,
+	'input',
+	TypeNameTypes['object'],
+	TypeNameTypes['array']
+>;
 
 /**
  * TypeScript type of a field's `object` type: the shape of its `fields` or `schema`, a record of
@@ -234,7 +300,7 @@ type HasDefault<FieldT> = FieldT extends {defaultValue: infer DefaultT}
 
 /** Fields which can be absent: their types accept `undefined`, and in output, they have no default. */
 type OptionalKeys<FieldsT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> = {
-	[K in keyof FieldsT]: undefined extends FieldValue<FieldsT[K], CustomT, ModeT>
+	[K in keyof FieldsT]: undefined extends FieldValue<FieldsT[K], WithoutSelf<CustomT>, ModeT>
 		? ModeT extends 'output'
 			? HasDefault<FieldsT[K]> extends true
 				? never
@@ -268,7 +334,7 @@ type FieldsTypeOf<FieldsT, CustomT extends SchemaCustom, ModeT extends 'input' |
 export type SchemaFieldsOutput<
 	FieldsT extends SchemaFields<string>,
 	CustomT extends SchemaCustom
-> = FieldsType<FieldsT, CustomT, 'output'>;
+> = FieldsType<FieldsT, WithSelf<FieldsT, CustomT>, 'output'>;
 
 /**
  * Input type schema fields accept. Optional fields, including those with a default value, are
@@ -279,7 +345,7 @@ export type SchemaFieldsOutput<
 export type SchemaFieldsInput<
 	FieldsT extends SchemaFields<string>,
 	CustomT extends SchemaCustom
-> = FieldsType<FieldsT, CustomT, 'input'>;
+> = FieldsType<FieldsT, WithSelf<FieldsT, CustomT>, 'input'>;
 
 /**
  * Verified output type of a schema or ruleset, the type of `data` when verification passes.

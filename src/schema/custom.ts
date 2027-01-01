@@ -26,7 +26,7 @@ export interface CustomSchema<InputT = unknown, OutputT = unknown> extends Stand
 
 /**
  * Custom types a schema's fields can use, keyed by type name. Field types use their names
- * like built-in ones, including operators, e.g. `'address'`, `'address[]'`, `'email?'`, or
+ * like built-in ones, including operators, e.g. `'address'`, `'address[]'`, `'phone?'`, or
  * `'role?'`.
  *
  * @category Schemas
@@ -110,4 +110,8 @@ export interface SchemaAt {
 	root: string;
 	path: (string | number)[];
 	flags?: SchemaVerifyFlags;
+	/** Objects being verified on the way to this one, to find objects that contain themselves. */
+	ancestors?: Set<object>;
+	/** Most objects that can be nested, from the root's `maxDepth` flag. `0` is no limit. */
+	maxDepth?: number;
 }

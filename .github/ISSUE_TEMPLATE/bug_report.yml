@@ -1,0 +1,46 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. For security problems, don't use this form: see [SECURITY.md](https://github.com/toreda/verify/blob/master/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      description: The version of `@toreda/verify` you use.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime and TypeScript version
+      description: Like Node.js 22.12, Chrome 131, or Bun 1.2, and your TypeScript version if it's a type problem.
+      placeholder: Node.js 22.12, TypeScript 5.7
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code that shows the problem
+      description: The smallest code sample that shows it, with the input you verified.
+      render: typescript
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The result, error, or type you got.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What should have happened, and where the docs say so if you know.
+    validations:
+      required: true

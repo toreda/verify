@@ -8,8 +8,12 @@ export const typeNames = [
 	'array',
 	'bigint',
 	'boolean',
+	'date',
+	'email',
 	'function',
 	'int',
+	'isodate',
+	'isodatetime',
 	'iterable',
 	'null',
 	'number',
@@ -19,7 +23,8 @@ export const typeNames = [
 	'time',
 	'uint',
 	'undefined',
-	'url'
+	'url',
+	'uuid'
 ] as const;
 
 /**
@@ -30,7 +35,11 @@ export const typeNames = [
  * * `object` matches objects that aren't `null` or arrays.
  * * `iterable` matches strings, arrays, maps, sets, and other iterable values.
  * * `url` matches absolute `http` and `https` URLs, with the same rules as `verifyUrl`.
- * * `time` matches `Time` objects from `@toreda/time`.
+ * * `email`, `uuid`, `isodate`, and `isodatetime` match strings with the same rules as `isEmail`,
+ *   `isUuid`, `isIsoDate`, and `isIsoDateTime`.
+ * * `date` matches `Date` objects holding a real time, with the same rules as `isDate`.
+ * * `time` matches a `Time` from `@toreda/time`, which is a function with `Time` methods. Plain
+ *   objects like `{type: 'Time'}` never match.
  *
  * @category Types
  */

@@ -1,7 +1,7 @@
 # Checks and predicates
 
 ## Checks
-Checks verify one value and return a frozen `Result`. Read `ok` for the outcome, `data` for the verified value, and `errorCode` for the reason it failed. Checking `ok` narrows `data`.
+Checks verify one value and return a frozen `Result`. Read `ok` for the outcome, `data` for the verified value, and `errorCode` for the reason it failed. Checking `ok` narrows `data`. `data` is the value you passed, and it isn't frozen.
 
 ```typescript
 import {verifyUrl} from '@toreda/verify';
@@ -90,6 +90,17 @@ if (isOneOf(role, ['admin', 'member'])) {
 | `isIpv4Addr(value)` | an IPv4 address |
 | `isIpv6Addr(value)` | an IPv6 address |
 | `isHtml5Tag(value)` | an HTML5 tag name. Letter case is ignored, surrounding whitespace is not. Narrows to `Html5Tag`. |
+
+### Formats
+Each has a matching [type name](types.md) and [matcher](rulesets.md#strings), and narrows to a brand, so a plain `string` isn't an `Email`. Values are checked as they are: surrounding whitespace fails.
+
+| Predicate | Returns `true` when `value` is | Narrows to |
+| --- | --- | --- |
+| `isEmail(value)` | an email address, with the rules browsers use for `<input type="email">`, and at most 64 characters before the `@` and 254 in all. Domains without a dot, like `localhost`, pass. International domains must use their `xn--` form. | `Email` |
+| `isUuid(value)` | a UUID as defined by RFC 9562, with a version from 1 to 8 and the RFC variant, or the nil or max UUID. Letter case is ignored. Braces and `urn:uuid:` fail. | `Uuid` |
+| `isIsoDate(value)` | a `YYYY-MM-DD` string naming a real date, so `'2023-02-29'` fails | `IsoDate` |
+| `isIsoDateTime(value)` | an RFC 3339 date and time string, like `'2024-02-29T13:45:00.123+02:00'`. The offset (`Z` or `+HH:MM`) and seconds are required, `T` and `Z` are uppercase, and leap seconds fail. `toISOString` output always passes. | `IsoDateTime` |
+| `isDate(value)` | a `Date` object holding a real time, including Dates from other realms. `new Date('x')` fails. | `Date` |
 
 ### Collections and other values
 | Predicate | Returns `true` when `value` is |

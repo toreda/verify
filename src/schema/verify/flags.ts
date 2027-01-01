@@ -17,6 +17,13 @@ export interface SchemaVerifyFlags {
 	 */
 	maxFieldCount?: number;
 	/**
+	 * Maximum number of objects nested in each other, counting the input itself, before
+	 * verification fails with `max_depth_exceeded`. Keeps deep input to schemas that refer to
+	 * themselves with `self` from exhausting the call stack. Defaults to `256`. `0` disables the
+	 * check.
+	 */
+	maxDepth?: number;
+	/**
 	 * Minimum number of schema fields that must be present in input data to pass
 	 * verification. Only requires that matching fields are present, but doesn't
 	 * require they pass verification. `0` disables the check.

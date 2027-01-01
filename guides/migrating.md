@@ -26,6 +26,8 @@ Results are frozen objects instead of `Fate` objects. Read properties instead of
 | `result.data.summary` | `result.report.summary` |
 | `errorCode` is empty when a rule fails | `errorCode` is `rules_fail` when a rule fails |
 
+`data` is typed by the ruleset's base, which checks the value's type before the rules: `new Ruleset('int')`, `new Ruleset('string | null')`, or a type guard like `new Ruleset(isPositiveInt)`. Without a base, `new Ruleset<T>()` still types the matchers for `T`, but `data` is `unknown`, because nothing checks that the value is a `T`. Add a base to rulesets whose `data` you use. Schema field `rules` don't need one.
+
 ## Schemas
 Schemas are created directly instead of by subclassing, and their output type is inferred. `fields` is an object keyed by field name. Loggers are optional, and `verify` takes the data itself:
 
@@ -74,7 +76,7 @@ const result = userSchema.verify(input);
 * Define format-checked types like phone numbers in `custom.types` with a `base` type and `rules`, in place of verifier functions that check the base type themselves.
 
 ## Type names
-`BigInt`, `float`, and `double` are removed. Use `bigint` and `number`. `datetime`, `json`, `serialized`, and `none` are removed: they had no check and failed for every value. Nested arrays like `int[][]` are not type specs. See [type names](types.md).
+`BigInt`, `float`, and `double` are removed. Use `bigint` and `number`. `datetime`, `json`, `serialized`, and `none` are removed: they had no check and failed for every value. For dates, use `isodate`, `isodatetime`, or `date`. New built-in names `date`, `email`, `isodate`, `isodatetime`, and `uuid` can't be custom type names, so rename custom types that use them, like a custom `email` verifier. Nested arrays like `int[][]` are not type specs. See [type names](types.md).
 
 ## Renamed functions
 | 0.13 | 1.0 |

@@ -1,25 +1,26 @@
 # @toreda/verify
 
-> Synchronous, type-safe validation for TypeScript. Object schemas with inferred types, typed rulesets written as plain-English chains, and standalone checks and type guards. Implements Standard Schema. No runtime dependencies. Runs on Node.js 22+, and in browsers, Deno, Bun, and edge runtimes that support ES2022.
+> Synchronous, type-safe validation for TypeScript. Object schemas with inferred types, typed rulesets written as plain-English chains, and standalone checks and type guards. Implements Standard Schema. No runtime dependencies. Needs TypeScript 5.3+. Runs on Node.js 22+, and in browsers, Deno, Bun, and edge runtimes that support ES2022.
 
 This file describes version 1.0. 1.0 redesigned the API, so code written for 0.x (async `verify`, `Fate` results, schema subclasses, `verifyAndTransform`) doesn't work with it.
 
 ## Rules for writing 1.0 code
 
 - Everything is synchronous. Don't `await` `verify`. Custom verifiers must be synchronous too.
-- Results are frozen plain objects. `ok`, `data`, and `errorCode` are properties, not methods. Checking `result.ok` narrows `result.data`, which is `null` when `ok` is `false`.
+- Results are frozen plain objects, but `data` isn't frozen: it's a new object from schemas, and the value you passed from rulesets and checks. `ok`, `data`, and `errorCode` are properties, not methods. Checking `result.ok` narrows `result.data`, which is `null` when `ok` is `false`.
 - Create schemas with `new Schema({name, fields, custom?, strict?, allErrors?, transform?, log?})`. Don't subclass `Schema`. `fields` is an object keyed by field name, not an array.
 - A field is a type spec string (`'string'`), a union (`'string | null'`), or a config object (`{types: 'string?', defaultValue: 'x', rules: [...], message: '...'}`). The key is `types`, never `type`.
-- Built-in type names: `array`, `bigint`, `boolean`, `function`, `int`, `iterable`, `null`, `number`, `object`, `string`, `symbol`, `time`, `uint`, `undefined`, `url`. There is no `float`, `double`, `BigInt`, `date`, `email`, or `any`. Operators: `type[]` (array), `type?` (optional), and `|` (union). Nested arrays like `int[][]` aren't supported.
+- Built-in type names: `array`, `bigint`, `boolean`, `date` (a valid `Date` object), `email`, `function`, `int`, `isodate` (`'2024-02-29'`), `isodatetime` (`'2024-02-29T13:45:00Z'`, offset required), `iterable`, `null`, `number`, `object`, `string`, `symbol`, `time`, `uint`, `undefined`, `url`, `uuid`. There is no `float`, `double`, `BigInt`, `datetime`, or `any`. Built-in names can't be custom type names, so don't register a custom `email` type. Operators: `type[]` (array), `type?` (optional), and `|` (union). Nested arrays like `int[][]` aren't supported.
 - Define everything else in `custom`: `custom.enums` for lists of allowed values, `custom.types` for formats that narrow a built-in type (`{base: 'string', rules: [...]}`), `custom.verifiers` for functions that return `resultOk(data)` or `resultFail(code)`, and `custom.schemas` for named nested schemas.
+- For recursive data like trees, use type name `self`, which refers to the schema being defined: `kids: 'self[]?'` or `next: 'self | null'`. Its type is inferred. Objects that contain themselves fail with `circular_reference`, and input nested more than 256 objects deep fails with `max_depth_exceeded` (flag `maxDepth`). There's no lazy or mutual reference between two schemas.
 - Unknown input keys fail with `unknown_field` by default. Set `strict: false` to ignore them and leave them out of the output.
 - Schemas return every error by default, each with `message`, `errorCode`, and `path`. Set `allErrors: false` to stop at the first.
 - There's no coercion: `'42'` isn't a number and `1` isn't a boolean. `number` rejects `NaN`, `Infinity`, and `-Infinity`.
 - Output types are branded: `int` is `Int`, `uint` is `UInt`, `number` is `FiniteNumber`, `url` is `Url`, and custom types are `Branded<base, 'name'>`. A plain `number` can't be assigned to `Int` without a check like `isInt`.
 - A field can't list a type together with a wider type that contains it, like `'number | int'` or `'string | phone'`. The constructor throws.
 - Get types with `Infer<typeof schema>` for output and `InferInput<typeof schema>` for input.
-- Rulesets are typed by their value: `new Ruleset<number>()`. Matchers the type can't use are compile errors. Use `new Ruleset()` for `unknown` values.
-- Matcher names: `is.an.int()`, `is.a.uint()`, `is.a.positiveInt()`, `is.greaterThan(n)`, `is.lessThanOrEqualTo(n)`, `is.oneOf([...])`, `has.length.lessThan(n)`, `matches.pattern(re)`, `must.be.equalTo(x)`, `must.satisfy(fn)`. Chain with `.and` and `.or`, and invert with `not`.
+- Give a ruleset a base to check the value's type before its rules: a type spec like `new Ruleset('int')` or `new Ruleset('string | null')`, or a type guard like `new Ruleset(isPositiveInt)`. `data` is then typed by the base. Without a base, `new Ruleset<T>()` only types the matchers, and `data` is `unknown`, because nothing checks that the value is a `T`. That's the right choice for schema field `rules`, where the schema checks the type. Matchers the type can't use are compile errors.
+- Matcher names: `is.an.int()`, `is.a.uint()`, `is.a.positiveInt()`, `is.greaterThan(n)`, `is.lessThanOrEqualTo(n)`, `is.oneOf([...])`, `has.length.lessThan(n)`, `matches.pattern(re)`, `must.be.equalTo(x)`, `must.satisfy(fn)`, and for strings `is.an.email()`, `is.a.uuid()`, `is.an.isoDate()`, `is.an.isoDateTime()`. Predicates: `isEmail`, `isUuid`, `isIsoDate`, `isIsoDateTime`, `isDate`. Chain with `.and` and `.or`, and invert with `not`.
 
 ## Example
 
@@ -54,13 +55,14 @@ if (result.ok) {
 	result.errors; // [{message: 'Expected a string, received an integer', path: ['id'], errorCode: '...'}, ...]
 }
 
-const percent = new Ruleset<number>();
+const percent = new Ruleset('int');
 const value = percent.value();
-percent.add(value.is.an.int().and.is.greaterThanOrEqualTo(0).and.is.lessThanOrEqualTo(100));
+percent.add(value.is.greaterThanOrEqualTo(0).and.is.lessThanOrEqualTo(100));
 
 const checked = percent.verify(150);
 checked.ok; // false
 checked.report.messages; // ['Must be at most 100']
+percent.verify('50').report.messages; // ['Must be of type int']. Rules don't run for other types.
 
 isPositiveInt(5); // true, and narrows to PositiveInt
 verifyUrl('javascript:alert(1)').ok; // false. Only http and https are allowed by default.
@@ -72,7 +74,7 @@ userSchema['~standard'].validate(input);
 ## Docs
 
 - [README](https://raw.githubusercontent.com/toreda/verify/master/README.md): overview, quick start, and a comparison with Zod and Valibot.
-- [Schemas](https://raw.githubusercontent.com/toreda/verify/master/guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, custom types, custom verifiers, rules, unknown keys, transform, flags, errors, and Standard Schema.
+- [Schemas](https://raw.githubusercontent.com/toreda/verify/master/guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, recursive schemas, custom types, custom verifiers, rules, unknown keys, transform, flags, errors, and Standard Schema.
 - [Rulesets](https://raw.githubusercontent.com/toreda/verify/master/guides/rulesets.md): writing rules, chaining, every matcher, custom predicates, and reports.
 - [Type names](https://raw.githubusercontent.com/toreda/verify/master/guides/types.md): built-in type names, operators, unions, and `valueIsType`.
 - [Checks and predicates](https://raw.githubusercontent.com/toreda/verify/master/guides/checks.md): `verify*` checks that return a `Result`, and `is*` type guards.

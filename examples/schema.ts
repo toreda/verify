@@ -1,4 +1,4 @@
-import {type Infer, type Result, resultFail, resultOk, Ruleset, Schema} from '../src';
+import {type Infer, isEmail, type Result, resultFail, resultOk, Ruleset, Schema} from '../src';
 
 // In your project, import from '@toreda/verify'.
 
@@ -16,7 +16,7 @@ const userSchema = new Schema({
 	name: 'User',
 	fields: {
 		id: 'string',
-		email: 'email',
+		email: 'normalizedEmail',
 		age: 'uint?',
 		tags: 'string[]',
 		home: ['address', 'null'],
@@ -25,10 +25,8 @@ const userSchema = new Schema({
 	custom: {
 		schemas: {address: addressSchema},
 		verifiers: {
-			email: (value: unknown): Result<string> =>
-				typeof value === 'string' && value.includes('@')
-					? resultOk(value.toLowerCase())
-					: resultFail('bad_email')
+			normalizedEmail: (value: unknown): Result<string> =>
+				isEmail(value) ? resultOk(value.toLowerCase()) : resultFail('bad_email')
 		}
 	}
 });

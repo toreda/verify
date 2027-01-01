@@ -1,5 +1,6 @@
 // Rulesets
-export {Ruleset} from './ruleset';
+export {Ruleset, type RulesetConstructor} from './ruleset';
+export {type RulesetBase} from './ruleset/class';
 export {type Rule} from './rule';
 export {type BlockAnd} from './block/and';
 export {type BlockArticle} from './block/article';
@@ -31,7 +32,15 @@ export {
 	type SchemaCustomType,
 	type SchemaEnumValue
 } from './schema/custom';
-export {type Branded, type Url} from './brand';
+export {
+	type Branded,
+	type Email,
+	type IsoDate,
+	type IsoDateTime,
+	type Unbranded,
+	type Url,
+	type Uuid
+} from './brand';
 export {
 	type SchemaFieldConfig,
 	type SchemaFields,
@@ -45,6 +54,8 @@ export {
 	type SchemaFieldsInput,
 	type SchemaFieldsOutput,
 	type TimeLike,
+	type TypeSpecInput,
+	type TypeSpecOutput,
 	type TypeNameInputTypes,
 	type TypeNameTypes
 } from './schema/infer';
@@ -110,6 +121,11 @@ export {isStringNotEmpty} from './is/string/not/empty';
 export {isTruthy} from './is/truthy';
 export {isUInt} from './is/uint';
 export {isUrl} from './is/url';
+export {isDate} from './is/date';
+export {isEmail} from './is/email';
+export {isIsoDate} from './is/iso/date';
+export {isIsoDateTime} from './is/iso/date/time';
+export {isUuid} from './is/uuid';
 export {type Html5Tag} from './html5/tag';
 export {html5Tags} from './html5/tags';
 export {

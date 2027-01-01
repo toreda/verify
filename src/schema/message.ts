@@ -1,3 +1,4 @@
+import {isDate} from '../is/date';
 import {type TypeName} from '../type/name';
 
 /**
@@ -11,18 +12,23 @@ export const schemaTypeLabels: Readonly<Record<TypeName, string>> = {
 	array: 'an array',
 	bigint: 'a bigint',
 	boolean: 'a boolean',
+	date: 'a valid Date',
+	email: 'an email address',
 	function: 'a function',
 	int: 'an integer',
+	isodate: 'a date like 2024-01-31',
+	isodatetime: 'a date and time like 2024-01-31T09:30:00Z',
 	iterable: 'an iterable value',
 	null: 'null',
 	number: 'a number',
 	object: 'an object',
 	string: 'a string',
 	symbol: 'a symbol',
-	time: 'a Time object',
+	time: 'a Time',
 	uint: 'a whole number, 0 or greater',
 	undefined: 'undefined',
-	url: 'an http or https URL'
+	url: 'an http or https URL',
+	uuid: 'a UUID'
 };
 
 function article(word: string): string {
@@ -66,6 +72,10 @@ export function schemaReceivedLabel(value: unknown): string {
 
 	if (Array.isArray(value)) {
 		return 'an array';
+	}
+
+	if (value instanceof Date && !isDate(value)) {
+		return 'an invalid Date';
 	}
 
 	const proto: unknown = Object.getPrototypeOf(value);

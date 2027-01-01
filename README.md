@@ -9,7 +9,8 @@ Type-safe validation for TypeScript. Define object schemas and get their types i
 * **Typed rules.** `value.is.greaterThan(0).and.is.lessThan(100)`. Matchers a value type can't use, like `greaterThan` on a `string`, are compile errors.
 * **Standard Schema.** Schemas and rulesets work with libraries that accept [Standard Schema](https://standardschema.dev), like tRPC, TanStack Form, react-hook-form, and Hono.
 * **Every error at once, in words.** Schemas check every field, array item, and nested object, and return each error with its path and a readable message like `Expected a string, received an integer`.
-* **Strict by default.** `NaN` and `Infinity` are never numbers, URL checks reject `javascript:` links, and results are frozen.
+* **Strict by default.** `NaN` and `Infinity` are never numbers, URL checks reject `javascript:` links, and result objects are frozen.
+* **Common formats built in.** Email addresses, UUIDs, ISO dates and date-times, and `Date` objects, each as a type name, a type guard, and a matcher.
 * **Synchronous, with no runtime dependencies.**
 
 ## Install
@@ -17,7 +18,7 @@ Type-safe validation for TypeScript. Define object schemas and get their types i
 npm install @toreda/verify
 ```
 
-Requires Node.js 22 or later, and TypeScript 5.0 or later for type inference. It uses no Node.js APIs, so it also runs in browsers, Deno, Bun, and edge runtimes that support ES2022.
+Requires Node.js 22 or later, and TypeScript 5.3 or later. It uses no Node.js APIs, so it also runs in browsers, Deno, Bun, and edge runtimes that support ES2022.
 
 ## Quick start
 
@@ -54,13 +55,13 @@ if (result.ok) {
 ```typescript
 import {Ruleset} from '@toreda/verify';
 
-const percent = new Ruleset<number>();
+const percent = new Ruleset('int');
 const value = percent.value();
-percent.add(value.is.an.int().and.is.greaterThanOrEqualTo(0).and.is.lessThanOrEqualTo(100));
+percent.add(value.is.greaterThanOrEqualTo(0).and.is.lessThanOrEqualTo(100));
 
 const result = percent.verify(input);
 if (result.ok) {
-	result.data; // number
+	result.data; // Int
 } else {
 	result.report.messages; // ['Must be at most 100']
 }
@@ -79,7 +80,7 @@ if (url.ok) {
 ```
 
 ## Results
-Schemas, rulesets, and checks all return a frozen `Result`. Checking `ok` narrows `data`: it's the verified value when `ok` is `true`, and `null` with an `errorCode` when `ok` is `false`. Failed schema results also have `errors`, with every field that failed and where, and ruleset results have `report`, which describes every rule.
+Schemas, rulesets, and checks all return a frozen `Result`. Checking `ok` narrows `data`: it's the verified value when `ok` is `true`, and `null` with an `errorCode` when `ok` is `false`. Only the result is frozen, not `data`: schemas return new objects and arrays, but values like a `Date` are the ones you passed in, and rulesets and checks return the value you passed. Failed schema results also have `errors`, with every field that failed and where, and ruleset results have `report`, which describes every rule.
 
 ## Compared with Zod and Valibot
 | | `@toreda/verify` | Zod | Valibot |
@@ -102,13 +103,16 @@ Use `@toreda/verify` for synchronous validation of JSON-like data (plain objects
 Use Zod or Valibot when you need async validation, coercion of form or query-string input, or their larger ecosystem of integrations and examples. Valibot is also built for the smallest possible bundles. All three implement Standard Schema, so they can be used in the same project.
 
 ## Guides
-* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, custom types, and rules.
+* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, recursive schemas, custom types, and rules.
 * [Rulesets](guides/rulesets.md): writing rules, chaining with `and` / `or`, every matcher, and reports.
 * [Type names](guides/types.md): the built-in type names used by schemas and type rules.
 * [Checks and predicates](guides/checks.md): `verify*` checks and `is*` type guards.
 * [Migrating to 1.0](guides/migrating.md): changes from 0.x.
 
 Changes in each release are in the [CHANGELOG](CHANGELOG.md).
+
+## Contributing
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 [MIT](LICENSE) &copy; Toreda, Inc.

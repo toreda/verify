@@ -12,7 +12,7 @@ describe('Overlapping field types', () => {
 			mobile: {base: 'phone'},
 			local: {base: 'mobile'}
 		},
-		verifiers: {email: (v: unknown) => resultOk(v)}
+		verifiers: {mailbox: (v: unknown) => resultOk(v)}
 	} as const;
 
 	function mk(types: unknown, extra: object = {}): Schema<any, any, any> {
@@ -28,7 +28,8 @@ describe('Overlapping field types', () => {
 		[['url', 'iterable'], 'iterable', 'url'],
 		[['string', 'iterable'], 'iterable', 'string'],
 		[['array', 'iterable'], 'iterable', 'array'],
-		[['object', 'time'], 'object', 'time'],
+		[['function', 'time'], 'function', 'time'],
+		[['time', 'function'], 'function', 'time'],
 		[['string', 'phone'], 'string', 'phone'],
 		[['phone', 'string'], 'string', 'phone'],
 		[['iterable', 'phone'], 'iterable', 'phone'],
@@ -61,12 +62,13 @@ describe('Overlapping field types', () => {
 
 	const allowed: [string, unknown, object][] = [
 		['different types', ['string', 'int', 'null'], {}],
+		['object and time', ['object', 'time'], {}],
 		['a type and its array', ['string', 'string[]'], {}],
 		['a narrow type and the array of its base', ['phone', 'string[]'], {}],
 		['a custom type and null', ['phone', 'null'], {}],
-		['two custom types with the same base', ['phone', 'email'], {}],
+		['two custom types with the same base', ['phone', 'mailbox'], {}],
 		['two custom types built on different bases', ['mobile', 'port'], {}],
-		['a verifier and its likely base', ['string', 'email'], {}],
+		['a verifier and its likely base', ['string', 'mailbox'], {}],
 		['an enum with values of several kinds', ['string', 'mixed'], {}],
 		['an enum and a type of another kind', ['string', 'level'], {}],
 		['an int enum and url', ['url', 'level'], {}],

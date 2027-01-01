@@ -1,6 +1,7 @@
 import {type VerifierCheck} from '../src/verifier/check';
 import {Rule} from '../src/rule';
 import {Ruleset} from '../src/ruleset';
+import {isPositiveInt} from '../src/is/positive/int';
 
 describe('Ruleset', () => {
 	let instance: Ruleset<string>;
@@ -115,6 +116,102 @@ describe('Ruleset', () => {
 				expect(passed.ok).toBe(true);
 				expect(passed.report.outcome).toBe('pass');
 			});
+		});
+	});
+
+	describe('Base', () => {
+		it(`should have no base when created without one`, () => {
+			expect(new Ruleset<string>().base).toBe(null);
+		});
+
+		it(`should fail values that don't match a base type spec, without running the other rules`, () => {
+			const ruleset = new Ruleset('string');
+			const predicate = jest.fn((v: unknown) => v !== 'x');
+			ruleset.add(ruleset.value().has.length.lessThan(3), ruleset.value().must.satisfy(predicate));
+
+			const result = ruleset.verify(['a']);
+
+			expect(result.ok).toBe(false);
+			expect(result.data).toBe(null);
+			expect(result.errorCode).toBe('rules_fail');
+			expect(result.report.messages).toEqual(['Must be of type string']);
+			expect(predicate).not.toHaveBeenCalled();
+		});
+
+		it(`should run the other rules for values that match the base`, () => {
+			const ruleset = new Ruleset('string');
+			ruleset.add(ruleset.value().has.length.lessThan(3));
+
+			expect(ruleset.verify('ab').ok).toBe(true);
+			expect(ruleset.verify('ab').data).toBe('ab');
+			expect(ruleset.verify('abcd').report.messages).toEqual(['Length must be less than 3']);
+		});
+
+		it(`should accept every member of a union base`, () => {
+			const ruleset = new Ruleset('int | null');
+
+			expect(ruleset.verify(null).ok).toBe(true);
+			expect(ruleset.verify(4).ok).toBe(true);
+			expect(ruleset.verify(4.5).ok).toBe(false);
+			expect(ruleset.verify('4').ok).toBe(false);
+		});
+
+		it(`should check a type guard base`, () => {
+			const ruleset = new Ruleset(isPositiveInt);
+			ruleset.add(ruleset.value().is.lessThan(10));
+
+			expect(ruleset.verify(5).ok).toBe(true);
+			expect(ruleset.verify(0).report.messages).toEqual(['Must satisfy isPositiveInt']);
+			expect(ruleset.verify(50).report.messages).toEqual(['Must be less than 10']);
+		});
+
+		it(`should fail with rules_error when a type guard base throws`, () => {
+			const ruleset = new Ruleset((v: unknown): v is string => {
+				throw new Error(`no ${typeof v}`);
+			});
+
+			expect(ruleset.verify('a').errorCode).toBe('rules_error');
+		});
+
+		it(`should never forgive a base failure with maxFails`, () => {
+			const ruleset = new Ruleset('string');
+
+			expect(ruleset.verify(5, {maxFails: 10}).ok).toBe(false);
+		});
+
+		it(`should only pass values that match the base when there are no other rules`, () => {
+			const ruleset = new Ruleset('string');
+
+			expect(ruleset.verify('a').ok).toBe(true);
+			expect(ruleset.verify(1).ok).toBe(false);
+		});
+
+		it(`should use the base failure message in Standard Schema issues`, () => {
+			const result = new Ruleset('string')['~standard'].validate(5);
+
+			expect(result).toEqual({issues: [{message: 'Must be of type string'}]});
+		});
+
+		it(`should not count the base in size and keep it after reset`, () => {
+			const ruleset = new Ruleset('string');
+			ruleset.add(ruleset.value().has.length.lessThan(3));
+
+			expect(ruleset.size()).toBe(1);
+			ruleset.reset();
+			expect(ruleset.size()).toBe(0);
+			expect(ruleset.verify(1).ok).toBe(false);
+		});
+
+		it(`should throw for an unsupported base type spec`, () => {
+			expect(() => new (Ruleset as any)('float')).toThrow(
+				`Ruleset base type 'float' is not supported.`
+			);
+			expect(() => new (Ruleset as any)('string | ')).toThrow();
+		});
+
+		it(`should throw for a base that isn't a type spec or a function`, () => {
+			expect(() => new (Ruleset as any)(5)).toThrow('Ruleset base must be');
+			expect(() => new (Ruleset as any)(null)).toThrow('Ruleset base must be');
 		});
 	});
 });

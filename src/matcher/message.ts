@@ -58,7 +58,11 @@ const phrases: Record<string, Phrase> = {
 	havePropertyWithType: (p) => `have the property ${arg(p[0])} with type ${arg(p[1])}`,
 	ipv4Addr: () => 'be an IPv4 address',
 	ipv6Addr: () => 'be an IPv6 address',
-	html5Tag: () => 'be an HTML5 tag name'
+	html5Tag: () => 'be an HTML5 tag name',
+	email: () => 'be an email address',
+	uuid: () => 'be a UUID',
+	isoDate: () => 'be a date like 2024-01-31',
+	isoDateTime: () => 'be a date and time like 2024-01-31T09:30:00Z'
 };
 
 /**

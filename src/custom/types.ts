@@ -208,6 +208,10 @@ export class CustomTypes {
 			throw new Error(`${prefix} has the name of a built-in type.`);
 		}
 
+		if (name === 'self') {
+			throw new Error(`${prefix} has the reserved name 'self', which refers to the schema itself.`);
+		}
+
 		// Field types are parsed before they are matched. The parser removes these operators,
 		// so a name ending with one could never match a field type.
 		if (name.endsWith('?') || name.endsWith('[]')) {

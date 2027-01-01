@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a new check, matcher, type, or other change.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The validation you need and why the current API doesn't cover it.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API
+      description: How you'd like to write it. A code sample helps.
+      render: typescript
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds you've tried
+      description: Like a custom type, custom verifier, or `must.satisfy`.

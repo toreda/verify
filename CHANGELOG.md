@@ -6,11 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-01
+
 1.0.0 redesigns the API: schemas infer their types, verification is synchronous, rulesets are typed, and schemas and rulesets implement Standard Schema. See [Migrating to 1.0](guides/migrating.md).
 
 ### Added
 * Schemas infer their output type from their fields. Get it with `Infer<typeof schema>`, and the input type with `InferInput`. Misspelled and unregistered field types are compile errors.
 * Schemas and rulesets implement [Standard Schema](https://standardschema.dev), so libraries that accept one accept them. Type `StandardSchemaV1` is exported.
+* **Breaking:** Rulesets take a base that checks the value's type before the rules run: a type spec like `new Ruleset('int')` or `new Ruleset('string | null')`, or a type guard like `new Ruleset(isPositiveInt)`. `data` and the Standard Schema output are typed by the base. Without a base, `data` is `unknown`: it was typed as the ruleset's value type even though nothing checked it, so a `Ruleset<string>` with only a length rule passed `['a']` as a `string`. A value that doesn't match the base fails with `rules_fail`, the rules don't run, and `maxFails` never forgives it. The constructor throws for an unsupported type spec. Types `RulesetConstructor`, `RulesetBase`, `TypeSpecInput`, `TypeSpecOutput`, and `Unbranded` are exported.
 * Ruleset matchers are typed by the ruleset's value type. Matchers the type can't use, like `greaterThan` for a `Ruleset<string>`, are compile errors that name the reason. Matcher arguments are typed: `equalTo` takes the value type, `contains.oneOf` takes a list of elements, and missing arguments are errors.
 * Ruleset verify flag `omitValues` leaves values out of `failedMatchers`, so `value (150) is < 100` reads `value is < 100`.
 * **Breaking:** Schema rule error codes don't include the value, so `ruleset_fail:[User.password.length (hunter2) has > 8]` is now `ruleset_fail:[User.password.length has > 8]`. Error codes are often logged and stored, and values like passwords shouldn't be.
@@ -19,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Failed schema results have `path`, the field names and array indexes from the root to the value that failed, like `['tags', 1]`. `resultFail(errorCode, path)` sets it.
 * Schema field types can be written as unions, like `'string | null'` or `'int | string[]?'`, in place of lists like `['string', 'null']`. Both forms can be mixed. Each member is checked like a list entry, and in TypeScript, a misspelled member is a compile error that names it. An empty member, like in `'string |'`, makes the constructor throw. Rule matchers `is.type`, `must.match.type`, and `must.havePropertyWithType`, and `valueIsType` and `valueTypeSupported`, accept unions too. Types `TypeUnionSpec`, `InvalidUnion`, and `MatcherTypeSpec` are exported.
 * Schema object variants. A field with an `object` type takes `discriminator` and `variants`, like `{discriminator: 'kind', variants: {card: {fields: {...}}, bank: {schema: bankSchema}}}`. The discriminator's value picks the variant that verifies the object, and the field infers as a discriminated union. A missing discriminator fails with `missing_field_value`, and one that names no variant with `value_not_in_variants:<key>`. Type `SchemaVariant` is exported.
+* Common formats. Type names `email`, `uuid`, `isodate`, `isodatetime`, and `date`, predicates `isEmail`, `isUuid`, `isIsoDate`, `isIsoDateTime`, and `isDate`, and matchers `is.an.email()`, `is.a.uuid()`, `is.an.isoDate()`, and `is.an.isoDateTime()`. `email` uses the rules browsers use for `<input type="email">`, `uuid` follows RFC 9562, `isodate` is a real `YYYY-MM-DD` date, `isodatetime` is an RFC 3339 date and time with a required offset, and `date` is a `Date` object holding a real time. Verified values infer as brands `Email`, `Uuid`, `IsoDate`, and `IsoDateTime`, or as `Date`, which are exported. **Breaking:** custom types can't use these names.
+* Recursive schemas. Type name `self` refers to the schema being defined, like `kids: 'self[]?'` or `next: 'self | null'`, and its type is inferred, like `{label: string; kids?: Node[]}`. In inline objects and variants it refers to the outermost schema. `self` values are verified with the schema's fields, without its `transform`. An object that contains itself fails with `circular_reference`. Custom types can't be named `self`.
+* Verify flag `maxDepth`, the most objects that can be nested in each other, defaults to `256`. Deeper input fails with `max_depth_exceeded` instead of exhausting the call stack. `0` turns it off.
 * Schema custom types. Register types that narrow a built-in type in `custom.types`, like `{phone: {base: 'string', rules: [...], verify?}}`. A value must match the base type, pass the rules, then pass `verify` when it's set. `base` can also be another custom type, like `{mobile: {base: 'phone', rules: [...]}}`: the value is verified as a `phone` first, and fields infer it as both brands. Values that fail the rules fail with `custom_type_rules_fail:<name>:[...]` and message `Invalid <name>`. Type `SchemaCustomType` is exported.
 * Schema fields infer custom types as brands named after the type, like `Branded<string, 'phone'>`, so a plain `string` isn't a `phone`. Type `Branded` is exported.
 * Schema tuples. A field with an `array` type takes `items`, a spec for each position, like `{types: 'array', items: ['string', 'int?']}` for `[string, number?]`. Each item is verified like a field, with its index in the path. Only the last items can be optional, and arrays with more items fail with `tuple_item_count_<count>_exceeds_max_<max>`.
@@ -40,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * `typeNames` lists every built-in type name, and `TypeName` is its type. `isTypeName` checks a name, and `TypeSpec` is the type of a name with operators.
 * Branded number type `PositiveInt`, nested between `UInt` and `PrimeInt`.
 * `engines` in `package.json`: Node.js 22 or later.
+* **Breaking:** Requires TypeScript 5.3 or later. Older versions can't read the type declarations, or infer enum and variant fields as wider types. CI type checks a consumer file with TypeScript 5.3 through the built package.
 * Guides for schemas, rulesets, type names, checks, and migrating. The README is shorter and has an install section.
 * Result types `Result`, `ResultOk`, `ResultFail`, and `ReportResult`, and helpers `resultOk`, `resultFail`, and `isResult`.
 * `isUrl` checks whether a value is an absolute `http` or `https` URL, using the same rules as `verifyUrl`. Type guard for `string`.
@@ -59,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * HTML5 tags `a`, `abbr`, `address`, `datalist`, `dd`, `math`, `search`, and `slot`, and the HTML 4 tags `acronym`, `applet`, `big`, `center`, and `isindex`. The list already had other HTML 4 tags like `font`.
 
 ### Changed
+* The package no longer includes source maps, which embedded the source and were over half its size. It's about 150 kB packed and 580 kB unpacked, half what it was. The JavaScript isn't minified and keeps names, so stack traces stay readable.
 * **Breaking:** Schemas infer narrow built-in types as brands in verified output: `int` as `Int`, `uint` as `UInt`, `number` as `FiniteNumber`, and `url` as `Url`. Brands work anywhere a `number` or `string` does, but plain values aren't assignable to them. Input types are unchanged. `TypeNameTypes` has the branded types, and `TypeNameInputTypes` has the plain ones.
 * **Breaking:** `isUrl` narrows to `Url`, a new branded string type.
 * **Breaking:** Schema constructor throws when a field lists a type and a wider type that contains it, like `'string'` and `'phone'`, `'number'` and `'int'`, `'string'` and a string enum, `'object'` and a named schema, or `'array'` or `'iterable'` with array item types. Types are tried in order, so the wider type accepted every value without the narrower type's checks.
@@ -125,6 +133,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **Breaking:** Functions `positiveInteger`, `negativeInteger`, `isIntPos`, and `isIntNeg`. Use `isPositiveInt` and `isNegativeInt`.
 
 ### Fixed
+* **Breaking:** Type name `time` matches `Time` values from `@toreda/time`, which are functions, and checks that they have `Time` methods. It matched any object with `type` set to `'Time'`, so it rejected every real `Time` and accepted `{"type": "Time"}` from untrusted JSON. `function` and `time` can't be listed in the same field, and `object` and `time` can. `TimeLike` declares the call signature and the methods that are checked.
 * `isArrayNotEmpty` returns `false` for values that aren't arrays. It returned `true` for strings, numbers, and other values that weren't empty.
 * `verifyStringId` fails with `bad_arg_format` instead of `missing` when the `id` argument is not a string.
 * Optional type operator `?` now makes a field optional. `type[]?` is parsed as an optional array.
@@ -296,7 +305,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.1.0]
 * *No notes available for release.*
 
-[Unreleased]: https://github.com/toreda/verify/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/toreda/verify/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/toreda/verify/compare/v0.13.0...v1.0.0
 [0.13.0]: https://github.com/toreda/verify/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/toreda/verify/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/toreda/verify/compare/v0.12.1...v0.12.2

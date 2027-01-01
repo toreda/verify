@@ -1,7 +1,11 @@
 import {type BlockInit} from '../block/init';
 import {equalTo} from '../equal/to';
 import {hasProperty, isPropertyKey} from '../has/property';
+import {isEmail} from '../is/email';
 import {isEmpty} from '../is/empty';
+import {isIsoDate} from '../is/iso/date';
+import {isIsoDateTime} from '../is/iso/date/time';
+import {isUuid} from '../is/uuid';
 import {isHtml5Tag} from '../is/html5/tag';
 import {isIpv4Addr} from '../is/ipv4/addr';
 import {isIpv6Addr} from '../is/ipv6/addr';
@@ -217,6 +221,38 @@ export function matcherMkHtml5Tag<InputT>(init: BlockInit<InputT>): MatcherFacto
  */
 export function matcherMkIpv4Addr<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
 	return matcherMk(init, () => ({name: 'ipv4Addr', fn: isIpv4Addr}));
+}
+
+/**
+ * Value is an email address, with the same rules as `isEmail`.
+ * @category Matchers
+ */
+export function matcherMkEmail<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'email', fn: isEmail}));
+}
+
+/**
+ * Value is a UUID, with the same rules as `isUuid`.
+ * @category Matchers
+ */
+export function matcherMkUuid<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'uuid', fn: isUuid}));
+}
+
+/**
+ * Value is a `YYYY-MM-DD` date string, with the same rules as `isIsoDate`.
+ * @category Matchers
+ */
+export function matcherMkIsoDate<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'isoDate', fn: isIsoDate}));
+}
+
+/**
+ * Value is an RFC 3339 date and time string, with the same rules as `isIsoDateTime`.
+ * @category Matchers
+ */
+export function matcherMkIsoDateTime<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
+	return matcherMk(init, () => ({name: 'isoDateTime', fn: isIsoDateTime}));
 }
 
 /**

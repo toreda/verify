@@ -4,7 +4,9 @@ export default defineConfig({
 	entry: ['src/index.ts'],
 	format: ['cjs', 'esm'],
 	dts: true,
-	sourcemap: true,
+	// No source maps: with the source embedded, they were over half the package. The output isn't
+	// minified and keeps names, so stack traces already point at readable code.
+	sourcemap: false,
 	clean: true,
 	target: 'es2022',
 	outDir: 'dist',

@@ -17,7 +17,7 @@ export interface SchemaInit<FieldsT extends SchemaFields<string>, CustomT extend
 	 * Fields keyed by field name. Each is a type spec like `'string'`, a union of type specs like
 	 * `'string | null'`, or a config object like `{types: 'string?', defaultValue: 'x'}`.
 	 */
-	fields: FieldsT & SchemaFieldsCheck<FieldsT, TypeName | SchemaCustomName<CustomT>>;
+	fields: FieldsT & SchemaFieldsCheck<FieldsT, TypeName | 'self' | SchemaCustomName<CustomT>>;
 	/** Custom types the fields can use: schemas for nested objects and verifier functions. */
 	custom?: CustomT & SchemaCustomBases<CustomT>;
 	/**

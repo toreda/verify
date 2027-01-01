@@ -1,3 +1,4 @@
+import {timeMake} from '@toreda/time';
 import {Ruleset} from '../src/ruleset';
 import {resultFail, resultOk} from '../src/result';
 import {Schema} from '../src/schema';
@@ -97,35 +98,45 @@ describe('Schema', () => {
 			array: [1],
 			bigint: BigInt(1),
 			boolean: false,
+			date: new Date(0),
+			email: 'a@example.com',
 			function: () => 1,
 			int: -3,
+			isodate: '2024-02-29',
+			isodatetime: '2024-02-29T10:00:00Z',
 			iterable: new Set([1]),
 			null: null,
 			number: 1.5,
 			object: {a: 1},
 			string: '',
 			symbol: Symbol('s'),
-			time: {type: 'Time'},
+			time: timeMake('s', 1),
 			uint: 0,
 			undefined: undefined,
-			url: 'https://a.com'
+			url: 'https://a.com',
+			uuid: '123e4567-e89b-12d3-a456-426614174000'
 		};
 		const invalid: Record<(typeof typeNames)[number], unknown> = {
 			array: {length: 0},
 			bigint: 1,
 			boolean: 0,
+			date: new Date('x'),
+			email: 'a@',
 			function: {},
 			int: 1.5,
+			isodate: '2023-02-29',
+			isodatetime: '2024-02-29T10:00:00',
 			iterable: 5,
 			null: 0,
 			number: NaN,
 			object: [],
 			string: 1,
 			symbol: 's',
-			time: {type: 'time'},
+			time: {type: 'Time'},
 			uint: -1,
 			undefined: null,
-			url: 'javascript:alert(1)'
+			url: 'javascript:alert(1)',
+			uuid: '123e4567-e89b-12d3-a456-42661417400'
 		};
 
 		for (const name of typeNames) {
@@ -202,10 +213,10 @@ describe('Schema', () => {
 		it(`should use the verifier's data in output`, () => {
 			const schema = new Schema({
 				name: 'S',
-				fields: {email: 'email', backup: 'email?'},
+				fields: {email: 'mailbox', backup: 'mailbox?'},
 				custom: {
 					verifiers: {
-						email: (value: unknown) =>
+						mailbox: (value: unknown) =>
 							typeof value === 'string' && value.includes('@')
 								? resultOk(value.toLowerCase())
 								: resultFail('bad_email')

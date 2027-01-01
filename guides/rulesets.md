@@ -4,17 +4,38 @@ A `Ruleset` verifies a value against rules written as plain-English chains.
 ```typescript
 import {Ruleset} from '@toreda/verify';
 
-const ruleset = new Ruleset<number>();
+const ruleset = new Ruleset('int');
 const value = ruleset.value();
 ruleset.add(value.is.greaterThan(0).and.is.lessThan(100));
-ruleset.add(value.is.an.int());
+ruleset.add(value.is.not.equalTo(13));
 
 const result = ruleset.verify(42);
 ```
 
-1. Create a ruleset with the type of value it checks: `new Ruleset<number>()`.
+1. Create a ruleset with a base, the type of value it checks: `new Ruleset('int')`.
 2. Get a value object with `ruleset.value()`, and write each statement as a chain starting from it.
-3. Add rules with `ruleset.add(...)`. A rule passes when all of its statements pass, and the ruleset passes when all of its rules pass.
+3. Add rules with `ruleset.add(...)`. A rule passes when all of its statements pass, and the ruleset passes when its base and all of its rules pass.
+
+## Base
+The base checks the value's type before the rules run, and types the result's `data`. It's one of:
+
+* A [type spec](types.md), like `'string'`, `'int[]'`, or `'string | null'`. A misspelled type name is a compile error, and the constructor throws for one in JavaScript.
+* A type guard, like `isPositiveInt` or your own `(value: unknown): value is Point => ...`. TypeScript also infers guards from simple functions like `(value: unknown) => typeof value === 'string'`.
+
+```typescript
+const tags = new Ruleset('string[]');
+tags.add(tags.value().has.length.lessThan(3));
+
+tags.verify(['a']).data; // string[]
+tags.verify('a').report.messages; // ['Must be of type string[]']
+
+const positive = new Ruleset(isPositiveInt);
+positive.verify(0).report.messages; // ['Must satisfy isPositiveInt']
+```
+
+* When the value doesn't match the base, verification stops: the rules don't run, `errorCode` is `rules_fail`, and the report describes only the base. `maxFails` never forgives it.
+* Matchers use the base's plain type, so `new Ruleset('int')` offers number matchers, and `equalTo(5)` takes a plain `number`. `data` keeps the brand, like `Int`.
+* Without a base, `new Ruleset<T>()` types the matchers for `T`, but nothing checks that a value is a `T`, so `data` is `unknown`. Use that for schema field `rules`, where the schema checks the type, or add a base.
 
 ## Typed matchers
 Matchers which can't check the ruleset's value type are compile errors, and the error names the reason:
@@ -27,10 +48,10 @@ new Ruleset<number>().value().is.equalTo('5');
 // Argument of type 'string' is not assignable to parameter of type 'number'.
 ```
 
-`new Ruleset()` without a type checks `unknown` values, and every matcher is available.
+`new Ruleset()` without a type or base checks `unknown` values, and every matcher is available.
 
 ## Results
-`verify` returns a frozen result. When every rule passes, `ok` is `true` and `data` is the value, typed as the ruleset's type. Otherwise `data` is `null` and `errorCode` is `rules_fail` when rules fail, `rules_error` when a matcher throws, or the exception's code when verification itself throws. `report` describes the outcome either way:
+`verify` returns a frozen result. When the base and every rule pass, `ok` is `true` and `data` is the value you passed, typed by the base, or `unknown` without one. Neither `data` nor `report` is frozen. Otherwise `data` is `null` and `errorCode` is `rules_fail` when rules fail, `rules_error` when a matcher throws, or the exception's code when verification itself throws. `report` describes the outcome either way:
 
 ```typescript
 const result = ruleset.verify(150);
@@ -44,8 +65,6 @@ result.report.summary.counts; // {pass, fail, error, skip, total, failTotal, for
 ```
 
 `messages` describes each failed matcher in words, for users. `failedMatchers` describes the same matchers with the value, for debugging. When values can be sensitive and descriptions are logged or stored, set flag `omitValues` to leave values out of them (see [Labels in messages](#labels-in-messages)). A matcher that throws has the reason at the end of its description in `failedMatchers`, like `value (1) must satisfy isSlug (error: table missing)`.
-
-Rules decide what passes, so `data` is only an `InputT` if the rules make sure of it. Number matchers fail for values that aren't finite numbers, and `is.type(...)` checks any type.
 
 Rulesets also implement [Standard Schema](https://standardschema.dev). Failed results have one issue for each failed matcher, with its readable message.
 
@@ -127,6 +146,10 @@ Available when the value type can be a string.
 | `is.an.ipv4Addr()` | is an IPv4 address: 4 numbers from 0 to 255 without leading zeros, not starting with `0.` |
 | `is.an.ipv6Addr()` | is an IPv6 address. Supports `::` and a trailing IPv4 address like `::ffff:192.168.1.1`. Zone IDs like `%eth0` don't match. |
 | `is.an.html5Tag()` | is an HTML5 tag name. Letter case is ignored. |
+| `is.an.email()` | is an email address, with the same rules as `isEmail` |
+| `is.a.uuid()` | is a UUID, with the same rules as `isUuid` |
+| `is.an.isoDate()` | is a `YYYY-MM-DD` date string, with the same rules as `isIsoDate` |
+| `is.an.isoDateTime()` | is an RFC 3339 date and time string, with the same rules as `isIsoDateTime` |
 | `matches.pattern(regex)` / `must.match.pattern(regex)` | is a string the regular expression matches |
 
 `pattern` works like `RegExp.test`, so it matches anywhere in the string unless the pattern is anchored with `^` and `$`:

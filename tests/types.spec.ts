@@ -1,5 +1,10 @@
 import {
 	type Branded,
+	type Email,
+	type IsoDate,
+	type IsoDateTime,
+	type Uuid,
+	isEmail,
 	type FiniteNumber,
 	type Infer,
 	type Int,
@@ -7,6 +12,8 @@ import {
 	type Url,
 	type InferInput,
 	isOneOf,
+	isPositiveInt,
+	type PositiveInt,
 	resultFail,
 	type Result,
 	resultOk,
@@ -66,9 +73,58 @@ describe('Types', () => {
 
 		const result = num.verify(7 as unknown);
 		if (result.ok) {
-			assertType<Equal<typeof result.data, number>>();
+			// Nothing checks that the value is a number, so data isn't typed as one.
+			assertType<Equal<typeof result.data, unknown>>();
 		}
 		expect(result.ok).toBe(true);
+	});
+
+	it(`should type data by the ruleset's base`, () => {
+		const int = new Ruleset('int');
+		// Matchers and their arguments use the plain type, so literals work.
+		int.add(int.value().is.greaterThan(0).and.is.not.equalTo(13));
+		const intResult = int.verify(5);
+		if (intResult.ok) {
+			assertType<Equal<typeof intResult.data, Int>>();
+		}
+
+		const nullable = new Ruleset('string | null');
+		const nullableResult = nullable.verify(null);
+		if (nullableResult.ok) {
+			assertType<Equal<typeof nullableResult.data, string | null>>();
+		}
+
+		const tags = new Ruleset('string[]');
+		tags.add(tags.value().has.length.lessThan(3));
+		const tagsResult = tags.verify(['a']);
+		if (tagsResult.ok) {
+			assertType<Equal<typeof tagsResult.data, string[]>>();
+		}
+
+		const positive = new Ruleset(isPositiveInt);
+		positive.add(positive.value().is.lessThan(100).and.is.not.equalTo(13));
+		const positiveResult = positive.verify(5);
+		if (positiveResult.ok) {
+			assertType<Equal<typeof positiveResult.data, PositiveInt>>();
+		}
+
+		type Point = {x: number; y: number};
+		const point = new Ruleset((v: unknown): v is Point => typeof v === 'object' && v !== null);
+		const pointResult = point.verify({x: 1, y: 2});
+		if (pointResult.ok) {
+			assertType<Equal<typeof pointResult.data, Point>>();
+		}
+
+		// @ts-expect-error - base type names are checked.
+		void (() => new Ruleset('strnig'));
+		// @ts-expect-error - so is every member of a union base.
+		void (() => new Ruleset('string | strnig'));
+		// @ts-expect-error - a base function must be a type guard. TypeScript infers guards from
+		// functions like `(v: unknown) => typeof v === 'string'`, but not from this one.
+		void (() => new Ruleset((v: unknown) => typeof v === 'string' && v.length > 2));
+		// @ts-expect-error - string matchers aren't offered for an int base.
+		void (() => int.value().has.length.lessThan(3));
+		expect(intResult.ok && tagsResult.ok && positiveResult.ok && pointResult.ok).toBe(true);
 	});
 
 	it(`should infer schema output and input types`, () => {
@@ -82,12 +138,12 @@ describe('Types', () => {
 				tags: 'string[]',
 				role: {types: 'string?', defaultValue: 'member'},
 				home: 'address?',
-				emails: 'email[]'
+				emails: 'mailbox[]'
 			},
 			custom: {
 				schemas: {address},
 				verifiers: {
-					email: (value: unknown) =>
+					mailbox: (value: unknown) =>
 						typeof value === 'string' ? resultOk(value) : resultFail('bad_email')
 				}
 			}
@@ -541,6 +597,77 @@ describe('Types', () => {
 		expect(schema.verify({a: 2}).data).toStrictEqual({doubled: 4});
 	});
 
+	it(`should infer format types as brands, with plain input types`, () => {
+		const event = new Schema({
+			name: 'Event',
+			fields: {id: 'uuid', to: 'email[]', day: 'isodate', at: 'isodatetime?', created: 'date'}
+		});
+		assertType<
+			Equal<Infer<typeof event>, {id: Uuid; to: Email[]; day: IsoDate; created: Date; at?: IsoDateTime}>
+		>();
+		assertType<
+			Equal<
+				InferInput<typeof event>,
+				{id: string; to: string[]; day: string; created: Date; at?: string}
+			>
+		>();
+
+		const email = new Ruleset('email');
+		email.add(email.value().has.length.lessThan(100).and.is.not.equalTo('a@example.com'));
+		const result = email.verify('b@example.com');
+		if (result.ok) {
+			assertType<Equal<typeof result.data, Email>>();
+		}
+
+		const input: unknown = 'a@example.com';
+		if (isEmail(input)) {
+			const plain: string = input;
+			void plain;
+		}
+
+		// @ts-expect-error - format matchers need a string value.
+		void (() => new Ruleset<number>().value().is.an.email());
+		// @ts-expect-error - a plain string isn't an Email.
+		void (() => ((value: Email) => value)('a@example.com'));
+		expect(result.ok).toBe(true);
+		expect(event.verify({}).ok).toBe(false);
+	});
+
+	it(`should infer recursive types for self`, () => {
+		const node = new Schema({name: 'Node', fields: {label: 'string', kids: 'self[]?'}});
+		type Node = {label: string; kids?: Node[]};
+		assertType<Equal<Infer<typeof node>, Node>>();
+		assertType<Equal<InferInput<typeof node>, Node>>();
+
+		const list = new Schema({name: 'List', fields: {value: 'int', next: 'self | null'}});
+		type List = {value: Int; next: List | null};
+		assertType<Equal<Infer<typeof list>, List>>();
+
+		const comment = new Schema({
+			name: 'Comment',
+			fields: {
+				text: 'string',
+				meta: {types: 'object?', fields: {parent: 'self?'}},
+				body: {
+					types: 'object',
+					discriminator: 'kind',
+					variants: {quote: {fields: {of: 'self'}}, plain: {fields: {}}}
+				}
+			}
+		});
+		type Comment = {
+			text: string;
+			meta?: {parent?: Comment};
+			body: {kind: 'quote'; of: Comment} | {kind: 'plain'};
+		};
+		assertType<Equal<Infer<typeof comment>, Comment>>();
+
+		// @ts-expect-error - self is checked like other type names.
+		void (() => new Schema({name: 'X', fields: {a: 'slef'}}));
+		expect(node.verify({label: 'a'}).ok && list.verify({value: 1, next: null}).ok).toBe(true);
+		expect(comment.verify({text: 'a', body: {kind: 'plain'}}).ok).toBe(true);
+	});
+
 	it(`should be usable as a Standard Schema`, () => {
 		function output<S extends StandardSchemaV1>(schema: S): StandardSchemaV1.InferOutput<S> | null {
 			const result = schema['~standard'].validate(null);
@@ -550,11 +677,20 @@ describe('Types', () => {
 		const schema = new Schema({name: 'S', fields: {a: 'string'}});
 		const out = output(schema);
 		assertType<Equal<typeof out, {a: string} | null>>();
-		const num = output(new Ruleset<number>());
-		assertType<Equal<typeof num, number | null>>();
+		const num = output(new Ruleset('number'));
+		assertType<Equal<typeof num, FiniteNumber | null>>();
+		const untyped = output(new Ruleset<number>());
+		assertType<Equal<typeof untyped, unknown>>();
+		function input<S extends StandardSchemaV1>(schema: S): StandardSchemaV1.InferInput<S> | null {
+			return schema ? null : null;
+		}
+		const intInput = input(new Ruleset('int | null'));
+		assertType<Equal<typeof intInput, number | null>>();
 
 		expect(out).toBe(null);
 		expect(num).toBe(null);
+		expect(untyped).toBe(null);
+		expect(intInput).toBe(null);
 	});
 
 	it(`should accept Schema<any, any, any>`, () => {

@@ -1,5 +1,7 @@
 import {type Result, resultFail, resultOk} from '../../src/result';
 import {type LogLike} from '@toreda/shared-types';
+import {timeMake} from '@toreda/time';
+import {type TimeLike} from '../../src/schema/infer';
 import {mockLog} from '../_util/log';
 import {Ruleset} from '../../src/ruleset';
 import {Schema} from '../../src/schema';
@@ -171,19 +173,48 @@ describe('Schema verification', () => {
 			expect(result.ok).toBe(true);
 		});
 
-		it(`should accept a Time object for 'time'`, () => {
+		it(`should accept a Time from @toreda/time for 'time' and return the same Time`, () => {
 			const fields: Field[] = [{name: 'a', types: ['time']}];
+			const time = timeMake('s', 5);
+			const typed: TimeLike = time;
+			const result = run(fields, {a: typed});
 
-			expect(run(fields, {a: {type: 'Time'}}).ok).toBe(true);
-			expect(run(fields, {a: {type: 'other'}}).ok).toBe(false);
+			expect(result.ok).toBe(true);
+			expect(result.data?.a).toBe(time);
 		});
 
-		it(`should reject values that aren't Time objects for 'time'`, () => {
+		it(`should reject values that aren't a Time for 'time', including Time-shaped JSON`, () => {
 			const fields: Field[] = [{name: 'a', types: ['time']}];
+			const methods = {
+				units: () => 's',
+				set: () => 1,
+				add: () => 1,
+				sub: () => 1,
+				asMilliseconds: () => 1
+			};
 
-			for (const value of ['Time', {type: 'time'}, {}, 5, Object.assign(() => 1, {type: 'Time'})]) {
+			for (const value of [
+				'Time',
+				{type: 'Time'},
+				JSON.parse('{"type": "Time", "units": "s"}'),
+				{type: 'Time', ...methods},
+				Object.assign(() => 1, {type: 'Time'}),
+				Object.assign(() => 1, {type: 'time', ...methods}),
+				Object.assign(() => 1, {type: 'Time', ...methods, asMilliseconds: 1}),
+				{},
+				5
+			]) {
 				expect(run(fields, {a: value}).ok).toBe(false);
 			}
+		});
+
+		it(`should say a Time was expected`, () => {
+			const result = run([{name: 'a', types: ['time']}], {a: {type: 'Time'}});
+
+			expect(result.ok).toBe(false);
+			expect((result as {errors?: {message: string}[]}).errors?.[0].message).toBe(
+				'Expected a Time, received an object'
+			);
 		});
 
 		it(`should not log an error when a later type in a union matches`, () => {

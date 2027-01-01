@@ -26,7 +26,7 @@ const result = userSchema.verify({id: 'u1', email: null});
 * A union of type specs. The value must match at least one: `'string | null'`.
 * A config object with options: `{types: 'string?', defaultValue: 'member', rules: [...], message: '...'}`.
 
-Type specs are a [type name](types.md) or a custom type name, with optional operators:
+Type specs are a [type name](types.md), a custom type name, or `self` for the schema itself (see [Recursive schemas](#recursive-schemas)), with optional operators:
 
 | Spec | Matches | Output type |
 | --- | --- | --- |
@@ -237,6 +237,29 @@ const result = personSchema.verify({home: {zip: '10001'}, previous: [{zip: 5}]})
 
 Nested values must be plain objects or class instances, not arrays or built-in objects like `Date`. Error codes and paths start from the root schema, like `schemas:Person.previous.[0].zip|...`.
 
+## Recursive schemas
+Type name `self` refers to the schema being defined, for data like trees, comment threads, and linked lists. It takes operators and unions like other type names, and its type is inferred:
+
+```typescript
+const nodeSchema = new Schema({
+	name: 'Node',
+	fields: {label: 'string', kids: 'self[]?'}
+});
+
+type Node = Infer<typeof nodeSchema>; // {label: string; kids?: Node[]}
+
+nodeSchema.verify({label: 'a', kids: [{label: 'b', kids: [{label: 5}]}]}).errors;
+// [{message: 'Expected a string, received an integer', path: ['kids', 0, 'kids', 0, 'label'], ...}]
+
+const listSchema = new Schema({name: 'List', fields: {value: 'int', next: 'self | null'}});
+```
+
+* In inline objects and variants, `self` refers to the outermost schema being defined. A schema registered in `custom.schemas` has its own `self`.
+* `self` values are verified with the schema's fields. Its `transform` applies to the output where the schema itself is used, not to each `self` value, so their type is the fields' type.
+* An object that contains itself fails with `circular_reference`. The same object can appear in several places otherwise.
+* Input nested more than 256 objects deep fails with `max_depth_exceeded`, so deep input can't exhaust the call stack. Change the limit with flag `maxDepth`.
+* `self` can't be listed with `object` in one field, and no custom type can be named `self`. A schema can only refer to itself: for two schemas that refer to each other, like posts and comments, combine them into one schema with variants.
+
 ## Custom types
 Most fields need more than a TypeScript primitive: a phone number is a string, but most strings aren't phone numbers. Define these in `custom.types` with the built-in type they narrow and the rules a value must pass:
 
@@ -286,17 +309,15 @@ types: {
 Register functions in `custom.verifiers` to verify any value. A verifier receives the value and returns a `Result` built with `resultOk` or `resultFail`. The data it returns is used in the output, and its type is inferred:
 
 ```typescript
-import {resultFail, resultOk, Schema} from '@toreda/verify';
+import {isEmail, resultFail, resultOk, Schema} from '@toreda/verify';
 
 const contactSchema = new Schema({
 	name: 'Contact',
-	fields: {email: 'email', backup: 'email?'},
+	fields: {email: 'normalizedEmail', backup: 'normalizedEmail?'},
 	custom: {
 		verifiers: {
-			email: (value: unknown) =>
-				typeof value === 'string' && value.includes('@')
-					? resultOk(value.toLowerCase())
-					: resultFail('bad_email')
+			normalizedEmail: (value: unknown) =>
+				isEmail(value) ? resultOk(value.toLowerCase()) : resultFail('bad_email')
 		}
 	}
 });
@@ -362,12 +383,13 @@ A transform that throws fails verification with `exception`. Nested schemas use 
 | --- | --- |
 | `minFieldCount` | Minimum number of schema fields present in the input. `0` turns it off. |
 | `maxFieldCount` | Maximum number of keys in the input, including unknown keys. `0` turns it off. |
+| `maxDepth` | Maximum number of objects nested in each other, counting the input. Defaults to `256`. `0` turns it off. Applies to nested schemas. |
 | `failOnEmptyInputObject` | Fail for `{}`. Also applies to nested schemas. |
 | `failOnEmptySchema` | Fail when the schema has no fields. Also applies to nested schemas. |
 | `allErrors` | Overrides the schema's `allErrors` for this call. See [Results and errors](#results-and-errors). |
 
 ## Results and errors
-`verify` returns a frozen `Result`. When `ok` is `false`, `errors` lists everything that failed. Each error has:
+`verify` returns a frozen `Result`. When `ok` is `true`, `data` is a new object, with new objects and arrays for nested values, that isn't frozen, so you can change it. Values that aren't copied, like a `Date`, a `Time`, or data a custom verifier returns, are the ones you passed in or the verifier returned. When `ok` is `false`, `errors` lists everything that failed. `errors`, each error, and its `path` are frozen too. Each error has:
 
 * `message`: what's wrong, in words, like `Expected a string, received an integer`. Show it to users.
 * `errorCode`: a stable code for programs, like `schemas:User.id|field_does_not_support_value_type:number`.
@@ -404,6 +426,8 @@ Messages describe what each field expected and what kind of value it received:
 | A custom verifier failed | `Invalid email`, using the verifier's name |
 | An unknown key, when `strict` is `true` | `Unknown field` |
 | A custom verifier or `transform` threw, or returned something other than a `Result` | `Could not be verified` |
+| An object that contains itself | `Circular reference` |
+| Input nested too deeply | `Nested more than 256 objects deep` |
 
 Messages never include the value itself, so they're safe to show and to log. Numbers are described by kind, like `a negative integer` or `a decimal number`, and other objects by their class, like `a Date`.
 
@@ -445,6 +469,8 @@ Error codes have the form `schemas:<path>|<code>`, where the path starts with th
 | `custom_type_verifier_async:<name>` | A custom verifier returned a promise. |
 | `exception` | A custom verifier or `transform` threw. |
 | `tuple_item_count_<count>_exceeds_max_<max>` | A tuple has more items than it describes. |
+| `circular_reference` | An object contains itself. |
+| `max_depth_exceeded` | Objects are nested more than `maxDepth` deep. |
 | `empty_input_object`, `empty_schema_object`, `field_count_...` | A flag check failed. |
 
 ## Standard Schema

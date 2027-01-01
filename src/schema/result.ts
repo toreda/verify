@@ -20,7 +20,7 @@ export interface SchemaError {
 
 /**
  * Failed schema result. `errors` has every error found: all of them when `allErrors` is set,
- * otherwise only the first. `errorCode` and `path` are the first error's.
+ * up to the schema's `maxErrors`, otherwise only the first. `errorCode` and `path` are the first error's.
  *
  * @category Schemas
  */
@@ -30,6 +30,11 @@ export interface SchemaResultFail {
 	readonly errorCode: string;
 	readonly path: readonly (string | number)[];
 	readonly errors: readonly SchemaError[];
+	/**
+	 * `true` when verification stopped at the schema's `maxErrors` and left errors out, so the
+	 * input has more errors than `errors` lists. `false` when `errors` has every error found.
+	 */
+	readonly truncated: boolean;
 }
 
 /**
@@ -38,6 +43,36 @@ export interface SchemaResultFail {
  * @category Schemas
  */
 export type SchemaResult<DataT> = ResultOk<DataT> | SchemaResultFail;
+
+/**
+ * Failed result of `Schema.create`: the schema's definition is invalid. `errorCode` is
+ * `schemas:<name>|invalid_schema`, and `message` says what's wrong with the definition, like
+ * `Schema 'User' field 'age' has unsupported type 'float'.`
+ *
+ * @category Schemas
+ */
+export interface SchemaCreateFail {
+	readonly ok: false;
+	readonly data: null;
+	readonly errorCode: string;
+	/** What's wrong with the definition. The message the constructor throws for it. */
+	readonly message: string;
+}
+
+/**
+ * Result of `Schema.create`. `data` is the schema when `ok` is `true`.
+ *
+ * @category Schemas
+ */
+export type SchemaCreateResult<SchemaT> = ResultOk<SchemaT> | SchemaCreateFail;
+
+/**
+ * Create a frozen failed `Schema.create` result.
+ * @internal
+ */
+export function schemaCreateFail(errorCode: string, message: string): SchemaCreateFail {
+	return Object.freeze({ok: false, data: null, errorCode: errorCode, message: message});
+}
 
 /**
  * Create a frozen schema error.
@@ -55,7 +90,10 @@ export function schemaErrorMk(
  * Create a frozen failed schema result from the errors found, in the order found.
  * @internal
  */
-export function schemaResultFail(errors: readonly SchemaError[]): SchemaResultFail {
+export function schemaResultFail(
+	errors: readonly SchemaError[],
+	truncated: boolean = false
+): SchemaResultFail {
 	const first = errors[0] ?? schemaErrorMk('', [], '');
 
 	return Object.freeze({
@@ -63,6 +101,7 @@ export function schemaResultFail(errors: readonly SchemaError[]): SchemaResultFa
 		data: null,
 		errorCode: first.errorCode,
 		path: first.path,
-		errors: Object.freeze([...errors])
+		errors: Object.freeze([...errors]),
+		truncated: truncated
 	});
 }

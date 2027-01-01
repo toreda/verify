@@ -21,7 +21,7 @@
 		"type": "git",
 		"url": "git+https://github.com/toreda/verify.git"
 	},
-	"homepage": "https://github.com/toreda/verify#readme",
+	"homepage": "https://toreda.github.io/verify/",
 	"bugs": "https://github.com/toreda/verify/issues",
 	"author": "Toreda, Inc.",
 	"sideEffects": false,
@@ -51,8 +51,6 @@
 	},
 	"prettier": "@toreda/prettier-config",
 	"devDependencies": {
-		"@8hobbies/typedoc-plugin-404": "^3.2.1",
-		"@knodes/typedoc-plugin-code-blocks": "^0.23.4",
 		"@swc/core": "^1.16.32",
 		"@swc/jest": "^0.2.39",
 		"@toreda/build-tools": "^0.8.0",
@@ -66,11 +64,10 @@
 		"@types/gulp": "^4.0.17",
 		"@types/jest": "^30.0.0",
 		"@types/node": "^26.6.12",
-		"@typescript-eslint/eslint-plugin": "^8.67.0",
-		"@typescript-eslint/parser": "^8.67.0",
-		"@typescript-eslint/typescript-estree": "^8.67.0",
+		"@typescript-eslint/eslint-plugin": "^8.79.0",
+		"@typescript-eslint/parser": "^8.79.0",
+		"@typescript-eslint/typescript-estree": "^8.79.0",
 		"@typescript-eslint/utils": "^8.67.0",
-		"@typhonjs-typedoc/typedoc-pkg": "^0.4.2",
 		"cross-env": "^10.1.0",
 		"eslint": "10.17.0",
 		"eslint-config-prettier": "^10.2.0",
@@ -83,11 +80,6 @@
 		"ts-node": "^10.9.2",
 		"tsdown": "^0.23.12",
 		"typedoc": "~0.28.20",
-		"typedoc-plugin-coverage": "^4.0.3",
-		"typedoc-plugin-extras": "^4.0.1",
-		"typedoc-plugin-include-example": "^3.0.2",
-		"typedoc-plugin-mdn-links": "^3.3.8",
-		"typedoc-plugin-pages": "^1.1.0",
 		"typescript": "^6.0.3",
 		"unrun": "^0.3.1"
 	},
@@ -101,6 +93,6 @@
 		"test": "cross-env COVERAGE=full jest --coverage",
 		"test:ci": "cross-env COVERAGE=full jest --ci --coverage --maxWorkers=50% --reporters=default --reporters=jest-junit",
 		"test:fast": "cross-env COVERAGE=summary jest --bail --coverage",
-		"make:docs": "pnpm typedoc --options ./typedoc.config.js --plugin @8hobbies/typedoc-plugin-404 --plugin @knodes/typedoc-plugin-code-blocks"
+		"make:docs": "typedoc --options ./typedoc.config.js"
 	}
 }

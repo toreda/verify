@@ -33,6 +33,14 @@ export interface SchemaFieldConfig<NameT extends string = TypeName> {
 	 */
 	rules?: readonly Block<Statement<unknown>>[];
 	/**
+	 * Rules an array must pass as a whole, for a field with an array type like `'string[]'`,
+	 * written with a ruleset value for the array: `arrayRules: [list.has.length.lessThan(10)]`.
+	 * `rules` check each item, and these check the array, like how many items it has. They're
+	 * checked first, and an array that fails them isn't checked further, so a limit on its length
+	 * also limits the work done for it.
+	 */
+	arrayRules?: readonly Block<Statement<unknown>>[];
+	/**
 	 * Message for every error of this field and its array items, in place of the default
 	 * messages, like `'Enter an email address'`. Errors inside nested schemas keep their own.
 	 */

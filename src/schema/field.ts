@@ -19,6 +19,8 @@ export class SchemaField {
 	public readonly parsed: readonly (TypeSpecParsed | null)[];
 	public readonly defaultValue: unknown;
 	public readonly ruleset: Ruleset<unknown>;
+	/** Rules an array value must pass as a whole, before its items are checked. */
+	public readonly arrayRuleset: Ruleset<unknown>;
 	/** `true` when the field can be absent from input. */
 	public readonly optional: boolean;
 	/** Message for this field's errors in place of the default messages. `null` when not set. */
@@ -39,6 +41,7 @@ export class SchemaField {
 	constructor(name: string, spec: SchemaFieldSpec<string>) {
 		this.name = name;
 		this.ruleset = new Ruleset<unknown>();
+		this.arrayRuleset = new Ruleset<unknown>();
 
 		const isConfig = typeof spec === 'object' && spec !== null && !Array.isArray(spec);
 		const config = (
@@ -64,6 +67,10 @@ export class SchemaField {
 
 		if (Array.isArray(config.rules)) {
 			this.ruleset.add(...config.rules);
+		}
+
+		if (Array.isArray(config.arrayRules)) {
+			this.arrayRuleset.add(...config.arrayRules);
 		}
 	}
 }

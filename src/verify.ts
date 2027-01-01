@@ -1,3 +1,4 @@
+import {arrayAppend} from './array/append';
 import {type VerifierCheck} from './verifier/check';
 import {verifierCountsPct} from './verifier/counts';
 import {type VerifierFlags} from './verifier/flags';
@@ -69,10 +70,10 @@ export function verifyCheck<CollectionT extends Verifier>(
 				ctx.summary.counts.failTotal += itemFailTotal(subCtx);
 
 				if (Array.isArray(subCtx?.failedMatchers)) {
-					ctx.failedMatchers.push(...subCtx.failedMatchers);
+					arrayAppend(ctx.failedMatchers, subCtx.failedMatchers);
 				}
 				if (Array.isArray(subCtx?.messages)) {
-					ctx.messages.push(...subCtx.messages);
+					arrayAppend(ctx.messages, subCtx.messages);
 				}
 				continue;
 			}
@@ -86,10 +87,10 @@ export function verifyCheck<CollectionT extends Verifier>(
 				ctx.summary.counts.forgivenFails +=
 					numberValue(0, subResult.result.summary.counts.forgivenFails) ?? 0;
 				if (Array.isArray(subResult.result.failedMatchers)) {
-					ctx.failedMatchers.push(...subResult.result.failedMatchers);
+					arrayAppend(ctx.failedMatchers, subResult.result.failedMatchers);
 				}
 				if (Array.isArray(subResult.result.messages)) {
-					ctx.messages.push(...subResult.result.messages);
+					arrayAppend(ctx.messages, subResult.result.messages);
 				}
 			}
 

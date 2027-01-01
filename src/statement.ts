@@ -1,3 +1,4 @@
+import {arrayAppend} from './array/append';
 import {MatcherCallable} from './matcher/callable';
 import {type Verifier} from './verifier';
 import {verifierResult} from './verifier/result';
@@ -152,8 +153,8 @@ export class Statement<InputT = unknown> implements Verifier {
 		const counts = merged.summary.counts;
 
 		for (const {result} of checks) {
-			merged.results.push(...result.results);
-			merged.failedMatchers.push(...result.failedMatchers);
+			arrayAppend(merged.results, result.results);
+			arrayAppend(merged.failedMatchers, result.failedMatchers);
 			counts.error += result.summary.counts.error;
 			counts.fail += result.summary.counts.fail;
 			counts.pass += result.summary.counts.pass;

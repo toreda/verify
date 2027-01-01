@@ -8,8 +8,9 @@ Type-safe validation for TypeScript. Define object schemas and get their types i
 * **Inferred types that stay narrow.** A schema's output type comes from its fields. A `uint` field is a `UInt`, an enum is `'admin' | 'member'`, and a custom type like `phone` is its own type, so a plain `string` can't be passed where a verified `phone` is expected. Typos in field types are compile errors.
 * **Typed rules.** `value.is.greaterThan(0).and.is.lessThan(100)`. Matchers a value type can't use, like `greaterThan` on a `string`, are compile errors.
 * **Standard Schema.** Schemas and rulesets work with libraries that accept [Standard Schema](https://standardschema.dev), like tRPC, TanStack Form, react-hook-form, and Hono.
+* **JSON Schema output.** `schema.toJsonSchema()` describes a schema for API docs and model tool definitions, as draft 2020-12 or draft-07.
 * **Every error at once, in words.** Schemas check every field, array item, and nested object, and return each error with its path and a readable message like `Expected a string, received an integer`.
-* **Strict by default.** `NaN` and `Infinity` are never numbers, URL checks reject `javascript:` links, and result objects are frozen.
+* **Strict by default.** `NaN` and `Infinity` are never numbers, URL checks reject `javascript:` links, result objects are frozen, and schemas stop after 1,000 errors, so hostile input can't grow the result without limit.
 * **Common formats built in.** Email addresses, UUIDs, ISO dates and date-times, and `Date` objects, each as a type name, a type guard, and a matcher.
 * **Synchronous, with no runtime dependencies.**
 
@@ -103,11 +104,12 @@ Use `@toreda/verify` for synchronous validation of JSON-like data (plain objects
 Use Zod or Valibot when you need async validation, coercion of form or query-string input, or their larger ecosystem of integrations and examples. Valibot is also built for the smallest possible bundles. All three implement Standard Schema, so they can be used in the same project.
 
 ## Guides
-* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, recursive schemas, custom types, and rules.
+* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, recursive schemas, custom types, rules, checks across fields, and JSON Schema output.
 * [Rulesets](guides/rulesets.md): writing rules, chaining with `and` / `or`, every matcher, and reports.
 * [Type names](guides/types.md): the built-in type names used by schemas and type rules.
 * [Checks and predicates](guides/checks.md): `verify*` checks and `is*` type guards.
 * [Migrating to 1.0](guides/migrating.md): changes from 0.x.
+* [API reference](https://toreda.github.io/verify/): every export, with its types and docs.
 
 Changes in each release are in the [CHANGELOG](CHANGELOG.md).
 

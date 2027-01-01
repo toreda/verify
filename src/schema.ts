@@ -1,9 +1,12 @@
 import {type LogLike} from '@toreda/shared-types';
+import {arrayAppend} from './array/append';
 import {type CustomTypeDef, CustomTypes} from './custom/types';
 import {isDataObject} from './is/data/object';
+import {isUInt} from './is/uint';
 import {objectSet} from './object/set';
 import Defaults from './defaults';
-import {isResult, resultOk} from './result';
+import {isResult, type Result, resultFail, resultOk} from './result';
+import {type Ruleset} from './ruleset';
 import {
 	type CustomSchema,
 	type SchemaAt,
@@ -11,11 +14,29 @@ import {
 	type SchemaCustomName,
 	type SchemaEnumValue
 } from './schema/custom';
+import {type SchemaCheck, schemaChecksMk} from './schema/checks';
 import {schemaError} from './schema/error';
 import {SchemaField} from './schema/field';
 import {type SchemaFields, type SchemaFieldSpec} from './schema/fields';
 import {type SchemaFieldsInput, type SchemaFieldsOutput} from './schema/infer';
 import {type SchemaInit} from './schema/init';
+import {
+	isJsonValue,
+	type JsonSchema,
+	jsonSchemaAnyOf,
+	jsonSchemaDefName,
+	type JsonSchemaTarget,
+	jsonSchemaTargets,
+	jsonSchemaTypes,
+	JsonSchemaUnsupported,
+	type SchemaJsonFlags
+} from './schema/json';
+import {
+	schemaFieldOptionHint,
+	schemaFieldOptions,
+	schemaVariantOptions,
+	unknownOption
+} from './schema/options';
 import {
 	schemaJoinMessages,
 	schemaJoinOr,
@@ -23,9 +44,16 @@ import {
 	schemaReceivedLabel,
 	schemaTypeLabels
 } from './schema/message';
-import {type SchemaError, schemaErrorMk, type SchemaResult, schemaResultFail} from './schema/result';
+import {
+	schemaCreateFail,
+	type SchemaCreateResult,
+	type SchemaError,
+	schemaErrorMk,
+	type SchemaResult,
+	schemaResultFail
+} from './schema/result';
 import {type SchemaVerifyFlags} from './schema/verify/flags';
-import {type StandardSchemaV1, standardVendor} from './standard/schema';
+import {type StandardJSONSchemaV1, type StandardSchemaV1, standardVendor} from './standard/schema';
 import {typeCheck} from './type/check';
 import {isTypeName, type TypeName} from './type/name';
 import {type TypeSpecParsed} from './type/spec/parse';
@@ -38,11 +66,44 @@ type SchemaPath = (string | number)[];
  * Outcome of one verification step: the verified value, or the errors found. `typeMismatch`
  * marks a value that doesn't match a type, so the field can describe all of its types instead.
  */
-type Checked = {ok: true; data: unknown} | {ok: false; errors: SchemaError[]; typeMismatch?: boolean};
+type Checked =
+	| {ok: true; data: unknown}
+	| {
+			ok: false;
+			errors: SchemaError[];
+			typeMismatch?: boolean;
+			/** `true` when `maxErrors` was reached and errors were left out. */
+			truncated?: boolean;
+	  };
+
+/** Errors collected while verifying the parts of a value, like an object's fields. */
+interface Collected {
+	errors: SchemaError[];
+	/** `true` when `maxErrors` was reached and errors were left out. */
+	truncated: boolean;
+}
 
 const UNVERIFIABLE = 'Could not be verified';
 
 /** An object type's variants: the key whose value picks one, and each variant's schema. */
+/** A schema in a JSON Schema document's definitions. */
+interface JsonDef {
+	name: string;
+	schema: JsonSchema;
+}
+
+/** Settings and state for one `toJsonSchema` call. */
+interface JsonContext {
+	readonly io: 'input' | 'output';
+	readonly target: JsonSchemaTarget;
+	readonly unsupported: 'fail' | 'any';
+	/** Schema being converted. Other schemas refer to it with `#`. */
+	readonly root: object;
+	/** Definitions for the other schemas used, keyed by schema. */
+	readonly defs: Map<object, JsonDef>;
+	readonly names: Set<string>;
+}
+
 interface ObjectVariants {
 	readonly discriminator: string;
 	readonly schemas: ReadonlyMap<string, CustomSchema>;
@@ -121,9 +182,14 @@ export class Schema<
 	public readonly strict: boolean;
 	/** `true` when verification collects every error instead of stopping at the first. */
 	public readonly allErrors: boolean;
+	/** Most errors one `verify` call collects. `0` is no limit. */
+	public readonly maxErrors: number;
 	public readonly log: LogLike | null;
-	public readonly '~standard': StandardSchemaV1.Props<SchemaFieldsInput<FieldsT, CustomT>, OutputT>;
+	public readonly '~standard': StandardSchemaV1.Props<SchemaFieldsInput<FieldsT, CustomT>, OutputT> &
+		StandardJSONSchemaV1.Props<SchemaFieldsInput<FieldsT, CustomT>, OutputT>;
 	private readonly custom: CustomTypes;
+	/** Checks of the verified fields together. They run after every field passes. */
+	private readonly checks: readonly SchemaCheck[];
 	/** Schemas that verify the `object` type of fields with `fields` or `schema`. */
 	private readonly objectSchemas: Map<SchemaField, CustomSchema>;
 	/** Field each value must match, for fields whose `object` type is a record. */
@@ -140,16 +206,19 @@ export class Schema<
 	private ownerSelf: (() => FieldsVerifier) | null = null;
 
 	/**
-	 * @throws Error when `fields` is not an object, a field name is empty, a field has no types
-	 * or a type the schema doesn't support, or a custom type is invalid.
+	 * @throws Error when `fields` is not an object, a field name is empty, a field has no types,
+	 * a type the schema doesn't support, an unknown option, or a default value without an optional
+	 * type, or a custom type is invalid.
 	 */
 	constructor(init: SchemaInit<FieldsT, CustomT, OutputT>) {
 		this.name = typeof init?.name === 'string' ? init.name : '';
 		this.strict = typeof init?.strict === 'boolean' ? init.strict : Defaults.Schema.Strict;
 		this.allErrors = typeof init?.allErrors === 'boolean' ? init.allErrors : Defaults.Schema.AllErrors;
+		this.maxErrors = isUInt(init?.maxErrors) ? init.maxErrors : Defaults.Schema.MaxErrors;
 		this.log = init?.log ?? null;
 		this.transform = typeof init?.transform === 'function' ? init.transform : null;
 		this.custom = new CustomTypes(this.name, init?.custom);
+		this.checks = schemaChecksMk(this.name, init?.checks);
 		this.objectSchemas = new Map<SchemaField, CustomSchema>();
 		this.recordValues = new Map<SchemaField, SchemaField>();
 		this.tupleItems = new Map<SchemaField, SchemaField[]>();
@@ -173,8 +242,396 @@ export class Schema<
 						path: error.path.length > 0 ? error.path : undefined
 					}))
 				};
+			},
+			jsonSchema: {
+				input: (options): JsonSchema => this.standardJsonSchema('input', options),
+				output: (options): JsonSchema => this.standardJsonSchema('output', options)
 			}
 		};
+	}
+
+	/**
+	 * Describe the schema as JSON Schema, for tools that take one: API docs, form builders, and
+	 * model tool definitions.
+	 *
+	 * The result describes the fields' types: objects, arrays, tuples, records, variants, enums,
+	 * optional fields, default values, unknown keys, and `self`. It doesn't describe `rules`,
+	 * `arrayRules`, `checks`, or the rules of custom types, so a value that matches the JSON
+	 * Schema can still fail `verify`. Always verify input with the schema itself.
+	 *
+	 * Parts JSON Schema can't describe fail with `schemas:<path>|json_schema_unsupported:<what>`:
+	 * types without a JSON value (`bigint`, `date`, `function`, `iterable`, `symbol`, `time`),
+	 * custom verifiers, and in output, a `transform`. Flag `unsupported: 'any'` accepts any value
+	 * for them instead.
+	 * @param flags		(optional) `io`, `target`, and `unsupported`.
+	 *
+	 * @example
+	 * ```typescript
+	 * const result = userSchema.toJsonSchema();
+	 * if (result.ok) {
+	 * 	result.data; // {$schema: '...', title: 'User', type: 'object', properties: {...}, ...}
+	 * }
+	 * ```
+	 */
+	public toJsonSchema(flags?: SchemaJsonFlags): Result<JsonSchema> {
+		const target = flags?.target ?? 'draft-2020-12';
+		if (!Object.hasOwn(jsonSchemaTargets, target)) {
+			return resultFail(schemaError(`json_schema_unsupported:target:${String(target)}`, this.name));
+		}
+
+		const unsupported = flags?.unsupported ?? 'fail';
+		if (unsupported !== 'fail' && unsupported !== 'any') {
+			return resultFail(schemaError(`json_schema_bad_flag:unsupported`, this.name));
+		}
+
+		const ctx: JsonContext = {
+			io: flags?.io === 'output' ? 'output' : 'input',
+			target: target,
+			unsupported: unsupported,
+			root: this,
+			defs: new Map<object, JsonDef>(),
+			names: new Set<string>()
+		};
+
+		try {
+			const body = this.jsonSelf(ctx, () => '#', this.name);
+			const defs: JsonSchema = {};
+			for (const def of ctx.defs.values()) {
+				defs[def.name] = def.schema;
+			}
+
+			const result: JsonSchema = {$schema: jsonSchemaTargets[target]};
+			if (this.name !== '') {
+				result.title = this.name;
+			}
+
+			Object.assign(result, body);
+			if (ctx.defs.size > 0) {
+				result[target === 'draft-07' ? 'definitions' : '$defs'] = defs;
+			}
+
+			return resultOk(result);
+		} catch (e: unknown) {
+			if (e instanceof JsonSchemaUnsupported) {
+				return resultFail(schemaError(`json_schema_unsupported:${e.what}`, e.label));
+			}
+
+			this.logException('toJsonSchema', e);
+			return resultFail(schemaError('exception', this.name, 'toJsonSchema'));
+		}
+	}
+
+	/**
+	 * Standard JSON Schema converter. The spec has converters throw for what they can't convert.
+	 */
+	private standardJsonSchema(io: 'input' | 'output', options: StandardJSONSchemaV1.Options): JsonSchema {
+		const unsupported = options?.libraryOptions?.unsupported;
+		const result = this.toJsonSchema({
+			io: io,
+			target: options?.target as JsonSchemaTarget,
+			unsupported: unsupported === undefined ? undefined : (unsupported as 'fail' | 'any')
+		});
+
+		if (!result.ok) {
+			throw new Error(`Schema '${this.name}' can't be converted to JSON Schema: ${result.errorCode}`);
+		}
+
+		return result.data;
+	}
+
+	/**
+	 * JSON Schema for this schema where it's used, or `{}` when its output can't be described.
+	 * @param self		Gets the `$ref` that type name `self` refers to.
+	 * @param label		Path label for error codes.
+	 */
+	private jsonSelf(ctx: JsonContext, self: () => string, label: string): JsonSchema {
+		// A transform can return anything, so the fields say nothing about the output.
+		if (ctx.io === 'output' && this.transform) {
+			return this.jsonUnsupported(ctx, 'transform', label);
+		}
+
+		return this.jsonObject(ctx, self, label);
+	}
+
+	/**
+	 * JSON Schema for an object with this schema's fields.
+	 */
+	private jsonObject(ctx: JsonContext, self: () => string, label: string): JsonSchema {
+		const properties: JsonSchema = {};
+		const required: string[] = [];
+
+		for (const [name, field] of this.fields) {
+			const at = `${label}.${name}`;
+			let property = this.jsonField(field, ctx, self, at);
+
+			if (field.defaultValue !== undefined && isJsonValue(field.defaultValue)) {
+				// Before 2019-09, keywords beside `$ref` are ignored.
+				property =
+					'$ref' in property && ctx.target === 'draft-07'
+						? {allOf: [property], default: field.defaultValue}
+						: {...property, default: field.defaultValue};
+			}
+
+			objectSet(properties, name, property);
+
+			// Output always has fields with a default value.
+			if (!field.optional || (ctx.io === 'output' && field.defaultValue !== undefined)) {
+				required.push(name);
+			}
+		}
+
+		const result: JsonSchema = {type: 'object', properties: properties};
+		if (required.length > 0) {
+			result.required = required;
+		}
+
+		// Unknown keys fail when strict, and are left out of output either way.
+		if (this.strict || ctx.io === 'output') {
+			result.additionalProperties = false;
+		}
+
+		return result;
+	}
+
+	/**
+	 * JSON Schema for a field's value: any of its types. `undefined` and `?` aren't part of it:
+	 * they make the field optional where it's used.
+	 */
+	private jsonField(field: SchemaField, ctx: JsonContext, self: () => string, label: string): JsonSchema {
+		const types = field.parsed.filter((type): type is TypeSpecParsed => type !== null);
+		const whole: JsonSchema[] = [];
+		const items: JsonSchema[] = [];
+
+		for (const type of types) {
+			if (type.name === 'undefined' && !type.array) {
+				continue;
+			}
+
+			(type.array ? items : whole).push(this.jsonType(type.name, field, ctx, self, label));
+		}
+
+		if (items.length > 0) {
+			whole.push({type: 'array', items: jsonSchemaAnyOf(items)});
+		}
+
+		// A field whose only type is `undefined` has no value to describe.
+		return whole.length > 0 ? jsonSchemaAnyOf(whole) : this.jsonUnsupported(ctx, 'undefined', label);
+	}
+
+	/**
+	 * JSON Schema for one of a field's types.
+	 */
+	private jsonType(
+		name: string,
+		field: SchemaField,
+		ctx: JsonContext,
+		self: () => string,
+		label: string
+	): JsonSchema {
+		if (name === 'self') {
+			return {$ref: self()};
+		}
+
+		if (name === 'array') {
+			const items = this.tupleItems.get(field);
+			if (items) {
+				return this.jsonTuple(items, ctx, self, label);
+			}
+		}
+
+		if (name === 'object') {
+			const schema = this.objectSchemas.get(field);
+			if (schema) {
+				// Inline fields are part of this schema. A given schema stands by itself.
+				return schema instanceof Schema && schema.ownerSelf
+					? schema.jsonObject(ctx, self, label)
+					: this.jsonRef(schema, ctx, label);
+			}
+
+			const valueField = this.recordValues.get(field);
+			if (valueField) {
+				return {
+					type: 'object',
+					additionalProperties: this.jsonField(valueField, ctx, self, `${label}.*`)
+				};
+			}
+
+			const variants = this.objectVariants.get(field);
+			if (variants) {
+				return this.jsonVariants(variants, ctx, self, label);
+			}
+		}
+
+		if (isTypeName(name)) {
+			const schema = jsonSchemaTypes[name];
+			return schema ? {...schema} : this.jsonUnsupported(ctx, name, label);
+		}
+
+		const values = this.custom.enums.get(name);
+		if (values) {
+			const list = [...values];
+			return list.every((value) => isJsonValue(value))
+				? {enum: list}
+				: this.jsonUnsupported(ctx, `enum:${name}`, label);
+		}
+
+		// Custom types are described by the built-in type they narrow. Their rules aren't.
+		const def = this.custom.types.get(name);
+		if (def) {
+			const schema = jsonSchemaTypes[def.root];
+			return schema ? {...schema} : this.jsonUnsupported(ctx, def.root, label);
+		}
+
+		const schema = this.custom.schemas.get(name);
+		if (schema) {
+			return this.jsonRef(schema, ctx, label);
+		}
+
+		// A verifier is a function, so what it accepts isn't known.
+		return this.jsonUnsupported(ctx, `verifier:${name}`, label);
+	}
+
+	/**
+	 * `$ref` to another schema, which is added to the document's definitions the first time.
+	 */
+	private jsonRef(schema: CustomSchema, ctx: JsonContext, label: string): JsonSchema {
+		if (!(schema instanceof Schema)) {
+			return this.jsonUnsupported(ctx, 'schema', label);
+		}
+
+		if (schema === ctx.root) {
+			return {$ref: '#'};
+		}
+
+		const prefix = ctx.target === 'draft-07' ? '#/definitions/' : '#/$defs/';
+		let def = ctx.defs.get(schema);
+		if (!def) {
+			// Added before its fields are converted, so a schema that refers to itself ends.
+			def = {name: jsonSchemaDefName(schema.name, ctx.names), schema: {}};
+			ctx.names.add(def.name);
+			ctx.defs.set(schema, def);
+
+			const ref = `${prefix}${def.name}`;
+			def.schema = schema.jsonSelf(ctx, () => ref, schema.name);
+		}
+
+		return {$ref: `${prefix}${def.name}`};
+	}
+
+	/**
+	 * JSON Schema for a tuple: an array with a spec for each position.
+	 */
+	private jsonTuple(
+		items: readonly SchemaField[],
+		ctx: JsonContext,
+		self: () => string,
+		label: string
+	): JsonSchema {
+		const schemas = items.map((item, i) => this.jsonField(item, ctx, self, `${label}.[${i}]`));
+		const required = items.filter((item) => !item.optional).length;
+
+		return ctx.target === 'draft-07'
+			? {
+					type: 'array',
+					items: schemas,
+					additionalItems: false,
+					minItems: required,
+					maxItems: items.length
+				}
+			: {type: 'array', prefixItems: schemas, items: false, minItems: required, maxItems: items.length};
+	}
+
+	/**
+	 * JSON Schema for an object with variants: one of the variants' objects, each with the
+	 * discriminator set to the variant's name.
+	 */
+	private jsonVariants(
+		variants: ObjectVariants,
+		ctx: JsonContext,
+		self: () => string,
+		label: string
+	): JsonSchema {
+		const key = variants.discriminator;
+		const options: JsonSchema[] = [];
+
+		for (const [name, schema] of variants.schemas) {
+			const at = `${label}.${name}`;
+			if (!(schema instanceof Schema) || (ctx.io === 'output' && schema.transform)) {
+				options.push(
+					this.jsonUnsupported(ctx, schema instanceof Schema ? 'transform' : 'schema', at)
+				);
+				continue;
+			}
+
+			// An inline variant's `self` is this schema's. A given schema's `self` is its own.
+			const inner = schema;
+			const variantSelf = inner.ownerSelf
+				? self
+				: (): string => String(this.jsonRef(inner, ctx, at).$ref);
+			const body = inner.jsonObject(ctx, variantSelf, at);
+			const properties: JsonSchema = {};
+
+			objectSet(properties, key, {const: name});
+			for (const [property, value] of Object.entries(body.properties as JsonSchema)) {
+				objectSet(properties, property, value);
+			}
+
+			options.push({
+				...body,
+				properties: properties,
+				required: [key, ...((body.required as string[] | undefined) ?? [])]
+			});
+		}
+
+		return options.length === 1 ? options[0] : {oneOf: options};
+	}
+
+	/**
+	 * For a part JSON Schema can't describe: `{}`, which accepts any value, when flag
+	 * `unsupported` is `'any'`. Otherwise conversion fails.
+	 * @throws JsonSchemaUnsupported
+	 */
+	private jsonUnsupported(ctx: JsonContext, what: string, label: string): JsonSchema {
+		if (ctx.unsupported === 'any') {
+			return {};
+		}
+
+		throw new JsonSchemaUnsupported(what, label);
+	}
+
+	/**
+	 * Create a schema without throwing. Same as `new Schema(init)`, but an invalid definition
+	 * gives a failed result with error code `schemas:<name>|invalid_schema` and a `message` that
+	 * says what's wrong, in place of an exception. Use it for definitions that aren't written in
+	 * code, like ones loaded from a file or database, which TypeScript can't check.
+	 *
+	 * @example
+	 * ```typescript
+	 * const created = Schema.create(JSON.parse(text) as SchemaInit);
+	 * if (created.ok) {
+	 * 	created.data.verify(input);
+	 * } else {
+	 * 	created.errorCode; // 'schemas:User|invalid_schema'
+	 * 	created.message; // "Schema 'User' field 'age' has unsupported type 'float'."
+	 * }
+	 * ```
+	 */
+	public static create<
+		const FieldsT extends SchemaFields<TypeName | 'self' | SchemaCustomName<CustomT>>,
+		const CustomT extends SchemaCustom = Record<never, never>,
+		OutputT = SchemaFieldsOutput<FieldsT, CustomT>
+	>(init: SchemaInit<FieldsT, CustomT, OutputT>): SchemaCreateResult<Schema<FieldsT, CustomT, OutputT>> {
+		try {
+			return resultOk(new Schema<FieldsT, CustomT, OutputT>(init));
+		} catch (e: unknown) {
+			const name: unknown = (init as {name?: unknown} | null | undefined)?.name;
+			const message = e instanceof Error ? e.message : String(e);
+
+			return schemaCreateFail(
+				schemaError('invalid_schema', typeof name === 'string' ? name : ''),
+				message
+			);
+		}
 	}
 
 	private mkFields(fields: unknown, custom: SchemaCustom | undefined): Map<string, SchemaField> {
@@ -189,7 +646,19 @@ export class Schema<
 				throw new Error(`Schema '${this.name}' has a field with an empty name.`);
 			}
 
-			result.set(name, this.mkField(`Schema '${this.name}' field '${name}'`, name, spec, custom));
+			const prefix = `Schema '${this.name}' field '${name}'`;
+			const field = this.mkField(prefix, name, spec, custom);
+
+			// A default is only used when the field is absent, and a required field can't be, so
+			// the default would never apply and absent input would fail as `Required`.
+			if (field.defaultValue !== undefined && !field.optional) {
+				throw new Error(
+					`${prefix} has a default value but isn't optional, so the default would never be ` +
+						`used. Add '?' to its type, like 'string?'.`
+				);
+			}
+
+			result.set(name, field);
 		}
 
 		return result;
@@ -206,6 +675,17 @@ export class Schema<
 		spec: unknown,
 		custom: SchemaCustom | undefined
 	): SchemaField {
+		if (typeof spec === 'object' && spec !== null && !Array.isArray(spec)) {
+			// An ignored option, like `optional: true`, would leave the field stricter or looser
+			// than it was written to be, without any sign.
+			const unknown = unknownOption(spec, schemaFieldOptions);
+			if (unknown !== null) {
+				throw new Error(
+					`${prefix} has unknown option '${unknown}'.${schemaFieldOptionHint(unknown)}`
+				);
+			}
+		}
+
 		const field = new SchemaField(name, spec as SchemaFieldSpec<string>);
 		if (field.types.length === 0) {
 			throw new Error(`${prefix} has no types.`);
@@ -226,6 +706,12 @@ export class Schema<
 		});
 
 		this.checkOverlap(prefix, field);
+
+		if (field.arrayRuleset.size() > 0 && !field.parsed.some((type) => type?.array === true)) {
+			throw new Error(
+				`${prefix} has arrayRules but no array type, like 'string[]'. Use 'rules' for other types.`
+			);
+		}
 
 		if (field.tupleItems !== undefined) {
 			this.tupleItems.set(field, this.mkTupleItems(prefix, field, custom));
@@ -305,6 +791,13 @@ export class Schema<
 		for (const [name, variant] of Object.entries(field.variants)) {
 			const at = `${prefix} variant '${name}'`;
 			const def = variant as {fields?: unknown; schema?: unknown} | null;
+			const unknown = isDataObject(def) ? unknownOption(def, schemaVariantOptions) : null;
+			if (unknown !== null) {
+				throw new Error(
+					`${at} has unknown option '${unknown}'. A variant has 'fields' or a 'schema'.`
+				);
+			}
+
 			const hasFields = def?.fields !== undefined;
 			const hasSchema = def?.schema !== undefined;
 
@@ -511,14 +1004,19 @@ export class Schema<
 	 * error's.
 	 *
 	 * Every field, array item, and nested object is checked, so `errors` has every error, unless
-	 * `allErrors` is `false`. Problems with the input as a whole, like a value that isn't an
+	 * `allErrors` is `false` or `maxErrors` is reached. Problems with the input as a whole, like a value that isn't an
 	 * object or a failed field count, stop verification at once with one error.
 	 * @param data		Value to verify.
 	 * @param flags		(optional) Flags like `allErrors` and `minFieldCount`.
 	 */
 	public verify(data: unknown, flags?: SchemaVerifyFlags): SchemaResult<OutputT> {
 		const allErrors = typeof flags?.allErrors === 'boolean' ? flags.allErrors : this.allErrors;
-		return this.verifyAt(data, {root: this.name, path: [], flags: {...flags, allErrors: allErrors}});
+		const maxErrors = isUInt(flags?.maxErrors) ? flags.maxErrors : this.maxErrors;
+		return this.verifyAt(data, {
+			root: this.name,
+			path: [],
+			flags: {...flags, allErrors: allErrors, maxErrors: maxErrors}
+		});
 	}
 
 	/**
@@ -576,7 +1074,7 @@ export class Schema<
 	private verifyObjectAt(data: unknown, at: SchemaAt, transform: boolean): SchemaResult<OutputT> {
 		const checked = this.check(data, at);
 		if (!checked.ok) {
-			return schemaResultFail(checked.errors);
+			return schemaResultFail(checked.errors, checked.truncated === true);
 		}
 
 		if (!transform || !this.transform) {
@@ -597,8 +1095,6 @@ export class Schema<
 	 */
 	private check(data: unknown, at: SchemaAt): Checked {
 		const path = at.path;
-		const all = this.collectsAll(at);
-
 		try {
 			const cfg = new SchemaVerifyConfig(at.flags);
 
@@ -655,7 +1151,7 @@ export class Schema<
 				);
 			}
 
-			const errors: SchemaError[] = [];
+			const failed: Collected = {errors: [], truncated: false};
 
 			if (this.strict) {
 				for (const key of dataKeys) {
@@ -663,9 +1159,15 @@ export class Schema<
 						continue;
 					}
 
-					errors.push(this.error(at, 'unknown_field', [...path, key], 'Unknown field'));
-					if (!all) {
-						return {ok: false, errors: errors};
+					if (
+						this.collect(
+							failed,
+							[this.error(at, 'unknown_field', [...path, key], 'Unknown field')],
+							false,
+							at
+						)
+					) {
+						return {ok: false, errors: failed.errors, truncated: failed.truncated};
 					}
 				}
 			}
@@ -682,9 +1184,15 @@ export class Schema<
 				const fieldPath = [...path, name];
 				const verified = this.verifyField(field, value, fieldPath, at);
 				if (!verified.ok) {
-					errors.push(...this.withFieldMessage(field, fieldPath, verified.errors));
-					if (!all) {
-						return {ok: false, errors: errors};
+					if (
+						this.collect(
+							failed,
+							this.withFieldMessage(field, fieldPath, verified.errors),
+							verified.truncated,
+							at
+						)
+					) {
+						return {ok: false, errors: failed.errors, truncated: failed.truncated};
 					}
 
 					continue;
@@ -697,7 +1205,21 @@ export class Schema<
 				}
 			}
 
-			return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: output};
+			if (failed.errors.length > 0) {
+				return {ok: false, errors: failed.errors, truncated: failed.truncated};
+			}
+
+			// Checks read several fields, so they only run once every field is verified.
+			for (const check of this.checks) {
+				const error = this.checkError(check, output, at);
+				if (error && this.collect(failed, [error], false, at)) {
+					break;
+				}
+			}
+
+			return failed.errors.length > 0
+				? {ok: false, errors: failed.errors, truncated: failed.truncated}
+				: {ok: true, data: output};
 		} catch (e: unknown) {
 			this.logException('verify', e);
 			return this.failed(at, 'exception', path, UNVERIFIABLE);
@@ -732,6 +1254,15 @@ export class Schema<
 
 		const hasItemType = field.parsed.some((type) => type?.array === true);
 		const hasWholeType = field.parsed.some((type) => type?.array === false);
+
+		// Array rules come first, and an array that fails them isn't checked further. A rule like
+		// a maximum length then also limits the work done for the array's items.
+		if (Array.isArray(input) && hasItemType && field.arrayRuleset.size() > 0) {
+			const error = this.rulesError(field.arrayRuleset, input, path, at);
+			if (error) {
+				return {ok: false, errors: [error]};
+			}
+		}
 		let perItem = Array.isArray(input) && hasItemType;
 		let verified: Checked;
 
@@ -757,8 +1288,7 @@ export class Schema<
 
 		// Rules describe the field's element type, so arrays verified per item have their rules
 		// checked per item too.
-		const all = this.collectsAll(at);
-		const errors: SchemaError[] = [];
+		const failed: Collected = {errors: [], truncated: false};
 		const items: unknown[] = perItem && Array.isArray(input) ? input : [input];
 		for (let i = 0; i < items.length; i++) {
 			const item = items[i];
@@ -769,29 +1299,77 @@ export class Schema<
 				continue;
 			}
 
-			// Error codes are logged and stored, so they leave out the value.
-			const result = field.ruleset.verify(item, {
-				valueLabel: this.pathLabel(at, itemPath),
-				omitValues: true
-			});
-			if (result.ok) {
+			const error = this.rulesError(field.ruleset, item, itemPath, at);
+			if (!error) {
 				continue;
 			}
 
-			// `rules_` codes mean a rule failed. Other codes are exceptions.
-			const failed = result.errorCode.startsWith('rules_');
-			const code = failed
-				? `ruleset_fail:[${result.report.failedMatchers.join(',')}]`
-				: result.errorCode;
-			const message = failed ? schemaJoinMessages(result.report.messages, ', and ') : '';
-			errors.push(this.error(at, code, itemPath, message !== '' ? message : UNVERIFIABLE));
-
-			if (!all) {
+			if (this.collect(failed, [error], false, at)) {
 				break;
 			}
 		}
 
-		return errors.length > 0 ? {ok: false, errors: errors} : verified;
+		return failed.errors.length > 0
+			? {ok: false, errors: failed.errors, truncated: failed.truncated}
+			: verified;
+	}
+
+	/**
+	 * Run one of the schema's checks on the verified fields. Returns the error when it fails, or
+	 * `null` when it passes. Checks are caller code: one that throws, or returns a promise or
+	 * anything else that isn't a boolean, fails.
+	 */
+	private checkError(check: SchemaCheck, data: Record<string, unknown>, at: SchemaAt): SchemaError | null {
+		const path = [...at.path, ...(check.path ?? [])];
+
+		try {
+			const result: unknown = check.check(data);
+			if (result === true) {
+				return null;
+			}
+
+			if (result === false) {
+				return this.error(
+					at,
+					`check_failed:${check.name}`,
+					path,
+					check.message ?? `Invalid ${check.name}`
+				);
+			}
+
+			const code =
+				typeof (result as {then?: unknown})?.then === 'function' ? 'check_async' : 'check_bad_result';
+			return this.error(at, `${code}:${check.name}`, path, UNVERIFIABLE);
+		} catch (e: unknown) {
+			this.logException(`check '${check.name}'`, e);
+			return this.error(at, 'exception', path, UNVERIFIABLE, `check:${check.name}`);
+		}
+	}
+
+	/**
+	 * Check `value` with a field's rules. Returns the error when they fail, or `null` when they
+	 * pass. The error's code lists the failed matchers and leaves out the value, because codes
+	 * are logged and stored.
+	 */
+	private rulesError(
+		ruleset: Ruleset<unknown>,
+		value: unknown,
+		path: SchemaPath,
+		at: SchemaAt
+	): SchemaError | null {
+		const result = ruleset.verify(value, {valueLabel: this.pathLabel(at, path), omitValues: true});
+		if (result.ok) {
+			return null;
+		}
+
+		// `rules_` codes mean a rule failed. Other codes are exceptions.
+		const ruleFailed = result.errorCode.startsWith('rules_');
+		const code = ruleFailed
+			? `ruleset_fail:[${result.report.failedMatchers.join(',')}]`
+			: result.errorCode;
+		const message = ruleFailed ? schemaJoinMessages(result.report.messages, ', and ') : '';
+
+		return this.error(at, code, path, message !== '' ? message : UNVERIFIABLE);
 	}
 
 	/**
@@ -804,15 +1382,13 @@ export class Schema<
 		path: SchemaPath,
 		at: SchemaAt
 	): Checked {
-		const all = this.collectsAll(at);
 		const items: unknown[] = [];
-		const errors: SchemaError[] = [];
+		const failed: Collected = {errors: [], truncated: false};
 
 		for (let i = 0; i < values.length; i++) {
 			const result = this.verifyFieldValue(field, values[i], [...path, i], true, at);
 			if (!result.ok) {
-				errors.push(...result.errors);
-				if (!all) {
+				if (this.collect(failed, result.errors, result.truncated, at)) {
 					break;
 				}
 
@@ -822,7 +1398,9 @@ export class Schema<
 			items.push(result.data);
 		}
 
-		return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: items};
+		return failed.errors.length > 0
+			? {ok: false, errors: failed.errors, truncated: failed.truncated}
+			: {ok: true, data: items};
 	}
 
 	/**
@@ -995,15 +1573,20 @@ export class Schema<
 			ancestors: at.ancestors,
 			maxDepth: at.maxDepth,
 			// Field counts describe one object and stay with the schema they were given to.
-			// Whether to collect every error is the root schema's choice.
+			// Whether to collect every error, and how many, is the root schema's choice.
 			flags: {
 				failOnEmptyInputObject: at.flags?.failOnEmptyInputObject,
 				failOnEmptySchema: at.flags?.failOnEmptySchema,
-				allErrors: this.collectsAll(at)
+				allErrors: this.collectsAll(at),
+				maxErrors: at.flags?.maxErrors
 			}
 		});
 
-		return result.ok ? {ok: true, data: result.data} : {ok: false, errors: [...result.errors]};
+		if (result.ok) {
+			return {ok: true, data: result.data};
+		}
+
+		return {ok: false, errors: [...result.errors], truncated: result.truncated === true};
 	}
 
 	/**
@@ -1016,16 +1599,21 @@ export class Schema<
 			return this.mismatch(at, 'value_does_not_contain_schema_data', path, valueTypeLabel(value));
 		}
 
-		const all = this.collectsAll(at);
 		const output: Record<string, unknown> = {};
-		const errors: SchemaError[] = [];
+		const failed: Collected = {errors: [], truncated: false};
 
 		for (const key of Object.keys(value)) {
 			const keyPath = [...path, key];
 			const verified = this.verifyField(valueField, value[key], keyPath, at);
 			if (!verified.ok) {
-				errors.push(...this.withFieldMessage(valueField, keyPath, verified.errors));
-				if (!all) {
+				if (
+					this.collect(
+						failed,
+						this.withFieldMessage(valueField, keyPath, verified.errors),
+						verified.truncated,
+						at
+					)
+				) {
 					break;
 				}
 
@@ -1037,7 +1625,9 @@ export class Schema<
 			}
 		}
 
-		return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: output};
+		return failed.errors.length > 0
+			? {ok: false, errors: failed.errors, truncated: failed.truncated}
+			: {ok: true, data: output};
 	}
 
 	/**
@@ -1065,16 +1655,21 @@ export class Schema<
 			);
 		}
 
-		const all = this.collectsAll(at);
 		const output: unknown[] = [];
-		const errors: SchemaError[] = [];
+		const failed: Collected = {errors: [], truncated: false};
 
 		for (let i = 0; i < items.length; i++) {
 			const itemPath = [...path, i];
 			const verified = this.verifyField(items[i], value[i], itemPath, at);
 			if (!verified.ok) {
-				errors.push(...this.withFieldMessage(items[i], itemPath, verified.errors));
-				if (!all) {
+				if (
+					this.collect(
+						failed,
+						this.withFieldMessage(items[i], itemPath, verified.errors),
+						verified.truncated,
+						at
+					)
+				) {
 					break;
 				}
 
@@ -1086,7 +1681,9 @@ export class Schema<
 			}
 		}
 
-		return errors.length > 0 ? {ok: false, errors: errors} : {ok: true, data: output};
+		return failed.errors.length > 0
+			? {ok: false, errors: failed.errors, truncated: failed.truncated}
+			: {ok: true, data: output};
 	}
 
 	/**
@@ -1247,6 +1844,37 @@ export class Schema<
 
 			return own ? schemaErrorMk(error.errorCode, error.path, message) : error;
 		});
+	}
+
+	/**
+	 * Add a failed part's errors to `into`. Returns `true` when verification should stop: it
+	 * stops at the first error, or there are more errors than `maxErrors`. Collecting goes one
+	 * error past the limit before stopping, so `truncated` is only set when errors were left out.
+	 * @param truncated		`true` when the part already left errors out.
+	 */
+	private collect(
+		into: Collected,
+		errors: readonly SchemaError[],
+		truncated: boolean | undefined,
+		at: SchemaAt
+	): boolean {
+		arrayAppend(into.errors, errors);
+
+		if (!this.collectsAll(at)) {
+			return true;
+		}
+
+		const max = at.flags?.maxErrors;
+		if (!isUInt(max) || max === 0) {
+			return false;
+		}
+
+		if (truncated === true || into.errors.length > max) {
+			into.errors.length = Math.min(into.errors.length, max);
+			into.truncated = true;
+		}
+
+		return into.truncated;
 	}
 
 	/**

@@ -10,10 +10,12 @@ module.exports = {
 	includeVersion: true,
 	sort: 'alphabetical',
 	excludePrivate: true,
+	excludeInternal: true,
 	githubPages: true,
 	cacheBust: true,
 	cleanOutputDir: true,
-	includeVersion: true,
 	alwaysCreateEntryPointModule: true,
+	// Published to GitHub Pages by .github/workflows/docs.yml.
+	hostedBaseUrl: 'https://toreda.github.io/verify/',
 	useHostedBaseUrlForAbsoluteLinks: true
 };

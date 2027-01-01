@@ -77,6 +77,40 @@ export declare namespace StandardSchemaV1 {
 }
 
 /**
+ * The Standard JSON Schema interface, for values that can describe themselves as JSON Schema.
+ * Written from the spec at https://standardschema.dev/json-schema.
+ *
+ * @category Standard Schema
+ */
+export interface StandardJSONSchemaV1<Input = unknown, Output = Input> {
+	readonly '~standard': StandardJSONSchemaV1.Props<Input, Output>;
+}
+
+export declare namespace StandardJSONSchemaV1 {
+	export interface Props<Input = unknown, Output = Input> {
+		readonly version: 1;
+		readonly vendor: string;
+		readonly types?: StandardSchemaV1.Types<Input, Output> | undefined;
+		readonly jsonSchema: Converter;
+	}
+
+	export interface Converter {
+		/** JSON Schema for the input type. Throws when it can't be converted. */
+		readonly input: (options: Options) => Record<string, unknown>;
+		/** JSON Schema for the output type. Throws when it can't be converted. */
+		readonly output: (options: Options) => Record<string, unknown>;
+	}
+
+	/** JSON Schema version to write. Any string is accepted, and unsupported ones throw. */
+	export type Target = 'draft-2020-12' | 'draft-07' | 'openapi-3.0' | (string & {});
+
+	export interface Options {
+		readonly target: Target;
+		readonly libraryOptions?: Record<string, unknown> | undefined;
+	}
+}
+
+/**
  * Vendor name in the Standard Schema properties of `Schema` and `Ruleset`.
  *
  * @category Standard Schema

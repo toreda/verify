@@ -59,8 +59,23 @@ export {
 	type TypeNameInputTypes,
 	type TypeNameTypes
 } from './schema/infer';
+export {type SchemaCheck} from './schema/checks';
 export {type SchemaInit} from './schema/init';
-export {type SchemaError, type SchemaResult, type SchemaResultFail} from './schema/result';
+export {type JsonSchema, type JsonSchemaTarget, type SchemaJsonFlags} from './schema/json';
+export {
+	type ArrayRulesNeedArrayType,
+	type DefaultNeedsOptional,
+	type SchemaFieldOption,
+	type UnknownFieldOption,
+	type UnknownVariantOption
+} from './schema/options';
+export {
+	type SchemaCreateFail,
+	type SchemaCreateResult,
+	type SchemaError,
+	type SchemaResult,
+	type SchemaResultFail
+} from './schema/result';
 export {type SchemaVerifyFlags} from './schema/verify/flags';
 
 // Types
@@ -78,7 +93,7 @@ export {
 	resultOk,
 	type ResultOk
 } from './result';
-export {type StandardSchemaV1} from './standard/schema';
+export {type StandardJSONSchemaV1, type StandardSchemaV1} from './standard/schema';
 
 // Checks
 export {verifyArray} from './verify/array';

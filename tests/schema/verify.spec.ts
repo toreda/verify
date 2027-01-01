@@ -244,6 +244,57 @@ describe('Schema verification', () => {
 			expect(() => mkSchema([{name: 'a', types: []}])).toThrow(`field 'a' has no types`);
 		});
 
+		it.each([
+			['optional', {types: 'string', optional: true}, `unknown option 'optional'. Add '?' to the type`],
+			[
+				'required',
+				{types: 'string', required: false},
+				`unknown option 'required'. Add '?' to the type`
+			],
+			[
+				'nullable',
+				{types: 'string', nullable: true},
+				`unknown option 'nullable'. Add null to the types`
+			],
+			['default', {types: 'string?', default: 'x'}, `unknown option 'default'. Use 'defaultValue'.`],
+			['type', {type: 'string'}, `unknown option 'type'. Use 'types'.`],
+			['min', {types: 'string', min: 1}, `unknown option 'min'. Use 'rules'`],
+			['a key without a hint', {types: 'string', zzz: 1}, `field 'a' has unknown option 'zzz'.`],
+			['an inherited name', {types: 'string', constructor: 1}, `unknown option 'constructor'.`]
+		])(`should throw for unknown field option %s`, (_name, spec, message) => {
+			expect(() => new Schema({name: 'S', fields: {a: spec} as any})).toThrow(message);
+		});
+
+		it(`should throw for an unknown option in nested fields, record values, and tuple items`, () => {
+			const bad = {types: 'string', optional: true};
+			const mk = (spec: unknown) => (): unknown => new Schema({name: 'S', fields: {a: spec} as any});
+
+			expect(mk({types: 'object', fields: {b: bad}})).toThrow(
+				`field 'b' has unknown option 'optional'`
+			);
+			expect(mk({types: 'object', values: bad})).toThrow(
+				`field 'a' values has unknown option 'optional'`
+			);
+			expect(mk({types: 'array', items: [bad]})).toThrow(
+				`field 'a' item 0 has unknown option 'optional'`
+			);
+		});
+
+		it(`should accept every field option`, () => {
+			const schema = new Schema({
+				name: 'S',
+				fields: {
+					a: {types: 'string?', defaultValue: 'x', rules: [], message: 'm'},
+					b: {types: 'object?', fields: {c: 'string'}},
+					d: {types: 'object?', values: 'int'},
+					e: {types: 'array?', items: ['int']},
+					f: {types: 'object?', discriminator: 'k', variants: {g: {fields: {h: 'string'}}}}
+				}
+			});
+
+			expect(schema.verify({}).ok).toBe(true);
+		});
+
 		it(`should throw when a field has an unsupported type`, () => {
 			expect(() => mkSchema([{name: 'a', types: ['strnig']}])).toThrow(
 				`field 'a' has unsupported type 'strnig'`
@@ -401,8 +452,38 @@ describe('Schema verification', () => {
 			expect(result.errorCode).toBe(schemaError('field_does_not_support_value_type:number', 'S.a'));
 		});
 
-		it(`should not make a required field optional`, () => {
-			const result = run([{name: 'a', types: ['string'], defaultValue: 'd'}], {});
+		it.each([
+			['a type', 'string'],
+			['a union', 'string | null'],
+			['a list', ['string', 'null']],
+			['an array type', 'string[]']
+		])(`should throw for a default value on a required field with %s`, (_name, types) => {
+			expect(() => new Schema({name: 'S', fields: {a: {types, defaultValue: 'd'}} as any})).toThrow(
+				`Schema 'S' field 'a' has a default value but isn't optional`
+			);
+		});
+
+		it(`should throw for a default value on a required nested field`, () => {
+			const fields = {a: {types: 'object', fields: {b: {types: 'int', defaultValue: 1}}}};
+
+			expect(() => new Schema({name: 'S', fields: fields as any})).toThrow(
+				`Schema 'S.a' field 'b' has a default value but isn't optional`
+			);
+		});
+
+		it.each([
+			['a ? type', 'string?'],
+			['a ? member of a union', 'int | string?'],
+			['undefined', ['string', 'undefined']],
+			['an optional array type', 'string | int[]?']
+		])(`should accept a default value on a field with %s`, (_name, types) => {
+			const schema = new Schema({name: 'S', fields: {a: {types, defaultValue: 'd'}} as any});
+
+			expect(schema.verify({}).data).toStrictEqual({a: 'd'});
+		});
+
+		it(`should ignore a default value of undefined on a required field`, () => {
+			const result = run([{name: 'a', types: ['string'], defaultValue: undefined}], {});
 
 			expect(result.errorCode).toBe(schemaError('missing_field_value', 'S.a'));
 		});
@@ -510,6 +591,59 @@ describe('Schema verification', () => {
 			);
 
 			expect(result.data).toStrictEqual({a: 4});
+		});
+	});
+
+	describe('Large inputs', () => {
+		// Without a limit, every error is returned. Lists of errors this long once exceeded the
+		// call stack when merged, so the whole
+		// result was one `exception` error.
+		const count = 200000;
+
+		it(`should return every error for an array with ${count} invalid items`, () => {
+			const schema = new Schema({name: 'S', maxErrors: 0, fields: {tags: 'string[]'}});
+			const result = schema.verify({tags: Array.from({length: count}, () => 5)});
+			const errors = result.ok ? [] : result.errors;
+
+			expect(result.ok).toBe(false);
+			expect(errors.length).toBe(count);
+			expect(errors[count - 1].path).toStrictEqual(['tags', count - 1]);
+			expect(result.errorCode).toBe(
+				schemaError('field_does_not_support_value_type:number', 'S.tags.[0]')
+			);
+		});
+
+		it(`should return every error for ${count} invalid nested objects`, () => {
+			const schema = new Schema({
+				name: 'S',
+				maxErrors: 0,
+				fields: {items: {types: 'object[]', fields: {label: 'string'}}}
+			});
+			const result = schema.verify({items: Array.from({length: count}, () => ({label: 5}))});
+			const errors = result.ok ? [] : result.errors;
+
+			expect(errors.length).toBe(count);
+			expect(errors[count - 1].path).toStrictEqual(['items', count - 1, 'label']);
+		});
+
+		it(`should return every error for a record with ${count} invalid values`, () => {
+			const schema = new Schema({
+				name: 'S',
+				maxErrors: 0,
+				fields: {scores: {types: 'object', values: 'int'}}
+			});
+			const scores = Object.fromEntries(Array.from({length: count}, (_item, i) => [`k${i}`, 'x']));
+			const result = schema.verify({scores});
+			const errors = result.ok ? [] : result.errors;
+
+			expect(errors.length).toBe(count);
+		});
+
+		it(`should return every issue through Standard Schema`, () => {
+			const schema = new Schema({name: 'S', maxErrors: 0, fields: {tags: 'string[]'}});
+			const result = schema['~standard'].validate({tags: Array.from({length: count}, () => 5)});
+
+			expect('issues' in result && result.issues?.length).toBe(count);
 		});
 	});
 });

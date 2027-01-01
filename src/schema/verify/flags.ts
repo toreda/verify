@@ -11,6 +11,12 @@ export interface SchemaVerifyFlags {
 	 */
 	allErrors?: boolean;
 	/**
+	 * Most errors to collect before verification stops. Overrides the schema's `maxErrors` for
+	 * this call. Counts every error in the result, including ones in nested objects. `0` is no
+	 * limit. The schema's default is `1000`.
+	 */
+	maxErrors?: number;
+	/**
 	 * Maximum number of keys input data may contain before verification fails.
 	 * All input keys count toward the maximum, including keys without a matching
 	 * schema field. `0` disables the check.

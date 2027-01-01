@@ -308,6 +308,55 @@ describe('Types', () => {
 		assertType<Equal<InferInput<typeof schema>['home']['kind'], 'house' | 'flat' | undefined>>();
 		assertType<Equal<NonNullable<InferInput<typeof schema>['work']>, {zip: string}>>();
 
+		const option = (): unknown =>
+			// @ts-expect-error - optional isn't a field option.
+			new Schema({name: 'X', fields: {a: {types: 'string', optional: true}}});
+		const nestedOption = (): unknown =>
+			new Schema({
+				name: 'X',
+				// @ts-expect-error - options are checked in nested fields too.
+				fields: {a: {types: 'object', fields: {b: {types: 'string', default: 'x'}}}}
+			});
+		const valueOption = (): unknown =>
+			new Schema({
+				name: 'X',
+				// @ts-expect-error - and in record values.
+				fields: {a: {types: 'object', values: {types: 'string', nullable: true}}}
+			});
+		const itemOption = (): unknown =>
+			// @ts-expect-error - and in tuple items.
+			new Schema({name: 'X', fields: {a: {types: 'array', items: [{types: 'string', min: 1}]}}});
+		const variantOption = (): unknown =>
+			new Schema({
+				name: 'X',
+				fields: {
+					// @ts-expect-error - a variant has fields or a schema.
+					a: {types: 'object', discriminator: 'k', variants: {b: {fields: {}, types: 'object'}}}
+				}
+			});
+		const requiredDefault = (): unknown =>
+			// @ts-expect-error - a default needs an optional type.
+			new Schema({name: 'X', fields: {a: {types: 'string', defaultValue: 'x'}}});
+		const requiredUnionDefault = (): unknown =>
+			// @ts-expect-error - in unions and lists too.
+			new Schema({name: 'X', fields: {a: {types: ['string | null', 'int'], defaultValue: 'x'}}});
+		expect(requiredDefault).toThrow(`has a default value but isn't optional`);
+		expect(requiredUnionDefault).toThrow(`has a default value but isn't optional`);
+		new Schema({
+			name: 'X',
+			fields: {
+				a: {types: 'string?', defaultValue: 'x'},
+				b: {types: ['int', 'undefined'], defaultValue: 1},
+				c: {types: 'int | string[]?', defaultValue: 1},
+				d: {types: 'string', defaultValue: undefined}
+			}
+		});
+		expect(option).toThrow(`unknown option 'optional'`);
+		expect(nestedOption).toThrow(`unknown option 'default'`);
+		expect(valueOption).toThrow(`unknown option 'nullable'`);
+		expect(itemOption).toThrow(`unknown option 'min'`);
+		expect(variantOption).toThrow(`variant 'b' has unknown option 'types'`);
+
 		const typo = (): unknown =>
 			// @ts-expect-error - typo in a nested field type.
 			new Schema({name: 'X', fields: {a: {types: 'object', fields: {b: 'strnig'}}}});
@@ -540,7 +589,7 @@ describe('Types', () => {
 			fields: {
 				a: 'string | null',
 				b: 'int|string[]?',
-				c: {types: 'role | null', defaultValue: null},
+				c: {types: 'role? | null', defaultValue: null},
 				d: ['string | null', 'int'],
 				e: {types: 'object', fields: {f: 'string | undefined'}},
 				g: {types: 'array', items: ['number | null']},

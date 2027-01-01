@@ -125,8 +125,9 @@ export class Statement<InputT = unknown> implements Verifier {
 
 	/**
 	 * Split matchers into groups at each `or`. Statement passes when any group passes.
+	 * @internal
 	 */
-	private matcherGroups(): MatcherCallable<InputT>[][] {
+	public matcherGroups(): MatcherCallable<InputT>[][] {
 		if (!this.matchers.some((matcher) => matcher.flags.op === 'or')) {
 			return [this.matchers];
 		}

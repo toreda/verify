@@ -4,6 +4,39 @@ import {isNumberComparable} from '../is/number/comparable';
 import {type MatcherFactory} from './factory';
 import {type MatcherElement} from './for';
 import {matcherMk, type MatcherSpec} from './mk';
+import {
+	isJsonPrimitive,
+	jsonAll,
+	type JsonInterval,
+	type JsonValueType,
+	type MatcherJson,
+	matcherJsonSize
+} from './json';
+
+/**
+ * Describes a `contains` matcher. Only arrays are collections in JSON: other values fail, even
+ * with `not`. Elements are compared like `Set` items, so objects in the list only match
+ * themselves, and parsed input never has them.
+ * @param describe		Matcher JSON for an array, given the JSON primitives in the list and
+ * 						whether the list has other values.
+ */
+function containsJson(
+	listed: ReadonlySet<unknown>,
+	describe: (values: unknown[], hasOther: boolean) => MatcherJson
+): (type: JsonValueType) => MatcherJson {
+	return (type) => {
+		if (type !== 'array') {
+			return {schema: false, exact: true, unsupported: true};
+		}
+
+		const values = [...listed].filter(isJsonPrimitive);
+		return describe(values, values.length < listed.size);
+	};
+}
+
+function jsonOneOf(values: unknown[]): Record<string, unknown> {
+	return values.length === 1 ? {const: values[0]} : {enum: values};
+}
 
 // `contains` matchers check the elements of an array, `Set`, or `Map`. `Map` elements are its
 // values. Elements are compared like `Set` items, so objects only match themselves. A list
@@ -39,7 +72,12 @@ export function matcherMkOneOf<InputT>(
 			},
 			params: [list],
 			argsValid: argsValid,
-			supports: isCollection
+			supports: isCollection,
+			json: containsJson(listed, (values) =>
+				values.length === 0
+					? {schema: false, exact: true}
+					: {schema: {contains: jsonOneOf(values)}, exact: true}
+			)
 		};
 	});
 }
@@ -72,7 +110,12 @@ export function matcherMkAllOf<InputT>(
 			},
 			params: [list],
 			argsValid: argsValid,
-			supports: isCollection
+			supports: isCollection,
+			json: containsJson(listed, (values, hasOther) =>
+				hasOther
+					? {schema: false, exact: true}
+					: {schema: jsonAll(values.map((value) => ({contains: {const: value}}))), exact: true}
+			)
 		};
 	});
 }
@@ -100,7 +143,12 @@ export function matcherMkNoneOf<InputT>(
 			},
 			params: [list],
 			argsValid: argsValid,
-			supports: isCollection
+			supports: isCollection,
+			json: containsJson(listed, (values) =>
+				values.length === 0
+					? {schema: true, exact: true}
+					: {schema: {items: {not: jsonOneOf(values)}}, exact: true}
+			)
 		};
 	});
 }
@@ -108,10 +156,12 @@ export function matcherMkNoneOf<InputT>(
 function sizeMatcher<InputT>(
 	init: BlockInit<InputT>,
 	name: string,
-	test: (size: number, n: number) => boolean
+	test: (size: number, n: number) => boolean,
+	interval: (n: number) => JsonInterval
 ): MatcherFactory<InputT, [n: number]> {
 	return matcherMk(init, (n: number): MatcherSpec => ({
 		name: name,
+		json: (type) => matcherJsonSize(interval(n), type),
 		fn: (value): boolean => {
 			const size = collectionSize(value);
 			return size !== null && test(size, n);
@@ -127,7 +177,12 @@ function sizeMatcher<InputT>(
  * @category Matchers
  */
 export function matcherMkAtLeast<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [n: number]> {
-	return sizeMatcher(init, 'atLeast', (size, n) => size >= n);
+	return sizeMatcher(
+		init,
+		'atLeast',
+		(size, n) => size >= n,
+		(n) => ({min: n})
+	);
 }
 
 /**
@@ -135,7 +190,12 @@ export function matcherMkAtLeast<InputT>(init: BlockInit<InputT>): MatcherFactor
  * @category Matchers
  */
 export function matcherMkAtMost<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [n: number]> {
-	return sizeMatcher(init, 'atMost', (size, n) => size <= n);
+	return sizeMatcher(
+		init,
+		'atMost',
+		(size, n) => size <= n,
+		(n) => ({max: n})
+	);
 }
 
 /**
@@ -143,5 +203,10 @@ export function matcherMkAtMost<InputT>(init: BlockInit<InputT>): MatcherFactory
  * @category Matchers
  */
 export function matcherMkExactly<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [n: number]> {
-	return sizeMatcher(init, 'exactly', (size, n) => size === n);
+	return sizeMatcher(
+		init,
+		'exactly',
+		(size, n) => size === n,
+		(n) => ({min: n, max: n})
+	);
 }

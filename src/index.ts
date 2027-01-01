@@ -93,7 +93,7 @@ export {
 	resultOk,
 	type ResultOk
 } from './result';
-export {type StandardJSONSchemaV1, type StandardSchemaV1} from './standard/schema';
+export {type StandardJSONSchemaV1, type StandardSchemaV1, type StandardTypedV1} from './standard/schema';
 
 // Checks
 export {verifyArray} from './verify/array';

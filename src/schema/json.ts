@@ -40,6 +40,13 @@ export interface SchemaJsonFlags {
 	 * @default 'fail'
 	 */
 	unsupported?: 'fail' | 'any';
+	/**
+	 * What to do with a rule matcher JSON Schema can't describe, like `satisfy` or `is.not.email`.
+	 * `'describe'` describes the rest and accepts any value in its place. `'strict'` fails with
+	 * `json_schema_unsupported:rule:<matcher>`.
+	 * @default 'describe'
+	 */
+	rules?: 'describe' | 'strict';
 }
 
 /** JSON Schema targets, with the URI of each one's meta-schema. */
@@ -112,13 +119,6 @@ export function isJsonValue(value: unknown, depth: number = 0): boolean {
 	}
 
 	return false;
-}
-
-/**
- * One schema when `schemas` has one, otherwise `anyOf` with all of them.
- */
-export function jsonSchemaAnyOf(schemas: JsonSchema[]): JsonSchema {
-	return schemas.length === 1 ? schemas[0] : {anyOf: schemas};
 }
 
 /**

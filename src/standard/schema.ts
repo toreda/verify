@@ -1,6 +1,51 @@
 /**
- * Standard Schema interface, version 1. Copied from the spec at https://standardschema.dev so
- * no dependency is needed. Libraries and frameworks which accept Standard Schema, like tRPC,
+ * Standard Typed interface, version 1: the base the other Standard interfaces extend. Copied
+ * from `@standard-schema/spec` 1.1.0 so no dependency is needed. `tests/standard.spec.ts`
+ * checks the copy against the package.
+ *
+ * @category Standard Schema
+ */
+export interface StandardTypedV1<Input = unknown, Output = Input> {
+	/** The Standard properties. */
+	readonly '~standard': StandardTypedV1.Props<Input, Output>;
+}
+
+/**
+ * @category Standard Schema
+ */
+export declare namespace StandardTypedV1 {
+	/** The Standard Typed properties interface. */
+	export interface Props<Input = unknown, Output = Input> {
+		/** The version number of the standard. */
+		readonly version: 1;
+		/** The vendor name of the schema library. */
+		readonly vendor: string;
+		/** Inferred types associated with the schema. */
+		readonly types?: Types<Input, Output> | undefined;
+	}
+
+	/** The Standard Typed types interface. */
+	export interface Types<Input = unknown, Output = Input> {
+		/** The input type of the schema. */
+		readonly input: Input;
+		/** The output type of the schema. */
+		readonly output: Output;
+	}
+
+	/** Infers the input type of a Standard Typed. */
+	export type InferInput<Schema extends StandardTypedV1> = NonNullable<
+		Schema['~standard']['types']
+	>['input'];
+
+	/** Infers the output type of a Standard Typed. */
+	export type InferOutput<Schema extends StandardTypedV1> = NonNullable<
+		Schema['~standard']['types']
+	>['output'];
+}
+
+/**
+ * Standard Schema interface, version 1. Copied from `@standard-schema/spec` 1.1.0 so no
+ * dependency is needed. Libraries and frameworks which accept Standard Schema, like tRPC,
  * TanStack Form, react-hook-form, and Hono, accept `Schema` and `Ruleset` objects.
  *
  * @category Standard Schema
@@ -15,15 +60,12 @@ export interface StandardSchemaV1<Input = unknown, Output = Input> {
  */
 export declare namespace StandardSchemaV1 {
 	/** The Standard Schema properties interface. */
-	export interface Props<Input = unknown, Output = Input> {
-		/** The version number of the standard. */
-		readonly version: 1;
-		/** The vendor name of the schema library. */
-		readonly vendor: string;
+	export interface Props<Input = unknown, Output = Input> extends StandardTypedV1.Props<Input, Output> {
 		/** Validates unknown input values. */
-		readonly validate: (value: unknown) => Result<Output> | Promise<Result<Output>>;
-		/** Inferred types associated with the schema. */
-		readonly types?: Types<Input, Output> | undefined;
+		readonly validate: (
+			value: unknown,
+			options?: StandardSchemaV1.Options | undefined
+		) => Result<Output> | Promise<Result<Output>>;
 	}
 
 	/** The result interface of the validate function. */
@@ -33,8 +75,14 @@ export declare namespace StandardSchemaV1 {
 	export interface SuccessResult<Output> {
 		/** The typed output value. */
 		readonly value: Output;
-		/** The non-existent issues. */
+		/** A falsy value for `issues` indicates success. */
 		readonly issues?: undefined;
+	}
+
+	/** The options for the validate function. */
+	export interface Options {
+		/** Explicit support for additional vendor-specific parameters, if needed. */
+		readonly libraryOptions?: Record<string, unknown> | undefined;
 	}
 
 	/** The result interface if validation fails. */
@@ -57,57 +105,67 @@ export declare namespace StandardSchemaV1 {
 		readonly key: PropertyKey;
 	}
 
-	/** The Standard Schema types interface. */
-	export interface Types<Input = unknown, Output = Input> {
-		/** The input type of the schema. */
-		readonly input: Input;
-		/** The output type of the schema. */
-		readonly output: Output;
-	}
+	/** The Standard types interface. */
+	export interface Types<Input = unknown, Output = Input> extends StandardTypedV1.Types<Input, Output> {}
 
-	/** Infers the input type of a Standard Schema. */
-	export type InferInput<Schema extends StandardSchemaV1> = NonNullable<
-		Schema['~standard']['types']
-	>['input'];
+	/** Infers the input type of a Standard. */
+	export type InferInput<Schema extends StandardTypedV1> = StandardTypedV1.InferInput<Schema>;
 
-	/** Infers the output type of a Standard Schema. */
-	export type InferOutput<Schema extends StandardSchemaV1> = NonNullable<
-		Schema['~standard']['types']
-	>['output'];
+	/** Infers the output type of a Standard. */
+	export type InferOutput<Schema extends StandardTypedV1> = StandardTypedV1.InferOutput<Schema>;
 }
 
 /**
- * The Standard JSON Schema interface, for values that can describe themselves as JSON Schema.
- * Written from the spec at https://standardschema.dev/json-schema.
+ * Standard JSON Schema interface, version 1, for values that can describe themselves as JSON
+ * Schema. Copied from `@standard-schema/spec` 1.1.0 so no dependency is needed.
  *
  * @category Standard Schema
  */
 export interface StandardJSONSchemaV1<Input = unknown, Output = Input> {
+	/** The Standard JSON Schema properties. */
 	readonly '~standard': StandardJSONSchemaV1.Props<Input, Output>;
 }
 
+/**
+ * @category Standard Schema
+ */
 export declare namespace StandardJSONSchemaV1 {
-	export interface Props<Input = unknown, Output = Input> {
-		readonly version: 1;
-		readonly vendor: string;
-		readonly types?: StandardSchemaV1.Types<Input, Output> | undefined;
-		readonly jsonSchema: Converter;
+	/** The Standard JSON Schema properties interface. */
+	export interface Props<Input = unknown, Output = Input> extends StandardTypedV1.Props<Input, Output> {
+		/** Methods for generating the input/output JSON Schema. */
+		readonly jsonSchema: StandardJSONSchemaV1.Converter;
 	}
 
+	/** The Standard JSON Schema converter interface. */
 	export interface Converter {
-		/** JSON Schema for the input type. Throws when it can't be converted. */
-		readonly input: (options: Options) => Record<string, unknown>;
-		/** JSON Schema for the output type. Throws when it can't be converted. */
-		readonly output: (options: Options) => Record<string, unknown>;
+		/** Converts the input type to JSON Schema. May throw if conversion is not supported. */
+		readonly input: (options: StandardJSONSchemaV1.Options) => Record<string, unknown>;
+		/** Converts the output type to JSON Schema. May throw if conversion is not supported. */
+		readonly output: (options: StandardJSONSchemaV1.Options) => Record<string, unknown>;
 	}
 
-	/** JSON Schema version to write. Any string is accepted, and unsupported ones throw. */
-	export type Target = 'draft-2020-12' | 'draft-07' | 'openapi-3.0' | (string & {});
+	/**
+	 * The target version of the generated JSON Schema. `Schema` supports `'draft-2020-12'` and
+	 * `'draft-07'`, and throws for others.
+	 */
+	export type Target = 'draft-2020-12' | 'draft-07' | 'openapi-3.0' | ({} & string);
 
+	/** The options for the input/output methods. */
 	export interface Options {
+		/** Specifies the target version of the generated JSON Schema. */
 		readonly target: Target;
+		/** Explicit support for additional vendor-specific parameters, if needed. */
 		readonly libraryOptions?: Record<string, unknown> | undefined;
 	}
+
+	/** The Standard types interface. */
+	export interface Types<Input = unknown, Output = Input> extends StandardTypedV1.Types<Input, Output> {}
+
+	/** Infers the input type of a Standard. */
+	export type InferInput<Schema extends StandardTypedV1> = StandardTypedV1.InferInput<Schema>;
+
+	/** Infers the output type of a Standard. */
+	export type InferOutput<Schema extends StandardTypedV1> = StandardTypedV1.InferOutput<Schema>;
 }
 
 /**

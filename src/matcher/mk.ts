@@ -2,6 +2,7 @@ import {type BlockInit} from '../block/init';
 import {BlockLink} from '../block/link';
 import {type Predicate} from '../predicate';
 import {type MatcherFactory} from './factory';
+import {type MatcherJsonHook} from './json';
 
 /**
  * What a matcher checks, created each time its matcher function is called.
@@ -17,6 +18,8 @@ export interface MatcherSpec {
 	argsValid?: boolean;
 	/** Returns `false` for values the matcher can't check. They fail, even with `not`. */
 	supports?: (value: unknown) => boolean;
+	/** Describes what the matcher accepts as JSON Schema, for `schema.toJsonSchema`. */
+	json?: MatcherJsonHook;
 }
 
 /**
@@ -42,7 +45,8 @@ export function matcherMk<InputT, ArgsT extends unknown[]>(
 			tracer: init.tracer,
 			params: spec.params,
 			argsValid: spec.argsValid,
-			supports: spec.supports
+			supports: spec.supports,
+			json: spec.json
 		});
 
 		return link;

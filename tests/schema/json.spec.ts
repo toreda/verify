@@ -130,7 +130,7 @@ describe('Schema toJsonSchema', () => {
 		});
 	});
 
-	it(`should describe enums and custom types by their base type`, () => {
+	it(`should describe enums, and custom types by their base type and rules`, () => {
 		const text = new Ruleset<string>().value();
 		const schema = new Schema({
 			name: 'S',
@@ -147,8 +147,8 @@ describe('Schema toJsonSchema', () => {
 		expect(schema.toJsonSchema().data?.properties).toStrictEqual({
 			role: {enum: ['admin', 'member']},
 			level: {type: 'array', items: {enum: [1, 2, true]}},
-			phone: {type: 'string'},
-			mobile: {type: 'string'}
+			phone: {type: 'string', pattern: '^\\d+$'},
+			mobile: {type: 'string', pattern: '^\\d+$', maxLength: 19}
 		});
 	});
 
@@ -448,7 +448,7 @@ describe('Schema toJsonSchema', () => {
 		});
 	});
 
-	it(`should not describe rules, array rules, or checks`, () => {
+	it(`should describe rules and array rules, but not checks`, () => {
 		const text = new Ruleset<string>().value();
 		const list = new Ruleset<string[]>().value();
 		const schema = new Schema({
@@ -464,7 +464,7 @@ describe('Schema toJsonSchema', () => {
 		});
 
 		expect(schema.toJsonSchema().data?.properties).toStrictEqual({
-			tags: {type: 'array', items: {type: 'string'}}
+			tags: {type: 'array', items: {type: 'string', maxLength: 4}, maxItems: 2}
 		});
 	});
 

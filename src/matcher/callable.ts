@@ -14,6 +14,7 @@ import {type VerifierCheck, verifierCheckReport} from '../verifier/check';
 import {type VerifierFlags} from '../verifier/flags';
 import Defaults from '../defaults';
 import {type ReportResult} from '../result';
+import {type JsonRule, type JsonValueType, type MatcherJsonHook, jsonNot} from './json';
 
 /**
  * @category Matchers
@@ -28,12 +29,17 @@ export class MatcherCallable<InputT = unknown> implements Verifier {
 	/** Matcher arguments as given, for readable messages. The tracer stores them as text. */
 	private readonly params: readonly unknown[];
 	private readonly supports?: (value: unknown) => boolean;
+	private readonly json?: MatcherJsonHook;
+	/** Name the matcher was created with, like `>` or `email`. */
+	public readonly name: string;
 
 	constructor(matcherId: number, data: MatcherData) {
 		this.predicate = data.fn;
 		this.argsValid = data.argsValid !== false;
 		this.params = Array.isArray(data.params) ? [...data.params] : [];
 		this.supports = data.supports;
+		this.json = data.json;
+		this.name = data.name;
 		this.stored = new Map<string, Primitive>();
 		this.flags = this.mkFlags(data?.flags);
 		this.id = matcherMkId(matcherId, data);
@@ -133,6 +139,38 @@ export class MatcherCallable<InputT = unknown> implements Verifier {
 		}
 
 		return failed;
+	}
+
+	/**
+	 * What the matcher accepts among values of JSON type `type`, with `not` applied. `schema` is
+	 * `true` and `described` is `false` when the matcher can't be described, like a `satisfy`
+	 * predicate, or a format under `not`: the schema then accepts any value.
+	 * @internal
+	 */
+	public jsonSchemaFor(type: JsonValueType): {schema: JsonRule; described: boolean} {
+		if (!this.argsValid) {
+			return {schema: false, described: true};
+		}
+
+		const json = this.json ? this.json(type) : null;
+		if (json === null) {
+			return {schema: true, described: false};
+		}
+
+		if (json.unsupported === true) {
+			return {schema: false, described: true};
+		}
+
+		if (this.flags.invertResult !== true) {
+			return {schema: json.schema, described: true};
+		}
+
+		// The opposite of a looser schema is a stricter one, so only an exact one can be inverted.
+		if (!json.exact) {
+			return {schema: true, described: false};
+		}
+
+		return {schema: json.not ?? jsonNot(json.schema), described: true};
 	}
 
 	private test(value: unknown): boolean {

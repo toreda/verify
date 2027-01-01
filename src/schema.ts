@@ -7,6 +7,8 @@ import {objectSet} from './object/set';
 import Defaults from './defaults';
 import {isResult, type Result, resultFail, resultOk} from './result';
 import {type Ruleset} from './ruleset';
+import {rulesetJson} from './ruleset/json';
+import {type JsonRule, type JsonValueType, jsonAll, jsonAny, jsonRuleSchema} from './matcher/json';
 import {
 	type CustomSchema,
 	type SchemaAt,
@@ -23,7 +25,6 @@ import {type SchemaInit} from './schema/init';
 import {
 	isJsonValue,
 	type JsonSchema,
-	jsonSchemaAnyOf,
 	jsonSchemaDefName,
 	type JsonSchemaTarget,
 	jsonSchemaTargets,
@@ -97,6 +98,7 @@ interface JsonContext {
 	readonly io: 'input' | 'output';
 	readonly target: JsonSchemaTarget;
 	readonly unsupported: 'fail' | 'any';
+	readonly rules: 'describe' | 'strict';
 	/** Schema being converted. Other schemas refer to it with `#`. */
 	readonly root: object;
 	/** Definitions for the other schemas used, keyed by schema. */
@@ -107,6 +109,33 @@ interface JsonContext {
 interface ObjectVariants {
 	readonly discriminator: string;
 	readonly schemas: ReadonlyMap<string, CustomSchema>;
+}
+
+const JSON_VALUE_TYPES: ReadonlySet<string> = new Set<JsonValueType>([
+	'string',
+	'number',
+	'integer',
+	'boolean',
+	'null',
+	'array',
+	'object'
+]);
+
+/**
+ * JSON type of the values `schema` accepts, from the schemas `toJsonSchema` writes for a type:
+ * its `type` keyword, or `object` for a `$ref` to a schema and for variants. `null` when it
+ * isn't one type, like `{}`.
+ */
+function jsonValueType(schema: JsonRule): JsonValueType | null {
+	if (typeof schema === 'boolean') {
+		return null;
+	}
+
+	if (typeof schema.type === 'string' && JSON_VALUE_TYPES.has(schema.type)) {
+		return schema.type as JsonValueType;
+	}
+
+	return '$ref' in schema || 'oneOf' in schema ? 'object' : null;
 }
 
 /**
@@ -255,15 +284,18 @@ export class Schema<
 	 * model tool definitions.
 	 *
 	 * The result describes the fields' types: objects, arrays, tuples, records, variants, enums,
-	 * optional fields, default values, unknown keys, and `self`. It doesn't describe `rules`,
-	 * `arrayRules`, `checks`, or the rules of custom types, so a value that matches the JSON
-	 * Schema can still fail `verify`. Always verify input with the schema itself.
+	 * optional fields, default values, unknown keys, and `self`. It describes `rules`,
+	 * `arrayRules`, and the rules of custom types where JSON Schema can, and accepts any value in
+	 * place of a matcher it can't describe, like `satisfy`, unless flag `rules` is `'strict'`. It
+	 * doesn't describe `checks`. The JSON Schema doesn't reject values `verify` accepts, apart from
+	 * how JSON Schema counts string lengths and validators check formats, but can accept values
+	 * `verify` rejects. Always verify input with the schema itself.
 	 *
 	 * Parts JSON Schema can't describe fail with `schemas:<path>|json_schema_unsupported:<what>`:
 	 * types without a JSON value (`bigint`, `date`, `function`, `iterable`, `symbol`, `time`),
 	 * custom verifiers, and in output, a `transform`. Flag `unsupported: 'any'` accepts any value
 	 * for them instead.
-	 * @param flags		(optional) `io`, `target`, and `unsupported`.
+	 * @param flags		(optional) `io`, `target`, `unsupported`, and `rules`.
 	 *
 	 * @example
 	 * ```typescript
@@ -284,10 +316,16 @@ export class Schema<
 			return resultFail(schemaError(`json_schema_bad_flag:unsupported`, this.name));
 		}
 
+		const rules = flags?.rules ?? 'describe';
+		if (rules !== 'describe' && rules !== 'strict') {
+			return resultFail(schemaError(`json_schema_bad_flag:rules`, this.name));
+		}
+
 		const ctx: JsonContext = {
 			io: flags?.io === 'output' ? 'output' : 'input',
 			target: target,
 			unsupported: unsupported,
+			rules: rules,
 			root: this,
 			defs: new Map<object, JsonDef>(),
 			names: new Set<string>()
@@ -326,10 +364,12 @@ export class Schema<
 	 */
 	private standardJsonSchema(io: 'input' | 'output', options: StandardJSONSchemaV1.Options): JsonSchema {
 		const unsupported = options?.libraryOptions?.unsupported;
+		const rules = options?.libraryOptions?.rules;
 		const result = this.toJsonSchema({
 			io: io,
 			target: options?.target as JsonSchemaTarget,
-			unsupported: unsupported === undefined ? undefined : (unsupported as 'fail' | 'any')
+			unsupported: unsupported === undefined ? undefined : (unsupported as 'fail' | 'any'),
+			rules: rules === undefined ? undefined : (rules as 'describe' | 'strict')
 		});
 
 		if (!result.ok) {
@@ -399,23 +439,91 @@ export class Schema<
 	 */
 	private jsonField(field: SchemaField, ctx: JsonContext, self: () => string, label: string): JsonSchema {
 		const types = field.parsed.filter((type): type is TypeSpecParsed => type !== null);
-		const whole: JsonSchema[] = [];
-		const items: JsonSchema[] = [];
+		const whole: JsonRule[] = [];
+		const items: JsonRule[] = [];
+		let hasItemType = false;
 
+		// Rules check each item of an array type like `string[]`, and the whole value otherwise.
 		for (const type of types) {
 			if (type.name === 'undefined' && !type.array) {
 				continue;
 			}
 
-			(type.array ? items : whole).push(this.jsonType(type.name, field, ctx, self, label));
+			const schema = this.jsonRules(
+				this.jsonType(type.name, field, ctx, self, label),
+				field.ruleset,
+				ctx,
+				label
+			);
+			if (type.array) {
+				hasItemType = true;
+				items.push(schema);
+			} else {
+				whole.push(schema);
+			}
 		}
 
-		if (items.length > 0) {
-			whole.push({type: 'array', items: jsonSchemaAnyOf(items)});
+		// Array rules check the array before its items. A field can't also have a type that accepts
+		// any array, like `array`, so only this branch accepts arrays.
+		if (hasItemType) {
+			whole.push(
+				this.jsonRules(
+					{type: 'array', items: jsonRuleSchema(jsonAny(items))},
+					field.arrayRuleset,
+					ctx,
+					label
+				)
+			);
 		}
 
 		// A field whose only type is `undefined` has no value to describe.
-		return whole.length > 0 ? jsonSchemaAnyOf(whole) : this.jsonUnsupported(ctx, 'undefined', label);
+		return whole.length > 0
+			? jsonRuleSchema(jsonAny(whole))
+			: this.jsonUnsupported(ctx, 'undefined', label);
+	}
+
+	/**
+	 * `schema` with what `ruleset` accepts added. `false` when no value `schema` accepts passes the
+	 * rules, like an `int` with a `length` rule.
+	 *
+	 * Rules are described for the JSON type `schema` accepts. Enum values are known, so the rules
+	 * pick the ones that pass. Rules aren't added for `null`, which schemas never check with rules,
+	 * a schema without one type, like `{}`, or in output, for objects: output leaves out unknown
+	 * keys the rules saw.
+	 * @throws JsonSchemaUnsupported		With flag `rules: 'strict'`, for a matcher that can't be
+	 * 										described.
+	 */
+	private jsonRules(
+		schema: JsonRule,
+		ruleset: Ruleset<unknown>,
+		ctx: JsonContext,
+		label: string
+	): JsonRule {
+		if (ruleset.size() === 0 || typeof schema === 'boolean') {
+			return schema;
+		}
+
+		if (Array.isArray(schema.enum)) {
+			const values = schema.enum.filter((value) => value === null || ruleset.verify(value).ok);
+			return values.length === 0 ? false : {...schema, enum: values};
+		}
+
+		const type = jsonValueType(schema);
+		if (type === null || type === 'null' || (type === 'object' && ctx.io === 'output')) {
+			return schema;
+		}
+
+		const rules = rulesetJson(ruleset, type);
+		if (ctx.rules === 'strict' && rules.missing.length > 0) {
+			throw new JsonSchemaUnsupported(`rule:${rules.missing[0]}`, label);
+		}
+
+		// Before 2019-09, keywords beside `$ref` are ignored.
+		if ('$ref' in schema && ctx.target === 'draft-07' && typeof rules.schema !== 'boolean') {
+			return {allOf: [schema, rules.schema]};
+		}
+
+		return jsonAll([schema, rules.schema]);
 	}
 
 	/**
@@ -475,11 +583,30 @@ export class Schema<
 				: this.jsonUnsupported(ctx, `enum:${name}`, label);
 		}
 
-		// Custom types are described by the built-in type they narrow. Their rules aren't.
+		// Custom types are described by the built-in type they narrow, with the rules of each type
+		// in the chain, from the built-in type up. A `verify` function can change the value, so
+		// rules after one don't describe the input.
 		const def = this.custom.types.get(name);
 		if (def) {
 			const schema = jsonSchemaTypes[def.root];
-			return schema ? {...schema} : this.jsonUnsupported(ctx, def.root, label);
+			if (!schema) {
+				return this.jsonUnsupported(ctx, def.root, label);
+			}
+
+			let result: JsonRule = {...schema};
+			for (const link of [...def.ancestors].reverse().concat(name)) {
+				const linkDef = this.custom.types.get(link);
+				if (!linkDef) {
+					break;
+				}
+
+				result = this.jsonRules(result, linkDef.ruleset, ctx, label);
+				if (linkDef.verify) {
+					break;
+				}
+			}
+
+			return jsonRuleSchema(result);
 		}
 
 		const schema = this.custom.schemas.get(name);

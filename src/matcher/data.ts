@@ -1,6 +1,7 @@
 import type {BlockFlags} from '../block/flags';
 import {type Predicate} from '../predicate';
 import {Tracer} from '../tracer';
+import {type MatcherJsonHook} from './json';
 
 /**
  * Data used to create a callable matcher.
@@ -50,4 +51,10 @@ export interface MatcherData {
 	 * (optional) flags passed to a matcher during binding to change  behavior.
 	 */
 	flags?: BlockFlags;
+	/**
+	 * JSON Schema
+	 *
+	 * (optional) Describes what the matcher accepts as JSON Schema, for `schema.toJsonSchema`.
+	 */
+	json?: MatcherJsonHook;
 }

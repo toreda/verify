@@ -20,6 +20,46 @@ import {valueTypeLabel} from '../value/type/label';
 import {type MatcherFactory, type MatcherTypeSpec} from './factory';
 import {matcherMk} from './mk';
 import {matcherTarget} from './target';
+import {
+	isJsonPrimitive,
+	type JsonValueType,
+	type MatcherJson,
+	matcherJsonFormat,
+	matcherJsonInterval,
+	jsonTypeCanBe
+} from './json';
+
+/**
+ * `true` when `value` is an array that parsed input can equal with `equalTo`: its items are
+ * JSON primitives or such arrays. Objects only equal themselves.
+ */
+function isJsonEqualArray(value: unknown, depth: number = 0): boolean {
+	return (
+		Array.isArray(value) &&
+		depth < 64 &&
+		value.every((item) => isJsonPrimitive(item) || isJsonEqualArray(item, depth + 1))
+	);
+}
+
+/** What `equalTo(right)` accepts among values of `type`. */
+function equalToJson(right: unknown, type: JsonValueType): MatcherJson {
+	if (isJsonPrimitive(right)) {
+		return jsonTypeCanBe(type, right)
+			? {schema: {const: right}, exact: true}
+			: {schema: false, exact: true};
+	}
+
+	if (type === 'array' && isJsonEqualArray(right)) {
+		return {schema: {const: right}, exact: true};
+	}
+
+	return {schema: false, exact: true};
+}
+
+/** Matcher JSON for values of `type` when only `types` pass, like strings and arrays for `iterable`. */
+function typesJson(type: JsonValueType, types: readonly JsonValueType[]): MatcherJson {
+	return {schema: types.includes(type), exact: true};
+}
 
 /**
  * Value is strictly equal to `right`, like `===`. Arrays are equal when their items are.
@@ -33,6 +73,14 @@ export function matcherMkEqualTo<InputT, RightT = unknown>(
 	return matcherMk(init, (right: RightT) => ({
 		name: '===',
 		fn: (value) => equalTo(matcherTarget(init.tracer, value), right),
+		json: (type): MatcherJson | null => {
+			if (init.tracer.targetPropName === '') {
+				return equalToJson(right, type);
+			}
+
+			// Arguments are only valid with a number for a target property.
+			return matcherJsonInterval(init.tracer, {min: right as number, max: right as number}, type);
+		},
 		params: [right],
 		// Target properties like `length` are numbers, so they can only equal a number.
 		argsValid: init.tracer.targetPropName === '' || isNumberComparable(right)
@@ -54,6 +102,21 @@ export function matcherMkIsOneOf<InputT, ItemT = unknown>(
 		return {
 			name: 'oneOf',
 			fn: (value) => listed.has(matcherTarget(init.tracer, value)),
+			json: (type: JsonValueType): MatcherJson | null => {
+				if (init.tracer.targetPropName !== '') {
+					return null;
+				}
+
+				// Objects in the list only equal themselves, so parsed input never matches them.
+				const values = [...listed].filter(
+					(item) => isJsonPrimitive(item) && jsonTypeCanBe(type, item)
+				);
+				if (values.length === 0) {
+					return {schema: false, exact: true};
+				}
+
+				return {schema: values.length === 1 ? {const: values[0]} : {enum: values}, exact: true};
+			},
 			params: [list],
 			argsValid: isList && !listed.has(NaN)
 		};
@@ -67,7 +130,24 @@ export function matcherMkIsOneOf<InputT, ItemT = unknown>(
 export function matcherMkEmpty<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
 	return matcherMk(init, () => ({
 		name: 'empty',
-		fn: (value) => isEmpty(matcherTarget(init.tracer, value))
+		fn: (value) => isEmpty(matcherTarget(init.tracer, value)),
+		json: (type: JsonValueType): MatcherJson | null => {
+			if (init.tracer.targetPropName !== '') {
+				return null;
+			}
+
+			switch (type) {
+				// Strings with only whitespace are empty. `\s` matches what `trim` removes.
+				case 'string':
+					return {schema: {pattern: '^\\s*$'}, not: {pattern: '\\S'}, exact: true};
+				case 'array':
+					return {schema: {maxItems: 0}, not: {minItems: 1}, exact: true};
+				case 'object':
+					return {schema: {maxProperties: 0}, not: {minProperties: 1}, exact: true};
+				default:
+					return {schema: false, exact: true};
+			}
+		}
 	}));
 }
 
@@ -131,6 +211,13 @@ export function matcherMkPattern<InputT>(init: BlockInit<InputT>): MatcherFactor
 				re.lastIndex = 0;
 				return re.test(value);
 			},
+			json: (type: JsonValueType): MatcherJson | null => {
+				if (type !== 'string') {
+					return {schema: false, exact: true, unsupported: true};
+				}
+
+				return re === null ? {schema: false, exact: true} : patternJson(re);
+			},
 			params: [pattern],
 			argsValid: valid,
 			supports: isString
@@ -147,6 +234,28 @@ export function matcherMkPattern<InputT>(init: BlockInit<InputT>): MatcherFactor
  * @param label			(optional) Name used in failure messages. Defaults to the predicate's name.
  * @category Matchers
  */
+/**
+ * What a pattern accepts among strings. JSON Schema patterns have no flags, and validators use
+ * the `u` flag, so a pattern with flags that change what it matches, like `i`, can't be
+ * described, and one without `u` can differ for characters outside the BMP, like emoji.
+ * Each check starts at index 0, so `g` and `y` change nothing.
+ */
+function patternJson(re: RegExp): MatcherJson | null {
+	const flags = re.flags.replace(/[gyd]/g, '');
+	if (flags !== '' && flags !== 'u') {
+		return null;
+	}
+
+	try {
+		// A pattern valid without `u` can be invalid with it, like `\-`.
+		new RegExp(re.source, 'u');
+	} catch {
+		return null;
+	}
+
+	return {schema: {pattern: re.source}, exact: flags === 'u'};
+}
+
 export function matcherMkSatisfy<InputT>(
 	init: BlockInit<InputT>
 ): MatcherFactory<InputT, [predicate: Predicate, label?: string]> {
@@ -188,7 +297,11 @@ export function matcherMkSatisfy<InputT>(
  * @category Matchers
  */
 export function matcherMkIterable<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'iterable', fn: isIterable}));
+	return matcherMk(init, () => ({
+		name: 'iterable',
+		fn: isIterable,
+		json: (type) => typesJson(type, ['string', 'array'])
+	}));
 }
 
 /**
@@ -196,7 +309,23 @@ export function matcherMkIterable<InputT>(init: BlockInit<InputT>): MatcherFacto
  * @category Matchers
  */
 export function matcherMkTruthy<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'truthy', fn: isTruthy}));
+	return matcherMk(init, () => ({
+		name: 'truthy',
+		fn: isTruthy,
+		json: (type: JsonValueType): MatcherJson => {
+			switch (type) {
+				case 'string':
+					return {schema: {minLength: 1}, not: {maxLength: 0}, exact: true};
+				case 'number':
+				case 'integer':
+					return {schema: {not: {const: 0}}, not: {const: 0}, exact: true};
+				case 'boolean':
+					return {schema: {const: true}, not: {const: false}, exact: true};
+				default:
+					return typesJson(type, ['array', 'object']);
+			}
+		}
+	}));
 }
 
 /**
@@ -204,7 +333,11 @@ export function matcherMkTruthy<InputT>(init: BlockInit<InputT>): MatcherFactory
  * @category Matchers
  */
 export function matcherMkArray<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'array', fn: (value) => Array.isArray(value)}));
+	return matcherMk(init, () => ({
+		name: 'array',
+		fn: (value) => Array.isArray(value),
+		json: (type) => typesJson(type, ['array'])
+	}));
 }
 
 /**
@@ -220,7 +353,11 @@ export function matcherMkHtml5Tag<InputT>(init: BlockInit<InputT>): MatcherFacto
  * @category Matchers
  */
 export function matcherMkIpv4Addr<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'ipv4Addr', fn: isIpv4Addr}));
+	return matcherMk(init, () => ({
+		name: 'ipv4Addr',
+		fn: isIpv4Addr,
+		json: (type) => matcherJsonFormat('ipv4', type)
+	}));
 }
 
 /**
@@ -228,7 +365,11 @@ export function matcherMkIpv4Addr<InputT>(init: BlockInit<InputT>): MatcherFacto
  * @category Matchers
  */
 export function matcherMkEmail<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'email', fn: isEmail}));
+	return matcherMk(init, () => ({
+		name: 'email',
+		fn: isEmail,
+		json: (type) => matcherJsonFormat('email', type)
+	}));
 }
 
 /**
@@ -236,7 +377,11 @@ export function matcherMkEmail<InputT>(init: BlockInit<InputT>): MatcherFactory<
  * @category Matchers
  */
 export function matcherMkUuid<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'uuid', fn: isUuid}));
+	return matcherMk(init, () => ({
+		name: 'uuid',
+		fn: isUuid,
+		json: (type) => matcherJsonFormat('uuid', type)
+	}));
 }
 
 /**
@@ -244,7 +389,11 @@ export function matcherMkUuid<InputT>(init: BlockInit<InputT>): MatcherFactory<I
  * @category Matchers
  */
 export function matcherMkIsoDate<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'isoDate', fn: isIsoDate}));
+	return matcherMk(init, () => ({
+		name: 'isoDate',
+		fn: isIsoDate,
+		json: (type) => matcherJsonFormat('date', type)
+	}));
 }
 
 /**
@@ -252,7 +401,11 @@ export function matcherMkIsoDate<InputT>(init: BlockInit<InputT>): MatcherFactor
  * @category Matchers
  */
 export function matcherMkIsoDateTime<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'isoDateTime', fn: isIsoDateTime}));
+	return matcherMk(init, () => ({
+		name: 'isoDateTime',
+		fn: isIsoDateTime,
+		json: (type) => matcherJsonFormat('date-time', type)
+	}));
 }
 
 /**
@@ -260,7 +413,11 @@ export function matcherMkIsoDateTime<InputT>(init: BlockInit<InputT>): MatcherFa
  * @category Matchers
  */
 export function matcherMkIpv6Addr<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'ipv6Addr', fn: isIpv6Addr}));
+	return matcherMk(init, () => ({
+		name: 'ipv6Addr',
+		fn: isIpv6Addr,
+		json: (type) => matcherJsonFormat('ipv6', type)
+	}));
 }
 
 /**
@@ -273,6 +430,17 @@ export function matcherMkHaveProperty<InputT>(
 	return matcherMk(init, (name: string) => ({
 		name: 'haveProperty',
 		fn: (value) => hasProperty(value, name),
+		json: (type: JsonValueType): MatcherJson | null => {
+			// Strings, arrays, and numbers also have properties from their prototypes, like `length`.
+			if (type !== 'object') {
+				return null;
+			}
+
+			// Plain objects only have their own keys. JSON has no symbol keys.
+			return typeof name === 'symbol'
+				? {schema: false, exact: true}
+				: {schema: {required: [String(name)]}, exact: true};
+		},
 		params: [name],
 		argsValid: isPropertyKey(name)
 	}));

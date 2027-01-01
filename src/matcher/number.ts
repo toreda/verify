@@ -16,6 +16,31 @@ import {lessThanOrEqualTo} from '../less/than/or/equal/to';
 import {type MatcherFactory} from './factory';
 import {matcherMk} from './mk';
 import {matcherTarget} from './target';
+import {type JsonValueType, type MatcherJson, matcherJsonInterval} from './json';
+
+function isJsonNumber(type: JsonValueType): boolean {
+	return type === 'number' || type === 'integer';
+}
+
+/**
+ * What an integer matcher accepts: integers in `interval`. Other values fail, and pass with `not`.
+ */
+function intJson(type: JsonValueType, min?: number, max?: number): MatcherJson {
+	if (!isJsonNumber(type)) {
+		return {schema: false, exact: true};
+	}
+
+	// Not `multipleOf: 1`: validators divide to check it, and some get numbers from 1e21 wrong.
+	const schema: Record<string, unknown> = type === 'integer' ? {} : {type: 'integer'};
+	if (min !== undefined) {
+		schema.minimum = min;
+	}
+	if (max !== undefined) {
+		schema.maximum = max;
+	}
+
+	return {schema: Object.keys(schema).length === 0 ? true : schema, exact: true};
+}
 
 /**
  * Value is a finite number greater than `right`. Checks the target property instead when the
@@ -27,6 +52,7 @@ export function matcherMkGreaterThan<InputT>(
 ): MatcherFactory<InputT, [right: number]> {
 	return matcherMk(init, (right: number) => ({
 		name: '>',
+		json: (type) => matcherJsonInterval(init.tracer, {min: right, minExclusive: true}, type),
 		fn: (value) => greaterThan(matcherTarget(init.tracer, value), right),
 		params: [right],
 		argsValid: isNumberComparable(right)
@@ -42,6 +68,7 @@ export function matcherMkGreaterThanOrEqualTo<InputT>(
 ): MatcherFactory<InputT, [right: number]> {
 	return matcherMk(init, (right: number) => ({
 		name: '>=',
+		json: (type) => matcherJsonInterval(init.tracer, {min: right}, type),
 		fn: (value) => greaterThanOrEqualTo(matcherTarget(init.tracer, value), right),
 		params: [right],
 		argsValid: isNumberComparable(right)
@@ -55,6 +82,7 @@ export function matcherMkGreaterThanOrEqualTo<InputT>(
 export function matcherMkLessThan<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [right: number]> {
 	return matcherMk(init, (right: number) => ({
 		name: '<',
+		json: (type) => matcherJsonInterval(init.tracer, {max: right, maxExclusive: true}, type),
 		fn: (value) => lessThan(matcherTarget(init.tracer, value), right),
 		params: [right],
 		argsValid: isNumberComparable(right)
@@ -70,6 +98,7 @@ export function matcherMkLessThanOrEqualTo<InputT>(
 ): MatcherFactory<InputT, [right: number]> {
 	return matcherMk(init, (right: number) => ({
 		name: '<=',
+		json: (type) => matcherJsonInterval(init.tracer, {max: right}, type),
 		fn: (value) => lessThanOrEqualTo(matcherTarget(init.tracer, value), right),
 		params: [right],
 		argsValid: isNumberComparable(right)
@@ -85,6 +114,12 @@ export function matcherMkBetween<InputT>(
 ): MatcherFactory<InputT, [min: number, max: number]> {
 	return matcherMk(init, (min: number, max: number) => ({
 		name: 'between',
+		json: (type) =>
+			matcherJsonInterval(
+				init.tracer,
+				{min: min, minExclusive: true, max: max, maxExclusive: true},
+				type
+			),
 		fn: (value) => isBetween(matcherTarget(init.tracer, value), min, max),
 		params: [min, max],
 		argsValid: isNumberComparable(min) && isNumberComparable(max)
@@ -98,6 +133,20 @@ export function matcherMkBetween<InputT>(
 export function matcherMkDivisibleBy<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [by: number]> {
 	return matcherMk(init, (by: number) => ({
 		name: 'divisible by',
+		json: (type): MatcherJson => {
+			if (!isJsonNumber(type)) {
+				return {schema: false, exact: true};
+			}
+
+			const step = Math.abs(by);
+			if (type === 'integer' && step === 1) {
+				return {schema: true, exact: true};
+			}
+
+			// Validators divide to check `multipleOf`, which rounds for fractions and for numbers
+			// like 1e21, so it isn't exact and can't describe `not`.
+			return {schema: {multipleOf: step}, exact: false};
+		},
 		fn: (value) => isDivisibleBy(value, by),
 		params: [by],
 		argsValid: isNumber(by) && by !== 0
@@ -109,7 +158,12 @@ export function matcherMkDivisibleBy<InputT>(init: BlockInit<InputT>): MatcherFa
  * @category Matchers
  */
 export function matcherMkEven<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'even', fn: isEven}));
+	return matcherMk(init, () => ({
+		name: 'even',
+		fn: isEven,
+		json: (type) =>
+			isJsonNumber(type) ? {schema: {multipleOf: 2}, exact: true} : {schema: false, exact: true}
+	}));
 }
 
 /**
@@ -117,7 +171,16 @@ export function matcherMkEven<InputT>(init: BlockInit<InputT>): MatcherFactory<I
  * @category Matchers
  */
 export function matcherMkOdd<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'odd', fn: isOdd}));
+	return matcherMk(init, () => ({
+		name: 'odd',
+		fn: isOdd,
+		json: (type): MatcherJson => {
+			const int = intJson(type);
+			return int.schema === false
+				? int
+				: {schema: {...(int.schema === true ? {} : int.schema), not: {multipleOf: 2}}, exact: true};
+		}
+	}));
 }
 
 /**
@@ -125,7 +188,7 @@ export function matcherMkOdd<InputT>(init: BlockInit<InputT>): MatcherFactory<In
  * @category Matchers
  */
 export function matcherMkInt<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'int', fn: isInt}));
+	return matcherMk(init, () => ({name: 'int', fn: isInt, json: (type) => intJson(type)}));
 }
 
 /**
@@ -133,7 +196,7 @@ export function matcherMkInt<InputT>(init: BlockInit<InputT>): MatcherFactory<In
  * @category Matchers
  */
 export function matcherMkUInt<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'uint', fn: isUInt}));
+	return matcherMk(init, () => ({name: 'uint', fn: isUInt, json: (type) => intJson(type, 0)}));
 }
 
 /**
@@ -141,7 +204,11 @@ export function matcherMkUInt<InputT>(init: BlockInit<InputT>): MatcherFactory<I
  * @category Matchers
  */
 export function matcherMkPositiveInt<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'positiveInt', fn: isPositiveInt}));
+	return matcherMk(init, () => ({
+		name: 'positiveInt',
+		fn: isPositiveInt,
+		json: (type) => intJson(type, 1)
+	}));
 }
 
 /**
@@ -149,7 +216,11 @@ export function matcherMkPositiveInt<InputT>(init: BlockInit<InputT>): MatcherFa
  * @category Matchers
  */
 export function matcherMkNegativeInt<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
-	return matcherMk(init, () => ({name: 'negativeInt', fn: isNegativeInt}));
+	return matcherMk(init, () => ({
+		name: 'negativeInt',
+		fn: isNegativeInt,
+		json: (type) => intJson(type, undefined, -1)
+	}));
 }
 
 /**
@@ -160,6 +231,8 @@ export function matcherMkNegativeInt<InputT>(init: BlockInit<InputT>): MatcherFa
 export function matcherMkNaN<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT> {
 	return matcherMk(init, () => ({
 		name: 'NaN',
+		// JSON has no NaN.
+		json: () => ({schema: false, exact: true}),
 		fn: (value) => typeof value === 'number' && Number.isNaN(value)
 	}));
 }

@@ -81,8 +81,25 @@ if (url.ok) {
 ## Results
 Schemas, rulesets, and checks all return a frozen `Result`. Checking `ok` narrows `data`: it's the verified value when `ok` is `true`, and `null` with an `errorCode` when `ok` is `false`. Failed schema results also have `errors`, with every field that failed and where, and ruleset results have `report`, which describes every rule.
 
-## When to use it
-Use `@toreda/verify` for synchronous validation with strict defaults and readable rules, in projects that want few dependencies. Schemas verify JSON-like data: plain objects, arrays, and the built-in [type names](guides/types.md). If you need async validation, value coercion, or a large ecosystem of plugins, a library like Zod or Valibot is a better fit. Both work alongside this one through Standard Schema.
+## Compared with Zod and Valibot
+| | `@toreda/verify` | Zod | Valibot |
+| --- | --- | --- | --- |
+| Schema style | A config object with type names, like `age: 'uint?'` | Chained methods, like `age: z.number().int().optional()` | Composed functions, like `age: v.optional(v.number())` |
+| Async validation | No, synchronous only | Yes | Yes |
+| Coercion, like `'42'` to `42` | No | Yes | Yes, with a transform |
+| Unknown object keys | Fail by default. `strict: false` ignores them. | Stripped by default | Stripped by default |
+| Integer types | `int` and `uint` infer as `Int` and `UInt`, so a plain `number` isn't accepted where they're expected | Infer as `number` | Infer as `number` |
+| Standard Schema | Yes | Yes | Yes |
+| Runtime dependencies | None | None | None |
+
+Use `@toreda/verify` for synchronous validation of JSON-like data (plain objects, arrays, and the built-in [type names](guides/types.md)) when you want:
+* Unknown keys, `NaN`, `Infinity`, and non-`http` URLs rejected unless you allow them.
+* Narrow inferred types, like `UInt` and branded custom types, without extra annotations.
+* Rules that read as sentences, like `value.is.greaterThan(0).and.is.lessThan(100)`.
+* Error messages and schema error codes that never include the value, so they're safe to log.
+* Standalone checks that tree-shake to the functions you import. One check is about 130 bytes gzipped, and a full `Schema` is about 15 KB.
+
+Use Zod or Valibot when you need async validation, coercion of form or query-string input, or their larger ecosystem of integrations and examples. Valibot is also built for the smallest possible bundles. All three implement Standard Schema, so they can be used in the same project.
 
 ## Guides
 * [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, custom types, and rules.

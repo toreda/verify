@@ -24,7 +24,8 @@
 	"sideEffects": false,
 	"files": [
 		"dist",
-		"CHANGELOG.md"
+		"CHANGELOG.md",
+		"llms.txt"
 	],
 	"keywords": [
 		"validation",

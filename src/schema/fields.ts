@@ -1,14 +1,17 @@
 import {type Block} from '../block';
 import {type Statement} from '../statement';
 import {type TypeName, type TypeSpec} from '../type/name';
+import {type TypeUnionSpec} from '../type/union';
 import {type CustomSchema} from './custom';
 
 /**
- * Field type specs: one spec, or a list where the value must match at least one.
+ * Field type specs: one spec, a union like `'string | null'`, or a list like
+ * `['string', 'null']`. The value must match at least one type. Unions and lists can be mixed.
  *
  * @category Schemas
  */
-export type SchemaFieldTypes<NameT extends string = TypeName> = TypeSpec<NameT> | readonly TypeSpec<NameT>[];
+export type SchemaFieldTypes<NameT extends string = TypeName> =
+	TypeSpec<NameT> | TypeUnionSpec | readonly (TypeSpec<NameT> | TypeUnionSpec)[];
 
 /**
  * Field definition with options.
@@ -58,10 +61,32 @@ export interface SchemaFieldConfig<NameT extends string = TypeName> {
 	 * items fail.
 	 */
 	items?: readonly SchemaFieldSpec<NameT>[];
+	/**
+	 * Key whose value picks one of the `variants`, for a field with an `object` type whose value
+	 * can have several shapes, like `'kind'`. Its value must be one of the variants' names.
+	 */
+	discriminator?: string;
+	/**
+	 * Shapes the object can have, keyed by the `discriminator` value that picks each one, like
+	 * `{card: {fields: {number: 'string'}}, bank: {fields: {iban: 'string'}}}`. Output has the
+	 * discriminator and the variant's fields.
+	 */
+	variants?: {readonly [name: string]: SchemaVariant<NameT>};
 }
 
 /**
- * Field definition: types alone, like `'string'` or `['string', 'null']`, or a config object
+ * One shape of an object with `variants`: its `fields`, or a `schema` that verifies it. Neither
+ * includes the discriminator.
+ *
+ * @category Schemas
+ */
+export interface SchemaVariant<NameT extends string = TypeName> {
+	fields?: SchemaFields<NameT>;
+	schema?: CustomSchema;
+}
+
+/**
+ * Field definition: types alone, like `'string'` or `'string | null'`, or a config object
  * with options.
  *
  * @category Schemas

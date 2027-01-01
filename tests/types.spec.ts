@@ -52,6 +52,17 @@ describe('Types', () => {
 		);
 		// @ts-expect-error - type names are checked.
 		void (() => any.value().is.type('strnig'));
+		any.add(
+			any.value().is.type('string | null'),
+			any.value().must.match.type('int|string[]?'),
+			any.value().must.havePropertyWithType('id', 'int | string')
+		);
+		// @ts-expect-error - every member of a union is checked.
+		void (() => any.value().is.type('string | strnig'));
+		// @ts-expect-error - members are checked in must.match.type too.
+		void (() => any.value().must.match.type('flaot | null'));
+		// @ts-expect-error - and in havePropertyWithType.
+		void (() => any.value().must.havePropertyWithType('id', 'int | strnig'));
 
 		const result = num.verify(7 as unknown);
 		if (result.ok) {
@@ -378,6 +389,138 @@ describe('Types', () => {
 			void [text, phone, zip];
 		}
 		expect(result.ok).toBe(true);
+	});
+
+	it(`should infer object variants as a discriminated union`, () => {
+		const saved = new Schema({name: 'S', fields: {token: 'string'}});
+		const schema = new Schema({
+			name: 'V',
+			fields: {
+				payment: {
+					types: 'object',
+					discriminator: 'kind',
+					variants: {
+						card: {fields: {number: 'string', cvc: 'string?'}},
+						bank: {fields: {iban: 'string'}},
+						saved: {schema: saved}
+					}
+				},
+				refunds: {
+					types: 'object[]?',
+					discriminator: 'type',
+					variants: {full: {fields: {}}, partial: {fields: {amount: 'uint'}}}
+				}
+			}
+		});
+		type Payment = Infer<typeof schema>['payment'];
+		assertType<
+			Equal<
+				Payment,
+				| {kind: 'card'; number: string; cvc?: string | undefined}
+				| {kind: 'bank'; iban: string}
+				| {kind: 'saved'; token: string}
+			>
+		>();
+		assertType<
+			Equal<
+				Infer<typeof schema>['refunds'],
+				({type: 'full'} | {type: 'partial'; amount: UInt})[] | undefined
+			>
+		>();
+
+		const result = schema.verify({payment: {kind: 'bank', iban: 'x'}});
+		if (result.ok && result.data.payment.kind === 'bank') {
+			const iban: string = result.data.payment.iban;
+			void iban;
+		}
+
+		const badFields = {
+			a: {types: 'object', discriminator: 'k', variants: {b: {fields: {c: 'strnig'}}}}
+		} as const;
+		const typo = (): unknown =>
+			// @ts-expect-error - typo in a variant field type.
+			new Schema({name: 'X', fields: badFields});
+		expect(typo).toThrow();
+		expect(result.ok).toBe(true);
+	});
+
+	it(`should infer custom types built on other custom types as both brands`, () => {
+		const value = new Ruleset<string>().value();
+		const schema = new Schema({
+			name: 'Chain',
+			fields: {mobile: 'mobile', phone: 'phone'},
+			custom: {
+				types: {
+					phone: {base: 'string', rules: [value.matches.pattern(/^[0-9]+$/)]},
+					mobile: {base: 'phone', rules: [value.matches.pattern(/^7/)]}
+				}
+			}
+		});
+		type Phone = Branded<string, 'phone'>;
+		type Mobile = Branded<Phone, 'mobile'>;
+		type Out = Infer<typeof schema>;
+		assertType<Equal<Out['mobile'], Mobile>>();
+		assertType<Equal<InferInput<typeof schema>['mobile'], string>>();
+
+		const result = schema.verify({mobile: '7123', phone: '123'});
+		if (result.ok) {
+			const asPhone: Phone = result.data.mobile;
+			// @ts-expect-error - a phone isn't a mobile.
+			const asMobile: Mobile = result.data.phone;
+			void [asPhone, asMobile];
+		}
+		expect(result.ok).toBe(true);
+
+		const badBase = {types: {mobile: {base: 'phnoe'}}} as const;
+		const typo = (): unknown =>
+			// @ts-expect-error - a base must be a built-in type or another custom type.
+			new Schema({name: 'X', fields: {a: 'mobile'}, custom: badBase});
+		expect(typo).toThrow();
+	});
+
+	it(`should infer union type strings like lists`, () => {
+		const schema = new Schema({
+			name: 'U',
+			fields: {
+				a: 'string | null',
+				b: 'int|string[]?',
+				c: {types: 'role | null', defaultValue: null},
+				d: ['string | null', 'int'],
+				e: {types: 'object', fields: {f: 'string | undefined'}},
+				g: {types: 'array', items: ['number | null']},
+				h: {types: 'object', values: 'phone | null'}
+			},
+			custom: {enums: {role: ['a', 'b']}, types: {phone: {base: 'string'}}}
+		});
+		assertType<
+			Equal<
+				Infer<typeof schema>,
+				{
+					a: string | null;
+					c: 'a' | 'b' | null;
+					d: string | null | Int;
+					e: {f?: string | undefined};
+					g: [FiniteNumber | null];
+					h: Record<string, Branded<string, 'phone'> | null>;
+					b?: Int | string[] | undefined;
+				}
+			>
+		>();
+
+		const typo = (): unknown =>
+			// @ts-expect-error - every member of a union must be a type name.
+			new Schema({name: 'X', fields: {a: 'strnig | null'}});
+		const nested = {b: {types: 'object', fields: {c: 'int | flaot'}}} as const;
+		const nestedTypo = (): unknown =>
+			// @ts-expect-error - members are checked in nested fields too.
+			new Schema({name: 'X', fields: nested});
+		const unregistered = (): unknown =>
+			// @ts-expect-error - members can only use registered custom types.
+			new Schema({name: 'X', fields: {a: 'string | phone'}});
+		expect(typo).toThrow();
+		expect(nestedTypo).toThrow();
+		expect(unregistered).toThrow();
+		expect(schema.verify({a: null, c: 'a', d: 1, e: {}, g: [null], h: {}}).ok).toBe(true);
 	});
 
 	it(`should reject unknown field types`, () => {

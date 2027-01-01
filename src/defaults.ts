@@ -14,6 +14,7 @@ export default class Defaults {
 
 	public static Schema = {
 		AllErrors: true as const,
+		Strict: true as const,
 		FailOnEmptyInputObject: false as const,
 		FailOnEmptySchema: false as const,
 		MinFieldCount: 0 as const,

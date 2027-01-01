@@ -17,7 +17,7 @@ Type-safe validation for TypeScript. Define object schemas and get their types i
 npm install @toreda/verify
 ```
 
-Requires Node.js 22 or later, and TypeScript 5.0 or later for type inference.
+Requires Node.js 22 or later, and TypeScript 5.0 or later for type inference. It uses no Node.js APIs, so it also runs in browsers, Deno, Bun, and edge runtimes that support ES2022.
 
 ## Quick start
 
@@ -30,7 +30,7 @@ const userSchema = new Schema({
 	fields: {
 		id: 'string',
 		age: 'uint?',
-		email: ['string', 'null'],
+		email: 'string | null',
 		tags: 'string[]',
 		role: {types: 'role?', defaultValue: 'member'}
 	},
@@ -85,7 +85,7 @@ Schemas, rulesets, and checks all return a frozen `Result`. Checking `ok` narrow
 Use `@toreda/verify` for synchronous validation with strict defaults and readable rules, in projects that want few dependencies. Schemas verify JSON-like data: plain objects, arrays, and the built-in [type names](guides/types.md). If you need async validation, value coercion, or a large ecosystem of plugins, a library like Zod or Valibot is a better fit. Both work alongside this one through Standard Schema.
 
 ## Guides
-* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, custom types, and rules.
+* [Schemas](guides/schemas.md): fields, optional fields, defaults, enums, nested objects, records, tuples, object variants, custom types, and rules.
 * [Rulesets](guides/rulesets.md): writing rules, chaining with `and` / `or`, every matcher, and reports.
 * [Type names](guides/types.md): the built-in type names used by schemas and type rules.
 * [Checks and predicates](guides/checks.md): `verify*` checks and `is*` type guards.

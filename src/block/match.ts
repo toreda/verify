@@ -1,6 +1,6 @@
 import {Block} from '../block';
 import {Statement} from '../statement';
-import {type MatcherFactory} from '../matcher/factory';
+import {type MatcherFactory, type MatcherTypeSpec} from '../matcher/factory';
 import {type ForString, matcherFor} from '../matcher/for';
 import {matcherMkAtLeastOneType, matcherMkPattern, matcherMkType} from '../matcher/value';
 import {type TypeSpec} from '../type/name';
@@ -18,8 +18,8 @@ import {type BlockInit} from './init';
  * ```
  */
 export class BlockMatch<InputT = unknown> extends Block<Statement<InputT>> {
-	/** Value matches the type spec. */
-	public readonly type: MatcherFactory<InputT, [spec: TypeSpec]>;
+	/** Value matches the type spec, or any member of a union like `'string | null'`. */
+	public readonly type: MatcherTypeSpec<InputT>;
 	/** Value matches at least one of the type specs. */
 	public readonly atLeastOneType: MatcherFactory<InputT, [specs: readonly TypeSpec[]]>;
 	/**

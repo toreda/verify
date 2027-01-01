@@ -321,8 +321,15 @@ describe('Schema verification', () => {
 	describe('Strict option', () => {
 		const fields: Field[] = [{name: 'a', types: ['string']}];
 
-		it(`should ignore unknown input keys by default`, () => {
+		it(`should fail on unknown input keys by default`, () => {
 			const result = run(fields, {a: 'x', zzz: 1});
+
+			expect(result.errorCode).toBe(schemaError('unknown_field', 'S.zzz'));
+			expect(result.ok).toBe(false);
+		});
+
+		it(`should ignore unknown input keys and leave them out of the output when strict is false`, () => {
+			const result = run(fields, {a: 'x', zzz: 1}, {strict: false});
 
 			expect(result.errorCode).toBe(EMPTY_STRING);
 			expect(result.data).toStrictEqual({a: 'x'});
@@ -395,7 +402,7 @@ describe('Schema verification', () => {
 
 	describe('Flags', () => {
 		it(`should fail on an empty schema only when failOnEmptySchema is set`, () => {
-			const unset = run([], {a: 1}, undefined, {failOnEmptyInputObject: true});
+			const unset = run([], {a: 1}, {strict: false}, {failOnEmptyInputObject: true});
 			const set = run([], {a: 1}, undefined, {failOnEmptySchema: true});
 
 			expect(unset.ok).toBe(true);

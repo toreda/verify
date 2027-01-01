@@ -9,7 +9,7 @@ const userSchema = new Schema({
 	fields: {
 		id: 'string',
 		age: 'uint?',
-		email: ['string', 'null']
+		email: 'string | null'
 	}
 });
 
@@ -23,7 +23,7 @@ const result = userSchema.verify({id: 'u1', email: null});
 `fields` is an object keyed by field name. Each field is one of:
 
 * A type spec: `'string'`.
-* A list of type specs. The value must match at least one: `['string', 'null']`.
+* A union of type specs. The value must match at least one: `'string | null'`.
 * A config object with options: `{types: 'string?', defaultValue: 'member', rules: [...], message: '...'}`.
 
 Type specs are a [type name](types.md) or a custom type name, with optional operators:
@@ -34,10 +34,11 @@ Type specs are a [type name](types.md) or a custom type name, with optional oper
 | `'string?'` | a string, or an absent field | `string \| undefined`, optional |
 | `'string[]'` | an array of strings. Empty arrays match. | `string[]` |
 | `'string[]?'` | an array of strings, or an absent field | `string[] \| undefined`, optional |
-| `['string', 'null']` | a string or `null` | `string \| null` |
-| `['string[]', 'null[]']` | an array where each item is a string or `null` | `(string \| null)[]` |
+| `'string \| null'` | a string or `null` | `string \| null` |
+| `'string[] \| null[]'` | an array where each item is a string or `null` | `(string \| null)[]` |
 
-* Array values are checked one item at a time against the array types (`type[]`). A field with only non-array types doesn't accept arrays, and a field with only array types doesn't accept other values. A field can declare both, like `['string', 'string[]']`.
+* A union can also be written as a list, like `['string', 'null']`, and the two can be mixed. Spaces around `|` are optional. Each member is a type spec with its own operators, so `'string[] | null'` is an array of strings or `null`. In TypeScript, a misspelled member is a compile error that names it.
+* Array values are checked one item at a time against the array types (`type[]`). A field with only non-array types doesn't accept arrays, and a field with only array types doesn't accept other values. A field can declare both, like `'string | string[]'`.
 * Field types are checked when the schema is created. An unknown or misspelled type is a compile error in TypeScript, and the constructor throws in JavaScript.
 * Types are tried in order, and the first one the value matches is used. So a field can't list a type together with a wider type that contains it, like `'string'` and `'phone'`, `'number'` and `'int'`, or `'string'` and a string enum: the wider type would accept every value without the narrower type's checks. The constructor throws for these in either order. `'array'` and `'iterable'` can't be listed with array item types like `'string[]'` either.
 
@@ -86,7 +87,7 @@ userSchema.verify({role: 'owner', permissions: []}).errorCode;
 ```
 
 * Enums list strings, numbers, booleans, or bigints. Values are compared like `Set` items, with no coercion, so `'1'` doesn't match `1` and `'Admin'` doesn't match `'admin'`.
-* Enum names work with every operator, like `'role?'`, `'role[]'`, and `['role', 'null']`. Use `'null'` and `?` for `null` and absent values. Enums can't list them.
+* Enum names work with every operator, like `'role?'`, `'role[]'`, and `'role | null'`. Use `'null'` and `?` for `null` and absent values. Enums can't list them.
 * Default values and rules work like they do for other types.
 * The constructor throws when an enum isn't a list, is empty, or lists another kind of value or `NaN`.
 
@@ -119,7 +120,7 @@ userSchema.verify({id: 'u1', home: {street: 'Main', zip: 2139}}).errors;
 // [{message: 'Expected a string, received an integer', path: ['home', 'zip'], ...}]
 ```
 
-* The `object` type takes the usual operators: `'object?'` for an optional object, `'object[]'` for an array of objects, and `['object', 'null']` for an object or `null`.
+* The `object` type takes the usual operators: `'object?'` for an optional object, `'object[]'` for an array of objects, and `'object | null'` for an object or `null`.
 * Nested fields are written like top-level ones, with types, defaults, rules, enums, and messages, and can nest again. Their types are inferred, and typos in them are compile errors.
 * They can use the schema's custom types, and use its `strict` setting.
 * Output has only the nested fields, in a new object.
@@ -134,7 +135,7 @@ const gameSchema = new Schema({
 	name: 'Game',
 	fields: {
 		scores: {types: 'object', values: 'uint'},
-		labels: {types: 'object?', values: ['string', 'null']},
+		labels: {types: 'object?', values: 'string | null'},
 		players: {types: 'object', values: {types: 'object', fields: {name: 'string'}}}
 	}
 });
@@ -150,7 +151,7 @@ gameSchema.verify({scores: {alice: 3, bob: -1}, players: {}}).errors;
 * Each of the object's own keys is checked. The key is part of the path, like `['scores', 'bob']`.
 * A value of `undefined` fails unless the value spec accepts it, like `'string?'`. Keys with accepted `undefined` values are left out of the output.
 * Output is a new object, and a `__proto__` key stays an ordinary key.
-* A field can have one of `fields`, `schema`, or `values`.
+* A field can have one of `fields`, `schema`, `values`, or `variants`.
 
 ## Tuples
 For an array with a fixed type at each position, like a coordinate pair, set `items` on a field with an `array` type:
@@ -177,6 +178,42 @@ mapSchema.verify({point: [1], route: [[0, 0], [1, 'x']]}).errors;
 * Items whose types end with `?` are optional, and only the last items can be, like in TypeScript tuples. A missing required item fails with `Required`, and its index is in the path.
 * Arrays with more items than the tuple fail with `tuple_item_count_<count>_exceeds_max_<max>`.
 * Output is a new array the same length as the input.
+
+## Object variants
+For an object that can have one of several shapes, like a card or a bank payment, set `discriminator` to the key whose value picks the shape, and list each shape in `variants`, keyed by that value:
+
+```typescript
+const orderSchema = new Schema({
+	name: 'Order',
+	fields: {
+		payment: {
+			types: 'object',
+			discriminator: 'kind',
+			variants: {
+				card: {fields: {number: 'string', cvc: 'string'}},
+				bank: {fields: {iban: 'string'}},
+				saved: {schema: savedPaymentSchema}
+			}
+		}
+	}
+});
+
+type Payment = Infer<typeof orderSchema>['payment'];
+// {kind: 'card'; number: string; cvc: string} | {kind: 'bank'; iban: string} | {kind: 'saved'; ...}
+
+orderSchema.verify({payment: {kind: 'card', number: '4111111111111111'}}).errors;
+// [{message: 'Required', path: ['payment', 'cvc'], ...}]
+orderSchema.verify({payment: {kind: 'cash'}}).errors;
+// [{message: "Expected one of 'card', 'bank', 'saved'", path: ['payment', 'kind'], ...}]
+```
+
+* The discriminator picks exactly one variant, so errors come only from that variant, and its fields never need to be told apart from another variant's.
+* A missing discriminator fails with `Required`, and one that names no variant fails with `value_not_in_variants:<key>`. Both have the discriminator's key in the path.
+* Each variant has `fields`, written like nested object fields, or a `schema`. Neither can include the discriminator: it's added to the output, before the variant's fields.
+* Inline variants use the schema's custom types and `strict` setting. The discriminator isn't an unknown key in a strict variant.
+* Operators work as usual, so `'object[]'` is an array of variant objects.
+
+Without a discriminator, list named schemas as the field's types, like `types: ['card', 'bank']`. Types are tried in order and the first schema that passes is used, so use this only when the schemas can't both accept the same object.
 
 ## Named schemas
 To use a schema by name, like other custom types, register it in `custom.schemas`:
@@ -208,7 +245,7 @@ const value = new Ruleset<string>().value();
 
 const contactSchema = new Schema({
 	name: 'Contact',
-	fields: {mobile: 'phone', backup: ['phone', 'null'], port: 'port?'},
+	fields: {mobile: 'phone', backup: 'phone | null', port: 'port?'},
 	custom: {
 		types: {
 			phone: {base: 'string', rules: [value.matches.pattern(/^\+?[0-9]{7,15}$/)]},
@@ -227,7 +264,23 @@ contactSchema.verify({mobile: 'call me', backup: null}).errors;
 * A value must match `base`, then pass `rules`, then pass `verify` when it's set. Values of another type fail with `Expected a valid phone, received an integer`, and values that fail the rules with `Invalid phone`.
 * `verify` is a function that receives the value and returns a `Result`, like a [custom verifier](#custom-verifiers). Its data is the verified value, so it can normalize values, like formatting a phone number.
 * Fields infer a custom type as a brand named after it, like `Branded<string, 'phone'>`. It works anywhere a `string` does, but a plain `string` isn't a `phone`, and neither is another custom type. Declare the type for your own code with `type Phone = Branded<string, 'phone'>`. Input types use the base type, like `string`.
-* `base` must be a built-in type name. Like other custom types, names can't be built-in names, end with `?` or `[]`, or be registered twice.
+* Like other custom types, names can't be built-in names, end with `?` or `[]`, or be registered twice.
+
+### Building on other custom types
+`base` can name another custom type, to narrow it further:
+
+```typescript
+types: {
+	phone: {base: 'string', rules: [value.matches.pattern(/^\+?[0-9]{7,15}$/)]},
+	mobile: {base: 'phone', rules: [value.matches.pattern(/^\+?1?7/)]}
+}
+```
+
+* A `mobile` value is verified as a `phone` first: its base type, rules, and `verify`. Then `mobile`'s rules and `verify` check the `phone` output.
+* Fields infer it as `Branded<Branded<string, 'phone'>, 'mobile'>`, so every `mobile` is also a `phone`, but a `phone` isn't a `mobile`.
+* Messages use the field's type, like `Invalid mobile`, and error codes name the type whose rules failed, like `custom_type_rules_fail:phone:[...]`.
+* A field can't list a custom type with a type it's built on, like `['phone', 'mobile']` or `['string', 'mobile']`.
+* Bases can be registered in any order. The constructor throws for a base that isn't a built-in type or a custom type in `types`, and for a cycle of bases. In TypeScript, a misspelled base is a compile error.
 
 ## Custom verifiers
 Register functions in `custom.verifiers` to verify any value. A verifier receives the value and returns a `Result` built with `resultOk` or `resultFail`. The data it returns is used in the output, and its type is inferred:
@@ -275,13 +328,17 @@ const schema = new Schema({
 Array fields check rules for each item. Rules are skipped for `null` values the field's types accept. A field whose rules fail has error code `ruleset_fail:[<failed matchers>]`, like `schemas:Post.title|ruleset_fail:[Post.title.length has < 100]`, and a message describing the rules that failed, like `Length must be less than 100`. Neither includes the value.
 
 ## Unknown keys
-Input keys without a matching field are ignored. With `strict: true`, they fail verification with `unknown_field`:
+Input keys without a matching field fail verification with `unknown_field`. With `strict: false`, they're ignored and left out of the output:
 
 ```typescript
-const schema = new Schema({name: 'S', strict: true, fields: {a: 'string'}});
-
+const schema = new Schema({name: 'S', fields: {a: 'string'}});
 schema.verify({a: 'x', b: 1}).errorCode; // 'schemas:S.b|unknown_field'
+
+const loose = new Schema({name: 'S', strict: false, fields: {a: 'string'}});
+loose.verify({a: 'x', b: 1}).data; // {a: 'x'}
 ```
+
+Nested objects and inline variants use the root schema's `strict` setting. Schemas in `custom.schemas` and `schema` fields use their own.
 
 ## Transform
 `transform` maps the verified fields to the output returned as `data`. Its return type becomes the schema's output type:
@@ -379,6 +436,7 @@ Error codes have the form `schemas:<path>|<code>`, where the path starts with th
 | `field_does_not_support_value_type:<type>` | The value doesn't match the field's types. |
 | `value_does_not_contain_schema_data` | A nested object's or record's value is not a plain object. |
 | `value_not_in_enum:<name>` | The value isn't one of the enum's listed values. |
+| `value_not_in_variants:<key>` | An object's discriminator names none of its variants. |
 | `custom_type_rules_fail:<name>:[...]` | The value has a custom type's base type but fails its rules. Lists the failed matchers, without the value. |
 | `unknown_field` | An unknown key, when `strict` is `true`. |
 | `ruleset_fail:[...]` | The field's rules failed. Lists the failed matchers, without the value. |

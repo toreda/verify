@@ -1,6 +1,6 @@
 import {Statement} from '../statement';
 import {Block} from '../block';
-import {type MatcherFactory} from '../matcher/factory';
+import {type MatcherFactory, type MatcherTypeSpec} from '../matcher/factory';
 import {type ForNumber, type MatcherValue, matcherFor} from '../matcher/for';
 import {
 	matcherMkBetween,
@@ -21,7 +21,6 @@ import {
 	matcherMkTruthy,
 	matcherMkType
 } from '../matcher/value';
-import {type TypeSpec} from '../type/name';
 import {BlockArticle} from './article';
 import {type BlockInit} from './init';
 import {type BlockType} from './type';
@@ -69,8 +68,8 @@ export class BlockIs<InputT = unknown> extends Block<Statement<InputT>> {
 	public readonly oneOf: MatcherFactory<InputT, [list: readonly MatcherValue<InputT>[]]>;
 	/** Value is an empty string, array, `Map`, `Set`, binary data, or object without keys. */
 	public readonly empty: MatcherFactory<InputT>;
-	/** Value matches the type spec, e.g. `'string'`, `'int[]'`, or `'url?'`. */
-	public readonly type: MatcherFactory<InputT, [spec: TypeSpec]>;
+	/** Value matches the type spec, e.g. `'string'`, `'int[]'`, `'url?'`, or `'string | null'`. */
+	public readonly type: MatcherTypeSpec<InputT>;
 	/** Value supports iteration, like a string, array, `Map`, or `Set`. */
 	public readonly iterable: MatcherFactory<InputT>;
 	/** Value is truthy. */

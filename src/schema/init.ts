@@ -1,5 +1,7 @@
 import {type LogLike} from '@toreda/shared-types';
-import {type SchemaCustom} from './custom';
+import {type TypeName} from '../type/name';
+import {type SchemaFieldsCheck} from './check';
+import {type SchemaCustom, type SchemaCustomBases, type SchemaCustomName} from './custom';
 import {type SchemaFieldsOutput} from './infer';
 import {type SchemaFields} from './fields';
 
@@ -12,16 +14,16 @@ export interface SchemaInit<FieldsT extends SchemaFields<string>, CustomT extend
 	/** Schema name. Starts the path in error codes, e.g. `schemas:User.age|...`. */
 	name: string;
 	/**
-	 * Fields keyed by field name. Each is a type spec like `'string'`, a list of type specs like
-	 * `['string', 'null']`, or a config object like `{types: 'string?', defaultValue: 'x'}`.
+	 * Fields keyed by field name. Each is a type spec like `'string'`, a union of type specs like
+	 * `'string | null'`, or a config object like `{types: 'string?', defaultValue: 'x'}`.
 	 */
-	fields: FieldsT;
+	fields: FieldsT & SchemaFieldsCheck<FieldsT, TypeName | SchemaCustomName<CustomT>>;
 	/** Custom types the fields can use: schemas for nested objects and verifier functions. */
-	custom?: CustomT;
+	custom?: CustomT & SchemaCustomBases<CustomT>;
 	/**
 	 * When `true`, input keys without a matching field fail verification with `unknown_field`.
-	 * They're ignored when `false`.
-	 * @default false
+	 * When `false`, they're ignored and left out of the output.
+	 * @default true
 	 */
 	strict?: boolean;
 	/**

@@ -11,6 +11,7 @@ describe('Schema', () => {
 	describe('output', () => {
 		const schema = new Schema({
 			name: 'User',
+			strict: false,
 			fields: {
 				id: 'string',
 				age: 'uint?',
@@ -146,7 +147,7 @@ describe('Schema', () => {
 		});
 
 		it(`should verify nested objects into nested output`, () => {
-			const result = person.verify({home: {zip: '123', x: 1}, others: [{zip: '1', unit: 2}]});
+			const result = person.verify({home: {zip: '123'}, others: [{zip: '1', unit: 2}]});
 
 			expect(result.data).toStrictEqual({home: {zip: '123'}, others: [{zip: '1', unit: 2}]});
 		});
@@ -571,7 +572,7 @@ describe('Schema', () => {
 		});
 
 		it(`should return the output value when valid`, () => {
-			expect(schema['~standard'].validate({a: 1, b: ['x'], c: 3})).toStrictEqual({
+			expect(schema['~standard'].validate({a: 1, b: ['x']})).toStrictEqual({
 				value: {a: 1, b: ['x']}
 			});
 		});

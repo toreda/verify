@@ -117,7 +117,7 @@ Available when the value type can be an object.
 | Matcher | Passes when the value |
 | --- | --- |
 | `must.haveProperty(name)` | has the property, even when its value is `undefined`. Members every object has, like `toString`, only count when the object defines its own. |
-| `must.havePropertyWithType(name, type)` | has the property, and its value matches the [type spec](types.md) |
+| `must.havePropertyWithType(name, type)` | has the property, and its value matches the [type spec](types.md) or union |
 
 ### Strings
 Available when the value type can be a string.
@@ -152,7 +152,7 @@ zip.verify('a 02139 b').ok; // false. Without ^ and $, /\d{5}/ would match it.
 | --- | --- |
 | `is.equalTo(x)` | is strictly equal to `x`, like `===`. Arrays are equal when their items are. `NaN` is never equal. |
 | `is.oneOf(list)` | is one of the listed values, compared like `Set` items. A list containing `NaN` is an invalid argument. |
-| `is.type(spec)` | matches the [type spec](types.md), like `'string'`, `'int[]'`, or `'url?'` |
+| `is.type(spec)` | matches the [type spec](types.md), like `'string'`, `'int[]'`, or `'url?'`, or any member of a union, like `'string \| null'` |
 | `must.match.type(spec)` | same as `is.type` |
 | `must.match.atLeastOneType(specs)` | matches at least one type spec |
 | `is.empty()` | is an empty or whitespace-only string, an empty array, `Map`, `Set`, or binary data, or an object without keys. Numbers, dates, and other built-in objects are never empty. |

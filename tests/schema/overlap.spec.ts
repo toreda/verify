@@ -6,7 +6,12 @@ describe('Overlapping field types', () => {
 	const custom = {
 		schemas: {address},
 		enums: {role: ['admin', 'member'], level: [1, 2], mixed: ['a', 1]},
-		types: {phone: {base: 'string'}, port: {base: 'uint'}},
+		types: {
+			phone: {base: 'string'},
+			port: {base: 'uint'},
+			mobile: {base: 'phone'},
+			local: {base: 'mobile'}
+		},
 		verifiers: {email: (v: unknown) => resultOk(v)}
 	} as const;
 
@@ -35,7 +40,12 @@ describe('Overlapping field types', () => {
 		[['object', 'address'], 'object', 'address'],
 		[['string[]', 'phone[]'], 'string', 'phone'],
 		[['number?', 'int'], 'number', 'int'],
-		[['null', 'string', 'phone'], 'string', 'phone']
+		[['null', 'string', 'phone'], 'string', 'phone'],
+		[['phone', 'mobile'], 'phone', 'mobile'],
+		[['mobile', 'phone'], 'phone', 'mobile'],
+		[['phone', 'local'], 'phone', 'local'],
+		[['string', 'local'], 'string', 'local'],
+		[['iterable', 'mobile'], 'iterable', 'mobile']
 	];
 
 	it.each(overlapping)(`should throw for %p`, (types, wide, narrow) => {
@@ -55,6 +65,7 @@ describe('Overlapping field types', () => {
 		['a narrow type and the array of its base', ['phone', 'string[]'], {}],
 		['a custom type and null', ['phone', 'null'], {}],
 		['two custom types with the same base', ['phone', 'email'], {}],
+		['two custom types built on different bases', ['mobile', 'port'], {}],
 		['a verifier and its likely base', ['string', 'email'], {}],
 		['an enum with values of several kinds', ['string', 'mixed'], {}],
 		['an enum and a type of another kind', ['string', 'level'], {}],

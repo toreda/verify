@@ -13,7 +13,7 @@ import {type Predicate} from '../predicate';
 import {type TypeSpec} from '../type/name';
 import {valueIsType, valueTypeSupported} from '../value/is/type';
 import {valueTypeLabel} from '../value/type/label';
-import {type MatcherFactory} from './factory';
+import {type MatcherFactory, type MatcherTypeSpec} from './factory';
 import {matcherMk} from './mk';
 import {matcherTarget} from './target';
 
@@ -68,11 +68,12 @@ export function matcherMkEmpty<InputT>(init: BlockInit<InputT>): MatcherFactory<
 }
 
 /**
- * Value matches the type spec. Unsupported type names always fail, even with `not`.
+ * Value matches the type spec, or any member of a union like `'string | null'`. Unsupported
+ * type names always fail, even with `not`.
  * @category Matchers
  */
-export function matcherMkType<InputT>(init: BlockInit<InputT>): MatcherFactory<InputT, [spec: TypeSpec]> {
-	return matcherMk(init, (spec: TypeSpec) => ({
+export function matcherMkType<InputT>(init: BlockInit<InputT>): MatcherTypeSpec<InputT> {
+	return matcherMk(init, (spec: string) => ({
 		name: 'type',
 		fn: (value) => valueIsType(value, spec),
 		params: [spec],
@@ -242,13 +243,14 @@ export function matcherMkHaveProperty<InputT>(
 }
 
 /**
- * Value has the named property, and the property matches the type spec.
+ * Value has the named property, and the property matches the type spec, or any member of a
+ * union like `'string | null'`.
  * @category Matchers
  */
 export function matcherMkHavePropertyWithType<InputT>(
 	init: BlockInit<InputT>
-): MatcherFactory<InputT, [name: string, spec: TypeSpec]> {
-	return matcherMk(init, (name: string, spec: TypeSpec) => ({
+): MatcherTypeSpec<InputT, [name: string]> {
+	return matcherMk(init, (name: string, spec: string) => ({
 		name: 'havePropertyWithType',
 		fn: (value) =>
 			hasProperty(value, name) && valueIsType((value as Record<PropertyKey, unknown>)[name], spec),

@@ -56,8 +56,12 @@ export interface SchemaCustom {
  * @category Schemas
  */
 export interface SchemaCustomType {
-	/** Built-in type every value of this type also has, like `'string'` for a phone number. */
-	readonly base: TypeName;
+	/**
+	 * Type every value of this type also has: a built-in type, like `'string'` for a phone
+	 * number, or another custom type in `types`, like `'phone'` for a mobile number. A custom base
+	 * verifies the value first, and this type checks its output.
+	 */
+	readonly base: TypeName | (string & {});
 	/** Rules a value of the base type must pass, written with a ruleset value. */
 	readonly rules?: readonly Block<Statement<unknown>>[];
 	/**
@@ -73,6 +77,19 @@ export interface SchemaCustomType {
  * @category Schemas
  */
 export type SchemaEnumValue = string | number | boolean | bigint;
+
+/**
+ * Checks that each custom type's `base` is a built-in type name or another custom type, so a
+ * misspelled base is a compile error.
+ * @internal
+ */
+export type SchemaCustomBases<CustomT> = CustomT extends {readonly types: infer TypesT}
+	? {
+			readonly types: {
+				readonly [K in keyof TypesT]: {readonly base: TypeName | Exclude<keyof TypesT & string, K>};
+			};
+		}
+	: unknown;
 
 /**
  * Custom type names in `CustomT`.

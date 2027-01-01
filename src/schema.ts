@@ -42,6 +42,12 @@ type Checked = {ok: true; data: unknown} | {ok: false; errors: SchemaError[]; ty
 
 const UNVERIFIABLE = 'Could not be verified';
 
+/** An object type's variants: the key whose value picks one, and each variant's schema. */
+interface ObjectVariants {
+	readonly discriminator: string;
+	readonly schemas: ReadonlyMap<string, CustomSchema>;
+}
+
 /**
  * Built-in types each built-in type is part of: every `uint` is an `int` and a `number`, and
  * every `url` is a `string` and an `iterable`.
@@ -80,7 +86,7 @@ const builtinWider: Readonly<Record<TypeName, readonly TypeName[]>> = {
  * 	fields: {
  * 		id: 'string',
  * 		age: 'uint',
- * 		email: ['string', 'null'],
+ * 		email: 'string | null',
  * 		tags: 'string[]?'
  * 	}
  * });
@@ -116,6 +122,8 @@ export class Schema<
 	private readonly recordValues: Map<SchemaField, SchemaField>;
 	/** Field for each item, for fields whose `array` type is a tuple. */
 	private readonly tupleItems: Map<SchemaField, SchemaField[]>;
+	/** Discriminator and variant schemas, for fields whose `object` type has variants. */
+	private readonly objectVariants: Map<SchemaField, ObjectVariants>;
 	private readonly transform: ((data: SchemaFieldsOutput<FieldsT, CustomT>) => OutputT) | null;
 
 	/**
@@ -124,7 +132,7 @@ export class Schema<
 	 */
 	constructor(init: SchemaInit<FieldsT, CustomT, OutputT>) {
 		this.name = typeof init?.name === 'string' ? init.name : '';
-		this.strict = init?.strict === true;
+		this.strict = typeof init?.strict === 'boolean' ? init.strict : Defaults.Schema.Strict;
 		this.allErrors = typeof init?.allErrors === 'boolean' ? init.allErrors : Defaults.Schema.AllErrors;
 		this.log = init?.log ?? null;
 		this.transform = typeof init?.transform === 'function' ? init.transform : null;
@@ -132,6 +140,7 @@ export class Schema<
 		this.objectSchemas = new Map<SchemaField, CustomSchema>();
 		this.recordValues = new Map<SchemaField, SchemaField>();
 		this.tupleItems = new Map<SchemaField, SchemaField[]>();
+		this.objectVariants = new Map<SchemaField, ObjectVariants>();
 		this.fields = this.mkFields(init?.fields, init?.custom);
 
 		this.verify = this.verify.bind(this);
@@ -189,6 +198,10 @@ export class Schema<
 			throw new Error(`${prefix} has no types.`);
 		}
 
+		if (field.types.includes('')) {
+			throw new Error(`${prefix} has an empty type in a union, like 'string |'.`);
+		}
+
 		field.parsed.forEach((type, i) => {
 			if (!type) {
 				throw new Error(`${prefix} has an invalid type '${field.types[i]}'.`);
@@ -215,6 +228,13 @@ export class Schema<
 		if (field.recordValues !== undefined) {
 			options.push('values');
 		}
+		if (field.variants !== undefined) {
+			options.push('variants');
+		}
+
+		if (field.discriminator !== undefined && field.variants === undefined) {
+			throw new Error(`${prefix} has a discriminator but no variants.`);
+		}
 
 		if (options.length === 0) {
 			return field;
@@ -222,7 +242,9 @@ export class Schema<
 
 		if (options.length > 1) {
 			const listed =
-				options.length === 2 ? `both ${options.join(' and ')}` : 'fields, a schema, and values';
+				options.length === 2
+					? `both ${options.join(' and ')}`
+					: `${options.slice(0, -1).join(', ')}, and ${options[options.length - 1]}`;
 			throw new Error(`${prefix} has ${listed}. Use one.`);
 		}
 
@@ -240,8 +262,78 @@ export class Schema<
 			return field;
 		}
 
+		if (field.variants !== undefined) {
+			this.objectVariants.set(field, this.mkVariants(prefix, field, custom));
+			return field;
+		}
+
 		this.objectSchemas.set(field, this.mkObjectSchema(prefix, field, custom));
 		return field;
+	}
+
+	/**
+	 * Create the schemas for an object type's variants and check them. Inline variants share this
+	 * schema's custom types, `strict` setting, and logger, like inline objects.
+	 */
+	private mkVariants(prefix: string, field: SchemaField, custom: SchemaCustom | undefined): ObjectVariants {
+		const discriminator = field.discriminator;
+		if (typeof discriminator !== 'string' || discriminator === '') {
+			throw new Error(
+				`${prefix} has variants but no discriminator, the key whose value picks a variant.`
+			);
+		}
+
+		if (!isDataObject(field.variants) || Object.keys(field.variants).length === 0) {
+			throw new Error(`${prefix} variants must be an object keyed by discriminator value.`);
+		}
+
+		const schemas = new Map<string, CustomSchema>();
+
+		for (const [name, variant] of Object.entries(field.variants)) {
+			const at = `${prefix} variant '${name}'`;
+			const def = variant as {fields?: unknown; schema?: unknown} | null;
+			const hasFields = def?.fields !== undefined;
+			const hasSchema = def?.schema !== undefined;
+
+			if (hasFields === hasSchema) {
+				throw new Error(`${at} must have fields or a schema.`);
+			}
+
+			let schema: CustomSchema;
+			if (hasSchema) {
+				schema = def?.schema as CustomSchema;
+				if (typeof schema?.verifyAt !== 'function') {
+					throw new Error(`${at} schema is not a schema.`);
+				}
+			} else {
+				if (
+					isDataObject(def?.fields) &&
+					Object.prototype.hasOwnProperty.call(def?.fields, discriminator)
+				) {
+					throw new Error(
+						`${at} has a field named '${discriminator}', the discriminator. Leave it out.`
+					);
+				}
+
+				schema = new Schema<SchemaFields<string>, SchemaCustom, unknown>({
+					name: `${this.name}.${field.name}.${name}`,
+					fields: def?.fields as SchemaFields<string>,
+					custom: custom,
+					strict: this.strict,
+					log: this.log
+				});
+			}
+
+			if (schema instanceof Schema && schema.fields.has(discriminator)) {
+				throw new Error(
+					`${at} has a field named '${discriminator}', the discriminator. Leave it out.`
+				);
+			}
+
+			schemas.set(name, schema);
+		}
+
+		return {discriminator: discriminator, schemas: schemas};
 	}
 
 	/**
@@ -284,15 +376,21 @@ export class Schema<
 	 * `true` when every value of type `sub` is also a value of type `sup`.
 	 */
 	private containsType(sup: string, sub: string, field: SchemaField): boolean {
-		if (sup === sub || !isTypeName(sup)) {
+		if (sup === sub) {
 			return false;
+		}
+
+		// A custom type contains the custom types built on it, like `phone` contains `mobile`.
+		if (!isTypeName(sup)) {
+			return this.custom.types.get(sub)?.ancestors.includes(sup) === true;
 		}
 
 		// `object` with `fields`, `schema`, or `values` describes one shape, not every object.
 		const shaped =
 			field.nestedFields !== undefined ||
 			field.nestedSchema !== undefined ||
-			field.recordValues !== undefined;
+			field.recordValues !== undefined ||
+			field.variants !== undefined;
 		if (sup === 'object' && shaped) {
 			return false;
 		}
@@ -308,7 +406,7 @@ export class Schema<
 
 		const def = this.custom.types.get(sub);
 		if (def) {
-			return sup === def.base || builtinWider[def.base].includes(sup);
+			return sup === def.root || builtinWider[def.root].includes(sup);
 		}
 
 		return sup === 'object' && this.custom.schemas.has(sub);
@@ -695,7 +793,9 @@ export class Schema<
 				(isDataObject(value) &&
 					(this.custom.schemas.has(type.name) ||
 						(type.name === 'object' &&
-							(this.objectSchemas.has(field) || this.recordValues.has(field))))) ||
+							(this.objectSchemas.has(field) ||
+								this.recordValues.has(field) ||
+								this.objectVariants.has(field))))) ||
 				(Array.isArray(value) && type.name === 'array' && this.tupleItems.has(field));
 			if (!schemaFail && failedShape) {
 				schemaFail = result;
@@ -757,6 +857,11 @@ export class Schema<
 			const valueField = this.recordValues.get(field);
 			if (valueField) {
 				return this.verifyRecord(valueField, value, path, at);
+			}
+
+			const variants = this.objectVariants.get(field);
+			if (variants) {
+				return this.verifyVariants(variants, value, path, at);
 			}
 		}
 
@@ -906,28 +1011,98 @@ export class Schema<
 		def: CustomTypeDef,
 		value: unknown,
 		path: SchemaPath,
-		at: SchemaAt
+		at: SchemaAt,
+		label: string = name
 	): Checked {
-		if (!typeCheck(def.base, value)) {
+		let current = value;
+		const baseDef = this.custom.types.get(def.base);
+
+		if (baseDef) {
+			// A custom base verifies first, and its output is what this type checks. Messages use
+			// the field's type, so a mobile that fails phone rules is an invalid mobile.
+			const base = this.verifyCustomType(def.base, baseDef, value, path, at, label);
+			if (!base.ok) {
+				return base;
+			}
+
+			current = base.data;
+		} else if (!isTypeName(def.base) || !typeCheck(def.base, value)) {
 			return this.mismatch(at, `field_does_not_support_value_type:${valueTypeLabel(value)}`, path);
 		}
 
 		if (def.ruleset.size() > 0) {
-			const result = def.ruleset.verify(value, {valueLabel: name, omitValues: true});
+			const result = def.ruleset.verify(current, {valueLabel: name, omitValues: true});
 			if (!result.ok) {
 				// `rules_` codes mean a rule failed. Other codes are exceptions.
 				const code = result.errorCode.startsWith('rules_')
 					? `custom_type_rules_fail:${name}:[${result.report.failedMatchers.join(',')}]`
 					: result.errorCode;
-				return this.failed(at, code, path, `Invalid ${name}`);
+				return this.failed(at, code, path, `Invalid ${label}`);
 			}
 		}
 
 		if (def.verify) {
-			return this.verifyCustomValue(name, def.verify, value, path, at);
+			return this.verifyCustomValue(name, def.verify, current, path, at, label);
 		}
 
-		return {ok: true, data: value};
+		return {ok: true, data: current};
+	}
+
+	/**
+	 * Verify an object with variants: its discriminator picks the variant schema that verifies
+	 * the rest of its keys. Output has the discriminator first, then the variant's output.
+	 */
+	private verifyVariants(
+		variants: ObjectVariants,
+		value: unknown,
+		path: SchemaPath,
+		at: SchemaAt
+	): Checked {
+		if (!isDataObject(value)) {
+			return this.mismatch(at, 'value_does_not_contain_schema_data', path, valueTypeLabel(value));
+		}
+
+		const key = variants.discriminator;
+		const keyPath = [...path, key];
+		const name = Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined;
+
+		if (name === undefined) {
+			return this.failed(at, 'missing_field_value', keyPath, 'Required');
+		}
+
+		const schema = typeof name === 'string' ? variants.schemas.get(name) : undefined;
+		if (!schema) {
+			const names = [...variants.schemas.keys()].map((item) => schemaLiteral(item)).join(', ');
+			const received = typeof name === 'string' ? '' : `, received ${schemaReceivedLabel(name)}`;
+			return this.failed(
+				at,
+				`value_not_in_variants:${key}`,
+				keyPath,
+				`Expected one of ${names}${received}`
+			);
+		}
+
+		// The variant verifies the other keys, so a strict variant doesn't see the discriminator
+		// as an unknown key.
+		const rest: Record<string, unknown> = {};
+		for (const restKey of Object.keys(value)) {
+			if (restKey !== key) {
+				objectSet(rest, restKey, value[restKey]);
+			}
+		}
+
+		const verified = this.verifyNested(schema, rest, path, at);
+		if (!verified.ok || !isDataObject(verified.data)) {
+			return verified;
+		}
+
+		const output: Record<string, unknown> = {};
+		objectSet(output, key, name);
+		for (const outKey of Object.keys(verified.data)) {
+			objectSet(output, outKey, verified.data[outKey]);
+		}
+
+		return {ok: true, data: output};
 	}
 
 	private verifyCustomValue(
@@ -935,7 +1110,8 @@ export class Schema<
 		verifier: (value: unknown) => unknown,
 		value: unknown,
 		path: SchemaPath,
-		at: SchemaAt
+		at: SchemaAt,
+		label: string = name
 	): Checked {
 		try {
 			const result = verifier(value);
@@ -951,8 +1127,8 @@ export class Schema<
 
 			if (!result.ok) {
 				return result.errorCode
-					? {ok: false, errors: [schemaErrorMk(result.errorCode, path, `Invalid ${name}`)]}
-					: this.failed(at, `custom_type_verifier_failed:${name}`, path, `Invalid ${name}`);
+					? {ok: false, errors: [schemaErrorMk(result.errorCode, path, `Invalid ${label}`)]}
+					: this.failed(at, `custom_type_verifier_failed:${name}`, path, `Invalid ${label}`);
 			}
 
 			return {ok: true, data: result.data};

@@ -1,10 +1,9 @@
 import {Block} from '../block';
-import {type MatcherFactory} from '../matcher/factory';
+import {type MatcherFactory, type MatcherTypeSpec} from '../matcher/factory';
 import {type ForCollection, type ForObject, matcherFor} from '../matcher/for';
 import {matcherMkHaveProperty, matcherMkHavePropertyWithType, matcherMkSatisfy} from '../matcher/value';
 import {type Predicate} from '../predicate';
 import {Statement} from '../statement';
-import {type TypeSpec} from '../type/name';
 import {BlockBe} from './be';
 import {BlockContains} from './contains';
 import {BlockMatch} from './match';
@@ -31,10 +30,7 @@ export class BlockMust<InputT = unknown> extends Block<Statement<InputT>> {
 	 */
 	public readonly haveProperty: ForObject<InputT, MatcherFactory<InputT, [name: string]>>;
 	/** Value has the named property, and the property matches the type spec. */
-	public readonly havePropertyWithType: ForObject<
-		InputT,
-		MatcherFactory<InputT, [name: string, spec: TypeSpec]>
-	>;
+	public readonly havePropertyWithType: ForObject<InputT, MatcherTypeSpec<InputT, [name: string]>>;
 	/**
 	 * Value passes the predicate. The predicate receives the value as `unknown` and must return a
 	 * boolean. Other results and exceptions are errors, so they never pass, even with `not`.

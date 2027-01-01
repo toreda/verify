@@ -11,9 +11,21 @@ import {isTypeName, type TypeName} from '../type/name';
  * Custom type that narrows a built-in type, ready to verify values.
  */
 export interface CustomTypeDef {
-	readonly base: TypeName;
+	/** Built-in type or custom type this type narrows. */
+	readonly base: string;
+	/** Built-in type at the end of the chain of bases, like `string` for `mobile` -> `phone`. */
+	readonly root: TypeName;
+	/** Custom types this type narrows, nearest first, like `['phone']` for `mobile`. */
+	readonly ancestors: readonly string[];
 	readonly ruleset: Ruleset<unknown>;
 	readonly verify: CustomTypeVerifier | null;
+}
+
+/** A custom type's definition, checked except for its base. */
+interface TypeDefInput {
+	readonly base: string;
+	readonly rules: unknown;
+	readonly verify: unknown;
 }
 
 /**
@@ -59,9 +71,15 @@ export class CustomTypes {
 			enums.set(name, this.mkEnum(schemaName, name, values));
 		}
 
+		const typeDefs = new Map<string, TypeDefInput>();
 		for (const [name, type] of Object.entries(custom?.types ?? {})) {
 			this.checkName(schemaName, name, names);
-			types.set(name, this.mkType(schemaName, name, type));
+			typeDefs.set(name, this.checkType(schemaName, name, type));
+		}
+
+		// Bases can name types registered after them, so chains are resolved once all are known.
+		for (const [name, def] of typeDefs) {
+			types.set(name, this.mkType(schemaName, name, def, typeDefs));
 		}
 
 		this.schemas = schemas;
@@ -76,7 +94,10 @@ export class CustomTypes {
 		);
 	}
 
-	private mkType(schemaName: string, name: string, type: unknown): CustomTypeDef {
+	/**
+	 * Check a custom type's definition, except that its base exists.
+	 */
+	private checkType(schemaName: string, name: string, type: unknown): TypeDefInput {
 		const prefix = `Schema '${schemaName}' custom type '${name}'`;
 		const def = type as {base?: unknown; rules?: unknown; verify?: unknown} | null;
 
@@ -84,8 +105,10 @@ export class CustomTypes {
 			throw new Error(`${prefix} is not a type definition with a base.`);
 		}
 
-		if (typeof def.base !== 'string' || !isTypeName(def.base)) {
-			throw new Error(`${prefix} base must be a built-in type name, like 'string'.`);
+		if (typeof def.base !== 'string' || def.base === '') {
+			throw new Error(
+				`${prefix} base must be a built-in type name, like 'string', or another custom type.`
+			);
 		}
 
 		if (def.rules !== undefined && !Array.isArray(def.rules)) {
@@ -96,6 +119,41 @@ export class CustomTypes {
 			throw new Error(`${prefix} verify is not a function.`);
 		}
 
+		return {base: def.base, rules: def.rules, verify: def.verify};
+	}
+
+	/**
+	 * Create a custom type, resolving its chain of bases to a built-in type.
+	 * @throws Error when a base isn't a built-in type or a custom type, or bases form a cycle.
+	 */
+	private mkType(
+		schemaName: string,
+		name: string,
+		def: TypeDefInput,
+		typeDefs: ReadonlyMap<string, TypeDefInput>
+	): CustomTypeDef {
+		const prefix = `Schema '${schemaName}' custom type '${name}'`;
+		const ancestors: string[] = [];
+		let base = def.base;
+
+		while (!isTypeName(base)) {
+			const baseDef = typeDefs.get(base);
+			if (!baseDef) {
+				throw new Error(
+					`${prefix} has base '${base}', which isn't a built-in type name or a custom type in types.`
+				);
+			}
+
+			if (base === name || ancestors.includes(base)) {
+				throw new Error(
+					`${prefix} has a cycle of bases: ${[name, ...ancestors, base].join(' -> ')}.`
+				);
+			}
+
+			ancestors.push(base);
+			base = baseDef.base;
+		}
+
 		const ruleset = new Ruleset<unknown>();
 		if (Array.isArray(def.rules)) {
 			ruleset.add(...(def.rules as Parameters<Ruleset<unknown>['add']>));
@@ -103,6 +161,8 @@ export class CustomTypes {
 
 		return {
 			base: def.base,
+			root: base,
+			ancestors: ancestors,
 			ruleset: ruleset,
 			verify: (def.verify as CustomTypeVerifier | undefined) ?? null
 		};

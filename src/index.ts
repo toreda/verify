@@ -14,7 +14,7 @@ export {type BlockMatch} from './block/match';
 export {type BlockMust} from './block/must';
 export {type BlockOr} from './block/or';
 export {type BlockWithNot} from './block/with/not';
-export {type MatcherFactory} from './matcher/factory';
+export {type MatcherFactory, type MatcherTypeSpec} from './matcher/factory';
 export {type MatcherCollection, type MatcherUnavailable} from './matcher/for';
 export {type Outcome} from './outcome';
 export {type VerifierCounts} from './verifier/counts';
@@ -36,7 +36,8 @@ export {
 	type SchemaFieldConfig,
 	type SchemaFields,
 	type SchemaFieldSpec,
-	type SchemaFieldTypes
+	type SchemaFieldTypes,
+	type SchemaVariant
 } from './schema/fields';
 export {
 	type Infer,
@@ -53,6 +54,7 @@ export {type SchemaVerifyFlags} from './schema/verify/flags';
 
 // Types
 export {isTypeName, type TypeName, typeNames, type TypeSpec} from './type/name';
+export {type InvalidUnion, type TypeUnionSpec} from './type/union';
 export {valueIsType, valueTypeSupported} from './value/is/type';
 
 // Results

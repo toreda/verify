@@ -143,10 +143,22 @@ describe('Custom types', () => {
 			],
 			['a missing base', {types: {c: {}}}, `custom type 'c' base must be a built-in type name`],
 			[
-				'a custom base',
+				'an unknown base',
 				{types: {c: {base: 'phone'}}},
-				`custom type 'c' base must be a built-in type name`
+				`custom type 'c' has base 'phone', which isn't a built-in type name or a custom type in types`
 			],
+			[
+				'an enum base',
+				{enums: {e: ['a']}, types: {c: {base: 'e'}}},
+				`custom type 'c' has base 'e', which isn't`
+			],
+			['a base on itself', {types: {c: {base: 'c'}}}, `custom type 'c' has a cycle of bases: c -> c`],
+			[
+				'a cycle of bases',
+				{types: {a: {base: 'b'}, b: {base: 'c'}, c: {base: 'a'}}},
+				`custom type 'a' has a cycle of bases: a -> b -> c -> a`
+			],
+			['an empty base', {types: {c: {base: ''}}}, `custom type 'c' base must be a built-in type name`],
 			[
 				'rules that are not a list',
 				{types: {c: {base: 'string', rules: 'x'}}},
@@ -173,6 +185,73 @@ describe('Custom types', () => {
 			expect(() => new Schema<any, any, any>({name: 'S', fields: {}, custom: custom as any})).toThrow(
 				message
 			);
+		});
+	});
+
+	describe('built on other custom types', () => {
+		const calls: string[] = [];
+		const chained = new Schema({
+			name: 'C',
+			fields: {mobile: 'mobile', us: 'usMobile?', code: 'code?'},
+			custom: {
+				types: {
+					// Registered before its base, which is allowed.
+					usMobile: {base: 'mobile', rules: [value.matches.pattern(/^\+1/)]},
+					mobile: {base: 'phone', rules: [value.matches.pattern(/^\+?1?7/)]},
+					phone: {base: 'string', rules: [value.matches.pattern(/^\+?[0-9]{7,15}$/)]},
+					trimmed: {
+						base: 'string',
+						verify: (v: unknown) => {
+							calls.push('trimmed');
+							return resultOk(String(v).trim());
+						}
+					},
+					code: {
+						base: 'trimmed',
+						rules: [value.has.length.equalTo(3)],
+						verify: (v: unknown) => {
+							calls.push('code');
+							return resultOk(String(v).toUpperCase());
+						}
+					}
+				}
+			}
+		});
+
+		it(`should pass values that pass every type in the chain`, () => {
+			expect(chained.verify({mobile: '7123456', us: '+17123456'}).ok).toBe(true);
+		});
+
+		it(`should check the base type's rules first, and use the field's type in messages`, () => {
+			const result = chained.verify({mobile: 'x'});
+
+			expect(errorsOf(result)).toEqual([['Invalid mobile', ['mobile']]]);
+			expect(result.errorCode).toContain('custom_type_rules_fail:phone:');
+		});
+
+		it(`should check the type's own rules after its base passes`, () => {
+			const result = chained.verify({mobile: '5551234'});
+
+			expect(errorsOf(result)).toEqual([['Invalid mobile', ['mobile']]]);
+			expect(result.errorCode).toContain('custom_type_rules_fail:mobile:');
+			expect(errorsOf(chained.verify({mobile: '7123456', us: '7123456'}))).toEqual([
+				['Invalid usMobile', ['us']]
+			]);
+		});
+
+		it(`should fail values of another type with the field's type in the message`, () => {
+			expect(errorsOf(chained.verify({mobile: 5}))).toEqual([
+				['Expected a valid mobile, received an integer', ['mobile']]
+			]);
+		});
+
+		it(`should pass the base's verified output to the type's rules and verify`, () => {
+			calls.length = 0;
+			expect(chained.verify({mobile: '7123456', code: '  abc  '}).data?.code).toBe('ABC');
+			expect(calls).toEqual(['trimmed', 'code']);
+			expect(errorsOf(chained.verify({mobile: '7123456', code: ' ab '}))).toEqual([
+				['Invalid code', ['code']]
+			]);
 		});
 	});
 });

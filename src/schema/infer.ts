@@ -1,6 +1,7 @@
 import {type Branded, type Url} from '../brand';
 import {type FiniteNumber, type Int, type UInt} from '../number/brand';
 import {type ResultOk} from '../result';
+import {type TypeSpecMembers} from '../type/union';
 import {type StandardSchemaV1} from '../standard/schema';
 import {type CustomTypeVerifier, type SchemaCustom} from './custom';
 import {type SchemaFieldConfig, type SchemaFields} from './fields';
@@ -59,16 +60,37 @@ type BuiltinType<NameT extends keyof TypeNameTypes, ModeT extends 'input' | 'out
  * TypeScript type of a custom type: its base type in input, and in output, the data its
  * `verify` returns or its base type, branded with its name.
  */
-type CustomTypeType<TypeT, NameT, ModeT extends 'input' | 'output'> = TypeT extends {
-	base: infer BaseT extends keyof TypeNameTypes;
+type CustomTypeType<
+	TypeT,
+	NameT,
+	CustomT extends SchemaCustom,
+	ModeT extends 'input' | 'output'
+> = TypeT extends {
+	base: infer BaseT;
 }
 	? ModeT extends 'input'
-		? TypeNameInputTypes[BaseT]
+		? BaseType<BaseT, CustomT, 'input'>
 		: Branded<
-				TypeT extends {verify: infer VerifyT} ? VerifierData<VerifyT> : TypeNameTypes[BaseT],
+				TypeT extends {verify: infer VerifyT}
+					? VerifierData<VerifyT>
+					: BaseType<BaseT, CustomT, 'output'>,
 				NameT & string
 			>
 	: never;
+
+/**
+ * TypeScript type of a custom type's base: a built-in type, or another custom type, whose brand
+ * the type keeps, so every `mobile` is also a `phone`.
+ */
+type BaseType<
+	BaseT,
+	CustomT extends SchemaCustom,
+	ModeT extends 'input' | 'output'
+> = BaseT extends keyof TypeNameTypes
+	? BuiltinType<BaseT, ModeT>
+	: BaseT extends keyof NonNullable<CustomT['types']>
+		? CustomTypeType<NonNullable<CustomT['types']>[BaseT], BaseT, CustomT, ModeT>
+		: never;
 
 type Simplify<T> = {[K in keyof T]: T[K]} & {};
 
@@ -104,7 +126,7 @@ type NameType<
 					: NameT extends keyof NonNullable<CustomT['enums']>
 						? EnumValues<NonNullable<CustomT['enums']>[NameT]>
 						: NameT extends keyof NonNullable<CustomT['types']>
-							? CustomTypeType<NonNullable<CustomT['types']>[NameT], NameT, ModeT>
+							? CustomTypeType<NonNullable<CustomT['types']>[NameT], NameT, CustomT, ModeT>
 							: never;
 
 /** Name in an array spec like `string[]` or `string[]?`. */
@@ -135,7 +157,7 @@ type SpecsType<SpecT, CustomT extends SchemaCustom, ModeT extends 'input' | 'out
 
 /**
  * TypeScript type of a field's `object` type: the shape of its `fields` or `schema`, a record of
- * its `values`, or any object when it has none of them.
+ * its `values`, a union of its `variants`, or any object when it has none of them.
  */
 type ObjectType<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'output'> = FieldT extends {
 	fields: infer NestedT;
@@ -145,14 +167,33 @@ type ObjectType<FieldT, CustomT extends SchemaCustom, ModeT extends 'input' | 'o
 		? SchemaIo<SchemaT, ModeT>
 		: FieldT extends {values: infer ValueT}
 			? Record<string, FieldValue<ValueT, CustomT, ModeT>>
-			: TypeNameTypes['object'];
+			: FieldT extends {discriminator: infer KeyT extends string; variants: infer VariantsT}
+				? VariantsType<KeyT, VariantsT, CustomT, ModeT>
+				: TypeNameTypes['object'];
+
+/** Union of an object's variants, each with the discriminator set to the variant's name. */
+type VariantsType<
+	KeyT extends string,
+	VariantsT,
+	CustomT extends SchemaCustom,
+	ModeT extends 'input' | 'output'
+> = {
+	[NameT in keyof VariantsT & string]: Simplify<
+		{[K in KeyT]: NameT} & (VariantsT[NameT] extends {fields: infer NestedT}
+			? FieldsType<NestedT, CustomT, ModeT>
+			: VariantsT[NameT] extends {schema: infer SchemaT}
+				? SchemaIo<SchemaT, ModeT>
+				: never)
+	>;
+}[keyof VariantsT & string];
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 
+/** Specs of a field's types, with unions split into their members. */
 type SpecsOf<TypesT> = TypesT extends string
-	? TypesT
+	? TypeSpecMembers<TypesT>
 	: TypesT extends readonly (infer SpecT)[]
-		? SpecT
+		? TypeSpecMembers<SpecT>
 		: never;
 
 /** Type specs of a field definition. */

@@ -12,6 +12,7 @@ describe('Inline nested objects', () => {
 	const value = new Ruleset<string>().value();
 	const user = new Schema({
 		name: 'User',
+		strict: false,
 		fields: {
 			id: 'string',
 			home: {
@@ -119,6 +120,7 @@ describe('Inline nested objects', () => {
 	it(`should verify default values with the nested fields`, () => {
 		const schema = new Schema({
 			name: 'D',
+			strict: false,
 			fields: {
 				opts: {types: 'object?', fields: {theme: 'string'}, defaultValue: {theme: 'light', x: 1}},
 				bad: {types: 'object?', fields: {n: 'int'}, defaultValue: {n: 'x'}}

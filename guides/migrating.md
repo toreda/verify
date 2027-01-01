@@ -63,7 +63,7 @@ const result = userSchema.verify(input);
 
 * `verify` returns the output object. `verifyAndTransform` and `Map` output are gone.
 * `transformOutput` is now `transform`, which receives the output object and returns the new output.
-* `options: {strict}` is now `strict`.
+* `options: {strict}` is now `strict`, and it's `true` by default. Input keys without a matching field fail with `unknown_field`. Set `strict: false` to ignore them, as 0.x did.
 * `base` is now the optional `log`.
 * Field `type` is gone. Use `types`.
 * Failed results have `path`, like `['tags', 1]`. Error codes no longer have `verify` or `init.data` in their paths: `schemas:User:verify|empty_schema_object` is now `schemas:User|empty_schema_object`.

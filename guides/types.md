@@ -13,7 +13,7 @@ TypeScript types narrower than a TypeScript primitive are brands in verified out
 | `iterable` | a string, array, `Map`, `Set`, or other iterable value | `Iterable<unknown>` |
 | `null` | `null` | `null` |
 | `number` | a finite number. Never `NaN`, `Infinity`, or `-Infinity`. | `FiniteNumber` |
-| `object` | an object that isn't `null` or an array. With schema field `fields` or `schema`, a plain object with those fields. With `values`, a plain object whose values all match. | `Record<string, unknown>`, the nested fields' type, or `Record<string, V>` |
+| `object` | an object that isn't `null` or an array. With schema field `fields` or `schema`, a plain object with those fields. With `values`, a plain object whose values all match. With `variants`, one of the variants. | `Record<string, unknown>`, the nested fields' type, `Record<string, V>`, or a union of the variants |
 | `string` | a string | `string` |
 | `symbol` | a symbol | `symbol` |
 | `time` | a `Time` object from `@toreda/time` | `TimeLike` |
@@ -28,6 +28,8 @@ A type spec is a type name with optional operators:
 * `type?` also matches `undefined`. In schemas, it makes the field optional.
 * `type[]?` matches an array of `type`, or `undefined`.
 
+`|` joins specs into a union, like `'string | null'`: the value must match at least one member. Each member has its own operators, and spaces around `|` are optional. Unions work everywhere a type spec does: schema fields, `is.type`, `must.match.type`, `must.havePropertyWithType`, and `valueIsType`. In TypeScript, a misspelled member is a compile error that names it.
+
 `TypeSpec` is the type of a spec. Schemas also accept their custom type names, with the same operators.
 
 ## Checking types directly
@@ -38,7 +40,9 @@ import {valueIsType, valueTypeSupported} from '@toreda/verify';
 
 valueIsType([1, 2], 'int[]'); // true
 valueIsType(undefined, 'string?'); // true
+valueIsType(null, 'string | null'); // true
 valueTypeSupported('float'); // false
+valueTypeSupported('string | float'); // false
 ```
 
-Unsupported type names never match. In rules, `type` always fails for them, even with `not`.
+Unsupported type names never match, and a union with an unsupported or empty member never matches. In rules, `type` always fails for them, even with `not`.
